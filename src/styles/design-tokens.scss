@@ -1,0 +1,108 @@
+// src/styles/design-tokens.scss
+// Learner design system — warm orange + slate (see learner-ui-packet/design-tokens.md).
+//
+// Two-layer brand color system:
+//   --color-elevity-brand : Elevity Hub's identity color. Never overridden.
+//   --color-tenant-brand  : the current tenant's brand. Overridden at runtime by
+//                           ThemeService.applyTenantBrand(); defaults to the
+//                           Elevity brand when no tenant color is set.
+:root {
+  /* Two-layer brand */
+  --color-elevity-brand: #ea580c; /* Elevity orange — never changes */
+  --color-tenant-brand: var(--color-elevity-brand); /* per-tenant override target */
+  --color-tenant-brand-hover: var(--color-primary-hover);
+  --color-tenant-brand-soft: var(--color-primary-soft);
+  --color-tenant-brand-ring: rgba(234, 88, 12, 0.12);
+
+  /* Primary (orange — default Elevity brand; maps to --color-tenant-brand) */
+  --color-primary: #ea580c;
+  --color-primary-hover: #c2410c;
+  --color-primary-soft: #ffedd5; /* light tint — icon backgrounds, soft fills */
+
+  /* Accent (slate — secondary, neutral) */
+  --color-accent: #475569; /* slate-600 */
+  --color-accent-hover: #334155; /* slate-700 */
+  --color-accent-soft: #f1f5f9; /* slate-100 — info callouts, soft backgrounds */
+
+  /* Surface & background */
+  --color-bg: #fafaf9; /* stone-50 — warm off-white page background */
+  --color-surface: #ffffff; /* cards, form inputs, top bar */
+  --color-surface-alt: #f5f5f4; /* stone-100 — hover, subtle fills */
+  --color-border: #e7e5e4; /* stone-200 — default borders, dividers */
+  --color-border-strong: #d6d3d1; /* stone-300 — input borders */
+
+  /* Text */
+  --color-text: #1c1917; /* stone-900 — body text, headings */
+  --color-text-muted: #57534e; /* stone-600 — subtitles, helper text */
+  --color-text-light: #a8a29e; /* stone-400 — placeholders, captions */
+  --color-text-inverse: #ffffff;
+
+  /* Semantic states */
+  --color-success: #10b981; /* emerald-500 */
+  --color-success-soft: #d1fae5; /* emerald-100 */
+  --color-warning: #f59e0b;
+  --color-warning-soft: #fef3c7;
+  --color-danger: #dc2626; /* red-600 */
+  --color-danger-soft: #fef2f2; /* red-50 — error banner background */
+  --color-danger-border: #fecaca; /* red-200 — error banner border */
+  --color-info: #0ea5e9;
+  --color-info-soft: #e0f2fe;
+
+  /* Typography */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-heading: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+
+  --text-xs: 0.75rem; /* 12px — helper text */
+  --text-sm: 0.8125rem; /* 13px — labels, metadata */
+  --text-base: 0.9375rem; /* 15px — body */
+  --text-md: 1.0625rem; /* 17px — card heading */
+  --text-lg: 1.1875rem; /* 19px — section title */
+  --text-xl: 1.5rem; /* 24px — page title (desktop) */
+  --text-2xl: 1.75rem; /* 28px — hero title (mobile) */
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --weight-extrabold: 800;
+
+  /* Spacing (rem-based, 4px grid) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+
+  /* Border radii (learner: softer than admin) */
+  --radius-sm: 4px;
+  --radius-md: 8px; /* inputs, buttons, cards */
+  --radius-lg: 12px; /* desktop login card outer */
+  --radius-xl: 18px; /* mobile cards */
+  --radius-full: 999px; /* pills, signed-in-as chips */
+
+  /* Shadows (learner: warm card on cream bg) */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 12px 32px rgba(28, 25, 23, 0.06);
+  --shadow-xl: 0 20px 40px rgba(28, 25, 23, 0.1);
+
+  /* Brand-tinted shadows for prominent CTAs */
+  --shadow-brand: 0 4px 12px rgba(234, 88, 12, 0.2);
+  --shadow-brand-active: 0 2px 6px rgba(234, 88, 12, 0.18);
+
+  /* Transitions */
+  --transition-fast: 100ms ease-out; /* tap feedback */
+  --transition-base: 150ms ease-out; /* hover, color transitions */
+  --transition-slow: 200ms ease-out; /* palette swaps on tenant brand change */
+
+  /* Z-index */
+  --z-dropdown: 300;
+  --z-modal: 1000;
+  --z-toast: 2000;
+}

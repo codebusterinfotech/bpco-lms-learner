@@ -1,0 +1,72 @@
+# Deploy the learner UI to the DEV droplet.
+#
+# Builds the Angular app (staging configuration → optimized build with the "/"
+# base href) and rsyncs the static output to /var/www/dev/learner, which Nginx
+# serves at {tenant}.elevityhub.com/* (see elevity-hub-infra/nginx).
+# Static-file sync only — no service restart, no Nginx reload needed.
+#
+# Required GitHub repo settings:
+#   Secrets:
+#     DEV_SSH_HOST       droplet host/IP (e.g. dev.elevityhub.com)
+#     DEV_SSH_USER       deploy user (e.g. deploy)
+#     DEV_SSH_PASSWORD   password for the deploy user (used via sshpass)
+#   Variables (optional):
+#     DEV_DEPLOY_PATH    target dir on the droplet (default: /var/www/dev/learner)
+
+name: Deploy Dev (learner)
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+# One dev deploy at a time; cancel superseded runs.
+concurrency:
+  group: deploy-dev-learner
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-deploy:
+    name: Build & deploy
+    runs-on: ubuntu-latest
+    environment: dev
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build (staging)
+        run: npm run build -- --configuration=staging
+
+      - name: Install sshpass
+        run: sudo apt-get update && sudo apt-get install -y sshpass
+
+      - name: Trust droplet host key
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -H "${{ secrets.DEV_SSH_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Deploy to droplet
+        env:
+          # Read by sshpass via -e so the password never appears in the process
+          # list or workflow logs.
+          SSHPASS: ${{ secrets.DEV_SSH_PASSWORD }}
+          DEPLOY_PATH: ${{ vars.DEV_DEPLOY_PATH || '/var/www/dev/learner' }}
+        run: |
+          # @angular/build emits the browser bundle under dist/<project>/browser
+          sshpass -e rsync -avz --delete \
+            -e "ssh -o StrictHostKeyChecking=yes" \
+            dist/elevity-hub-learner/browser/ \
+            "${{ secrets.DEV_SSH_USER }}@${{ secrets.DEV_SSH_HOST }}:${DEPLOY_PATH}/"

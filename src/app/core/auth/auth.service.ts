@@ -1,0 +1,192 @@
+// src/app/core/auth/auth.service.ts
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import type {
+  CentralLoginResponse,
+  CurrentUser,
+  LoginResponse,
+  MeResponse,
+  RefreshResponse,
+  WorkspacePickerResponse,
+} from './auth.models';
+
+/** auth endpoints require X-Client-Platform (api-spec.md §2.4). */
+const WEB_PLATFORM = new HttpHeaders({ 'X-Client-Platform': 'web' });
+
+@Injectable({ providedIn: 'root' })
+export class AuthService {
+  private http = inject(HttpClient);
+  private readonly base = environment.apiBaseUrl; // '/api/v1' (same-origin)
+
+  private _currentUser = signal<CurrentUser | null>(null);
+  private _me = signal<MeResponse | null>(null);
+
+  readonly currentUser = this._currentUser.asReadonly();
+  /** Full /me profile (permissions, tenant brand, etc.) once loaded. */
+  readonly me = this._me.asReadonly();
+  readonly unreadNotificationCount = computed(
+    () => this._me()?.unreadNotificationCount ?? 0,
+  );
+
+  // ---- Tenant login (on a subdomain) --------------------------------------
+  /** POST /auth/login — email + password. Returns the redirect target. */
+  async login(email: string, password: string): Promise<LoginResponse> {
+    const res = await firstValueFrom(
+      this.http.post<LoginResponse>(
+        `${this.base}/auth/login`,
+        { email, password },
+        { headers: WEB_PLATFORM },
+      ),
+    );
+    this._currentUser.set(res.user);
+    void this.refreshUser(); // best-effort: load fuller profile + tenant brand
+    return res;
+  }
+
+  // ---- Central login (on elevityhub.com) ----------------------------------
+  /**
+   * POST /auth/central-login — resolves the user's workspace(s) without a
+   * subdomain. Branch on `multiTenant` (api-spec.md §6 / §14): single match →
+   * redirect to the tenant callback; multiple → drive the workspace picker.
+   * Does NOT set local session state — the session is established later by the
+   * exchange flow on the tenant subdomain.
+   */
+  async centralLogin(
+    email: string,
+    password: string,
+  ): Promise<CentralLoginResponse> {
+    return firstValueFrom(
+      this.http.post<CentralLoginResponse>(
+        `${this.base}/auth/central-login`,
+        { email, password },
+        { headers: WEB_PLATFORM },
+      ),
+    );
+  }
+
+  /** POST /auth/workspace-picker — exchange a picker selection for an exchange token (api-spec.md §7). */
+  async workspacePicker(
+    pickerToken: string,
+    tenantId: string,
+  ): Promise<WorkspacePickerResponse> {
+    return firstValueFrom(
+      this.http.post<WorkspacePickerResponse>(
+        `${this.base}/auth/workspace-picker`,
+        { pickerToken, tenantId },
+        { headers: WEB_PLATFORM },
+      ),
+    );
+  }
+
+  /**
+   * POST /auth/exchange — convert an exchange token into a real session
+   * (cookies set on the current tenant subdomain). Must be called from the
+   * tenant origin (api-spec.md §8). Returns the redirect target.
+   */
+  async exchange(exchangeToken: string): Promise<LoginResponse> {
+    const res = await firstValueFrom(
+      this.http.post<LoginResponse>(
+        `${this.base}/auth/exchange`,
+        { exchangeToken },
+        { headers: WEB_PLATFORM },
+      ),
+    );
+    this._currentUser.set(res.user);
+    void this.refreshUser();
+    return res;
+  }
+
+  // ---- Logout --------------------------------------------------------------
+  /** POST /auth/logout — idempotent (api-spec.md §10). */
+  async logout(): Promise<void> {
+    try {
+      await firstValueFrom(this.http.post(`${this.base}/auth/logout`, {}));
+    } catch {
+      // idempotent — ignore network / already-logged-out errors
+    }
+    this.clearSession();
+  }
+
+  /** Clear local auth state without a network call (used by the 401 interceptor). */
+  clearSession(): void {
+    this._currentUser.set(null);
+    this._me.set(null);
+  }
+
+  // ---- Session restore -----------------------------------------------------
+  /**
+   * App-boot session restore (api-spec.md §9, §11). Uses the refresh cookie to
+   * mint a fresh session, then loads /me. No valid session → leaves state null;
+   * route guards send the user to login. Skipped on the central origin, where
+   * there is no tenant session cookie to restore.
+   */
+  async bootstrapSession(): Promise<void> {
+    const ok = await this.refresh();
+    if (ok) await this.refreshUser();
+  }
+
+  /** GET /me → populate full profile + compact user. Returns null on 401. */
+  async refreshUser(): Promise<CurrentUser | null> {
+    try {
+      const me = await firstValueFrom(
+        this.http.get<MeResponse>(`${this.base}/me`),
+      );
+      this._me.set(me);
+      const user = this.fromMe(me);
+      this._currentUser.set(user);
+      return user;
+    } catch {
+      return null;
+    }
+  }
+
+  /** POST /auth/refresh — rotate tokens. Returns true if a session was restored. */
+  async refresh(): Promise<boolean> {
+    try {
+      const res = await firstValueFrom(
+        this.http.post<RefreshResponse>(`${this.base}/auth/refresh`, {}),
+      );
+      this._currentUser.set(res.user);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // ---- Password reset ------------------------------------------------------
+  /** POST /auth/forgot-password — always resolves (anti-enumeration, api-spec.md §12). */
+  async requestPasswordReset(email: string): Promise<void> {
+    await firstValueFrom(
+      this.http.post(`${this.base}/auth/forgot-password`, { email }),
+    );
+  }
+
+  /** POST /auth/reset-password — throws ApiError on weak password / bad token (api-spec.md §13). */
+  async resetPassword(token: string, newPassword: string): Promise<void> {
+    await firstValueFrom(
+      this.http.post(`${this.base}/auth/reset-password`, {
+        token,
+        newPassword,
+      }),
+    );
+  }
+
+  // ---- State helpers -------------------------------------------------------
+  get isAuthenticated(): boolean {
+    return this._currentUser() !== null;
+  }
+
+  private fromMe(me: MeResponse): CurrentUser {
+    return {
+      id: me.id,
+      email: me.email,
+      name: me.name,
+      avatarUrl: me.avatarUrl,
+      roles: me.roles,
+      tenantId: me.tenantId,
+      subdomain: me.tenant.subdomain,
+    };
+  }
+}
