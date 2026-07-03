@@ -56,35 +56,56 @@ export interface WorkspacePickerResponse {
   subdomain: string;
 }
 
-/** GET /me — full current-user profile + tenant + derived permissions (api-spec.md §11). */
-export interface MeResponse {
+/** Roles a learner-visible user can hold (Module 2 api-spec §1). */
+export type LearnerRole = 'tenant_admin' | 'instructor' | 'learner';
+
+/**
+ * The `user` block of GET /me (Module 2 api-spec §1). Module 2 expanded the
+ * Module 1 shape with `mobile`, `department` (object), `status`, `createdAt`.
+ * `manager` / `isDepartmentHead` are intentionally NOT surfaced in learner P1.
+ */
+export interface MeUser {
   id: string;
-  email: string;
   name: string;
-  avatarUrl: string | null;
-  designation: string | null;
+  email: string;
+  mobile: string | null;
   employeeId: string | null;
-  joiningDate: string | null;
-  departmentId: string | null;
-  departmentName: string | null;
-  managerId: string | null;
-  managerName: string | null;
+  designation: string | null;
+  department: { id: string; name: string } | null;
   roles: string[];
-  tenantId: string;
-  tenant: {
-    id: string;
-    name: string;
-    subdomain: string;
-    logoUrl: string | null;
-    primaryColor: string;
-    kind: string;
-    status: string;
-  };
-  permissions: {
+  status: string; // 'active' | 'locked' (never pending/deactivated for an auth'd user)
+  avatarUrl: string | null;
+  createdAt: string | null;
+}
+
+/** The `tenant` block of GET /me — brand identity for the authenticated shell. */
+export interface MeTenant {
+  id: string;
+  name: string;
+  subdomain: string;
+  primaryColor: string | null;
+  logoUrl?: string | null;
+  kind?: string;
+  status?: string;
+}
+
+/**
+ * GET /me — canonical (normalized) profile the app holds in state.
+ *
+ * The wire shape differs across the Module 1/Module 2/backend specs (flat vs
+ * `{ user, tenant }`); `normalizeMe()` reconciles whatever the backend actually
+ * returns into this one internal shape, so every consumer reads `me.user.*` /
+ * `me.tenant.*` regardless of the raw envelope. `permissions` is Module-1-only
+ * and optional in Module 2.
+ */
+export interface MeResponse {
+  user: MeUser;
+  tenant: MeTenant;
+  unreadNotificationCount: number;
+  permissions?: {
     canManageUsers: boolean;
     canManageCourses: boolean;
     canManageBilling: boolean;
     canViewReports: boolean;
   };
-  unreadNotificationCount: number;
 }

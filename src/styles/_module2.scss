@@ -1,0 +1,263 @@
+// src/styles/_module2.scss
+// Shared classes for the Module 2 authenticated pages (My Profile, Change
+// Password) rendered inside the app shell. Screen components reuse these so the
+// card / form / read-only / role-pill treatment stays identical across screens.
+// (Accept Invite is unauthenticated → uses _auth.scss card classes instead.)
+
+/* === Page container (inside the shell content region) ==================== */
+.lp {
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-8) var(--space-12);
+}
+
+/* Breadcrumb row — static labels only (never entity names). */
+.lp-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  margin-bottom: var(--space-3);
+}
+.lp-crumb {
+  color: var(--color-text-muted);
+}
+a.lp-crumb:hover {
+  color: var(--color-tenant-brand);
+}
+.lp-crumb--current {
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+}
+.lp-crumb-sep {
+  color: var(--color-text-light);
+  display: inline-flex;
+}
+.lp-crumb-sep svg {
+  width: 14px;
+  height: 14px;
+}
+
+.lp-h1 {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.02em;
+  color: var(--color-text);
+  margin-bottom: var(--space-6);
+}
+
+/* === Card ================================================================ */
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.card-section {
+  padding: var(--space-6) var(--space-8);
+}
+.card-section + .card-section {
+  border-top: 1px solid var(--color-border);
+}
+.section-title {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+}
+.section-hint {
+  margin: var(--space-1) 0 var(--space-5);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+/* === Form fields ========================================================= */
+.field-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-5) var(--space-6);
+}
+.field {
+  min-width: 0;
+}
+.field-label {
+  display: block;
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-text);
+}
+.field-optional {
+  margin-left: var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
+  color: var(--color-text-light);
+}
+
+/* Read-only display value (desktop: label above value). */
+.readonly-label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-light);
+}
+.readonly-value {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-base);
+  color: var(--color-text);
+}
+.readonly-value--muted {
+  color: var(--color-text-light);
+  font-style: italic;
+}
+.readonly-lock {
+  width: 14px;
+  height: 14px;
+  color: var(--color-text-light);
+  flex-shrink: 0;
+}
+
+/* === Role pills ========================================================== */
+.role-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.role-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-full);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  background: var(--color-role-default-bg);
+  color: var(--color-role-default-text);
+  white-space: nowrap;
+}
+.role-pill--admin {
+  background: var(--color-role-admin-bg);
+  color: var(--color-role-admin-text);
+}
+.role-pill--instructor {
+  background: var(--color-role-instructor-bg);
+  color: var(--color-role-instructor-text);
+}
+
+/* === Card footer (actions) =============================================== */
+.card-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-8);
+  background: var(--color-bg);
+  border-top: 1px solid var(--color-border);
+}
+
+/* Secondary (Cancel) button — pairs with _auth.scss .btn-primary. */
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 var(--space-6);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+  transition:
+    background var(--transition-base),
+    border-color var(--transition-base);
+}
+.btn-secondary:hover {
+  background: var(--color-surface-alt);
+}
+
+/* Inline "Change password" link-button in the read-only section (desktop). */
+.change-pw-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition: background var(--transition-base);
+}
+.change-pw-link:hover {
+  background: var(--color-surface-alt);
+  color: var(--color-text);
+}
+.change-pw-link svg {
+  width: 15px;
+  height: 15px;
+  color: var(--color-text-light);
+}
+
+/* Single-column form (Change Password) — inputs cap at 480px (system rule #15). */
+.form-narrow {
+  max-width: 480px;
+}
+.form-narrow .form-group {
+  max-width: 480px;
+}
+
+/* === Mobile (<768px): sectioned cards + right-aligned read-only rows ===== */
+@media (max-width: 767px) {
+  .lp {
+    padding: var(--space-4) var(--space-4) var(--space-16);
+  }
+  .lp-h1 {
+    font-size: var(--text-2xl);
+    margin-bottom: var(--space-4);
+  }
+  .card-section {
+    padding: var(--space-5);
+  }
+  .field-grid {
+    grid-template-columns: 1fr;
+    gap: var(--space-4);
+  }
+  .card-footer {
+    padding: var(--space-4) var(--space-5);
+  }
+
+  /* Read-only fields become label-left / value-right list rows. */
+  .readonly-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--color-border);
+  }
+  .readonly-row:first-of-type {
+    border-top: none;
+  }
+  .readonly-row .readonly-label {
+    margin: 0;
+    text-transform: none;
+    letter-spacing: normal;
+    font-size: var(--text-base);
+    font-weight: var(--weight-regular);
+    color: var(--color-text-muted);
+  }
+  .readonly-row .readonly-value {
+    font-weight: var(--weight-medium);
+    text-align: right;
+    justify-content: flex-end;
+  }
+}

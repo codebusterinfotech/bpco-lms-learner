@@ -61,10 +61,36 @@ All seven auth screens are implemented per the mockups (desktop + mobile):
 | `{tenant}/reset-password?token=…` | Reset password (live rules) |
 | `{tenant}/auth/callback?exchange=…` | Auth callback (exchange → cookies) |
 
-Plus the authenticated shell (topbar: logout + notifications bell badge),
-`GET /me` on boot, tenant-brand theming, and the global 401 → `/login` interceptor.
-Screen components live in `src/app/features/auth/*`; the shared design system is
-`src/styles/_auth.scss`.
+Plus `GET /me` on boot, tenant-brand theming, and the global 401 → `/login`
+interceptor. Screen components live in `src/app/features/auth/*`; the shared
+design system is `src/styles/_auth.scss`.
+
+## Module 2 status — User & Org Management ✅
+
+Three learner screens plus the real authenticated **app shell** (Module 1's home
+was a placeholder topbar):
+
+| Route | Screen |
+|-------|--------|
+| `/profile` | My Profile — edit name + mobile (PATCH diff); read-only email/department/designation/employee-id/roles; dirty-form discard guard |
+| `/profile/change-password` | Change Password — live requirements, confirm-match, wrong-current-password inline error, session-revocation success toast |
+| `/accept-invite?token=…` | Accept Invite (unauthenticated) — invite preview + set-password → auto-login; 4 token error states; tenant-brand override; already-signed-in guard |
+
+The **app shell** (`src/app/layout/app-shell/`) wraps the authenticated routes:
+desktop = 248px cream sidebar (Elevity wordmark + nav + collapse) beside a sticky
+topbar (indigo workspace pill · bell · user menu with My Profile / Change Password
+/ Sign out); mobile = 52px topbar + a 4-tab bottom nav (Home / Courses / Search /
+Profile). Primary CTAs follow `--color-tenant-brand` (orange default; per-tenant
+override on authenticated + accept-invite screens). Shared Module 2 styles live in
+`src/styles/_module2.scss`; the password checklist, confirm dialog, and
+CanDeactivate guard are reusable (`src/app/shared/*`, `src/app/core/guards/*`).
+
+> **Contract note:** the Module 2 packet's `learner-ui-packet` and `backend-packet`
+> disagree on the `/me` shape, the change-password response, and several error
+> codes. The app **normalizes** `/me` (`core/auth/me-normalize.ts`) to tolerate flat
+> or `{ user, tenant }` envelopes and accepts either error-code spelling. Verify the
+> real backend's wire shape once the dev API is reachable and drop the unused
+> tolerance.
 
 ### Dev mock backend
 
@@ -78,7 +104,7 @@ Mock test accounts (all password `Test1234`):
 
 | Email | Where | Scenario |
 |-------|-------|----------|
-| `alice@acme.test` | acme | active learner (has 1 unread → bell badge) |
+| `alice@acme.test` | acme | active instructor+learner, full profile (dept/designation/employee-id/mobile), 1 unread → bell badge |
 | `single@acme.test` | acme | central login → single tenant |
 | `bob@both.test` | acme + globex | central login → **workspace picker** |
 | `locked@acme.test` | acme | locked (failed_logins) → reset CTA |
@@ -93,6 +119,11 @@ baseline) back the tenant-theming tests and the brand-flash regression guard —
 tenant-branded (no baseline-orange → tenant flash).
 
 Reset tokens: any value works except `expired`/`invalid` (→ invalid-link state).
+
+Invite tokens (`/accept-invite?token=…`, per origin tenant): any value is a valid
+invite preview **except** the fixtures `expired` / `used` / `invalidated` /
+`invalid` / `taken`, which render their respective error states. Accepting a valid
+invite auto-logs-in and redirects home with a welcome toast.
 
 ## End-to-end tests (Playwright)
 
@@ -118,7 +149,11 @@ npm run e2e:update-snapshots  # regenerate visual baselines after intended UI ch
 | `forgot-password` | tenant + central pills, validation, anti-enumeration success, try-again |
 | `reset-password` | live checklist, mismatch, submit gating, success + auto-redirect, invalid/expired link, central pill |
 | `auth-callback` | missing-token guard, tampered-token → central + toast |
-| `shell-session` | bell badge (present/absent), profile menu, logout, route guards |
+| `shell-session` | app shell (sidebar wordmark vs topbar workspace pill), bell badge, user menu (My Profile / Change Password / Sign out), route guards |
+| `profile` | prefill, read-only fields + role pills, Save gating, save→toast+topbar sync, no-op, invalid mobile, dirty-form discard guard |
+| `change-password` | live requirements, confirm-match, wrong-current-password inline (no /login bounce), success toast + redirect |
+| `accept-invite` | valid preview, 4 token error states, missing-token, happy path → auto-login + welcome toast, tenant brand override, already-signed-in guard |
+| `shell-session.mobile` / `profile.mobile` / `accept-invite.mobile` | bottom-nav tabs + active state, mobile Sign out, mobile invite fit |
 | `tenant-theming` | acme orange vs globex blue applied from `/me`; cross-tenant cookie isolation |
 | `responsive.mobile` | key screens fit a phone (no horizontal scroll) + mobile login |
 | `visual` | committed screenshot baselines for the static auth screens |

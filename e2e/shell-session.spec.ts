@@ -2,13 +2,18 @@ import { test, expect } from '@playwright/test';
 import { TENANT, CENTRAL, ACCOUNTS, loginTenant, fillAndSubmitLogin } from './helpers';
 
 test.describe('Authenticated shell', () => {
-  test('shows the tenant wordmark and an unread notification badge', async ({ page }) => {
+  test('shows the product wordmark, tenant workspace pill, and an unread badge', async ({
+    page,
+  }) => {
     await loginTenant(page, ACCOUNTS.alice);
+    // Module 2 shell: the sidebar brand is the PRODUCT name (never the tenant)…
+    await expect(page.locator('.sidebar .brand-name')).toHaveText('Elevity Hub');
+    // …while the TENANT name lives in the topbar workspace pill.
+    await expect(page.locator('.workspace-name')).toHaveText('Acme Corp');
     // alice has 1 unread → badge + descriptive aria-label.
     const bell = page.getByRole('button', { name: 'Notifications, 1 unread' });
     await expect(bell).toBeVisible();
-    await expect(bell.getByText('1')).toBeVisible();
-    await expect(page.getByText('Acme Corp')).toBeVisible();
+    await expect(bell.locator('.badge')).toHaveText('1');
   });
 
   test('shows no badge for a user with zero unread', async ({ page }) => {
@@ -21,17 +26,22 @@ test.describe('Authenticated shell', () => {
 
   test('opens the profile menu with the user identity', async ({ page }) => {
     await loginTenant(page, ACCOUNTS.alice);
-    await page.getByRole('button', { name: 'Account menu' }).click();
+    // The Module 2 topbar user-pill is named by the user's name (avatar/chevron
+    // are aria-hidden); clicking it opens the account menu.
+    await page.locator('.user-pill').click();
     const menu = page.getByRole('menu');
     await expect(menu).toBeVisible();
     await expect(menu.getByText(ACCOUNTS.alice.email)).toBeVisible();
-    await expect(menu.getByRole('menuitem', { name: 'Log out' })).toBeVisible();
+    // New menu items: My Profile, Change Password, and a "Sign out" button.
+    await expect(menu.getByRole('menuitem', { name: 'My Profile' })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Change Password' })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Sign out' })).toBeVisible();
   });
 
   test('logs out and clears the session', async ({ page }) => {
     await loginTenant(page, ACCOUNTS.alice);
-    await page.getByRole('button', { name: 'Account menu' }).click();
-    await page.getByRole('menuitem', { name: 'Log out' }).click();
+    await page.locator('.user-pill').click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(`${TENANT}/login`);
     // Session is gone: hitting the guarded root bounces back to login.
     await page.goto(`${TENANT}/`);

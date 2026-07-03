@@ -1,17 +1,20 @@
 import { Routes } from '@angular/router';
-import { AuthLayoutComponent } from './layout/auth-layout/auth-layout.component';
 import { authGuard } from './core/auth/auth.guard';
+import { canDeactivateGuard } from './core/guards/can-deactivate.guard';
+import { AppShellComponent } from './layout/app-shell/app-shell.component';
+import { AuthLayoutComponent } from './layout/auth-layout/auth-layout.component';
 
-// Module 1 routes. The authenticated learner surface owns the empty root path;
-// the auth screens (login / central login / workspace picker / forgot / reset /
-// callback) render inside the AuthLayout shell. Cross-origin (central ↔ tenant)
-// transitions are full-page navigations handled inside the components, not here.
+// Two path:'' groups. The first is the authenticated learner surface inside the
+// app shell (sidebar + topbar + bottom nav); its authGuard bounces unauthed
+// users to /login. The second renders the auth screens (login/forgot/reset/
+// callback/accept-invite) inside the AuthLayout — reached by "backtracking"
+// when the shell group's children don't match the URL (e.g. 'login',
+// 'accept-invite'), so those routes are NOT guarded.
 export const routes: Routes = [
-  // Authenticated learner surface. Owns the empty root path; the guard bounces
-  // an unauthenticated user to /login.
   {
     path: '',
     canActivate: [authGuard],
+    component: AppShellComponent,
     children: [
       {
         path: '',
@@ -19,20 +22,68 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/home/home.component').then((m) => m.HomeComponent),
       },
+      {
+        path: 'profile',
+        title: 'My Profile · Elevity Hub',
+        canDeactivate: [canDeactivateGuard],
+        loadComponent: () =>
+          import('./features/profile/profile.component').then((m) => m.ProfileComponent),
+      },
+      {
+        path: 'profile/change-password',
+        title: 'Change password · Elevity Hub',
+        canDeactivate: [canDeactivateGuard],
+        loadComponent: () =>
+          import('./features/profile/change-password.component').then(
+            (m) => m.ChangePasswordComponent,
+          ),
+      },
+      // Nav targets whose modules haven't landed yet — keep the shell navigable.
+      {
+        path: 'courses',
+        title: 'My Courses · Elevity Hub',
+        data: { title: 'My Courses' },
+        loadComponent: () =>
+          import('./features/coming-soon/coming-soon.component').then(
+            (m) => m.ComingSoonComponent,
+          ),
+      },
+      {
+        path: 'catalog',
+        title: 'Catalog · Elevity Hub',
+        data: { title: 'Catalog' },
+        loadComponent: () =>
+          import('./features/coming-soon/coming-soon.component').then(
+            (m) => m.ComingSoonComponent,
+          ),
+      },
+      {
+        path: 'certificates',
+        title: 'Certificates · Elevity Hub',
+        data: { title: 'Certificates' },
+        loadComponent: () =>
+          import('./features/coming-soon/coming-soon.component').then(
+            (m) => m.ComingSoonComponent,
+          ),
+      },
+      {
+        path: 'search',
+        title: 'Search · Elevity Hub',
+        data: { title: 'Search' },
+        loadComponent: () =>
+          import('./features/coming-soon/coming-soon.component').then(
+            (m) => m.ComingSoonComponent,
+          ),
+      },
     ],
   },
 
-  // Auth surfaces — centered card on cream, no auth check. Reached by
-  // backtracking past the authenticated route above (its children don't match
-  // e.g. 'login').
+  // Auth surfaces — centered card on cream, no auth check.
   {
     path: '',
     component: AuthLayoutComponent,
     children: [
       {
-        // Tenant login, central login, and the Google sign-in error banner all
-        // live on /login — the component branches on TenantContextService and
-        // reads ?error=<code> for Google failures.
         path: 'login',
         title: 'Sign in · Elevity Hub',
         loadComponent: () =>
@@ -44,17 +95,17 @@ export const routes: Routes = [
         path: 'workspace-picker',
         title: 'Choose a workspace · Elevity Hub',
         loadComponent: () =>
-          import(
-            './features/auth/workspace-picker/workspace-picker.component'
-          ).then((m) => m.WorkspacePickerComponent),
+          import('./features/auth/workspace-picker/workspace-picker.component').then(
+            (m) => m.WorkspacePickerComponent,
+          ),
       },
       {
         path: 'forgot-password',
         title: 'Forgot password · Elevity Hub',
         loadComponent: () =>
-          import(
-            './features/auth/forgot-password/forgot-password.component'
-          ).then((m) => m.ForgotPasswordComponent),
+          import('./features/auth/forgot-password/forgot-password.component').then(
+            (m) => m.ForgotPasswordComponent,
+          ),
       },
       {
         path: 'reset-password',
@@ -70,6 +121,15 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/auth/callback/auth-callback.component').then(
             (m) => m.AuthCallbackComponent,
+          ),
+      },
+      {
+        // Unauthenticated invite landing — NO authGuard (impl-notes §1, §6).
+        path: 'accept-invite',
+        title: "You've been invited · Elevity Hub",
+        loadComponent: () =>
+          import('./features/accept-invite/accept-invite.component').then(
+            (m) => m.AcceptInviteComponent,
           ),
       },
     ],

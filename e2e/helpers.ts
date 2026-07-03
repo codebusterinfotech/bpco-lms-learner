@@ -75,3 +75,27 @@ export async function expectSignedIn(page: Page, email: string): Promise<void> {
   await expect(page.getByRole('heading', { name: "You're signed in" })).toBeVisible();
   await expect(page.getByText(email, { exact: false })).toBeVisible();
 }
+
+// --- Module 2 shell / profile helpers --------------------------------------
+/** PrimeNG toast summary line — used to assert transient success/info messages. */
+export const toastSummary = (page: Page) => page.locator('.p-toast-summary');
+
+/** Open the desktop topbar account menu (the `.user-pill` dropdown). */
+export async function openAccountMenu(page: Page): Promise<void> {
+  await page.locator('.user-pill').click();
+  await expect(page.getByRole('menu')).toBeVisible();
+}
+
+/** Navigate to My Profile via the topbar account menu (SPA nav, no reload). */
+export async function gotoProfile(page: Page): Promise<void> {
+  await openAccountMenu(page);
+  await page.getByRole('menuitem', { name: 'My Profile' }).click();
+  await expect(page).toHaveURL(`${TENANT}/profile`);
+}
+
+/** Navigate to Change Password via the topbar account menu. */
+export async function gotoChangePassword(page: Page): Promise<void> {
+  await openAccountMenu(page);
+  await page.getByRole('menuitem', { name: 'Change Password' }).click();
+  await expect(page).toHaveURL(`${TENANT}/profile/change-password`);
+}

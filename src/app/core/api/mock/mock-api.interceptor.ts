@@ -31,6 +31,12 @@ interface MockUser {
   lockReason?: LockReason;
   lockedUntilMinutes?: number; // minutes from "now" when locked via failed_logins
   roles: string[];
+  // Module 2 profile fields (optional; drive the My Profile screen).
+  mobile?: string | null;
+  employeeId?: string | null;
+  designation?: string | null;
+  department?: { id: string; name: string } | null;
+  createdAt?: string;
 }
 interface MockTenant {
   id: string;
@@ -49,7 +55,7 @@ const TENANTS: MockTenant[] = [
     primaryColor: '#EA580C',
     logoUrl: null,
     users: [
-      { id: 'u-alice', email: 'alice@acme.test', password: 'Test1234', name: 'Alice Learner', status: 'active', roles: ['learner'] },
+      { id: 'u-alice', email: 'alice@acme.test', password: 'Test1234', name: 'Alice Learner', status: 'active', roles: ['instructor', 'learner'], mobile: '+91 98765 43210', employeeId: 'EMP-1024', designation: 'Senior Engineer', department: { id: 'd-eng', name: 'Engineering' }, createdAt: '2024-01-15T09:00:00.000Z' },
       { id: 'u-single', email: 'single@acme.test', password: 'Test1234', name: 'Sam Single', status: 'active', roles: ['learner'] },
       { id: 'u-bob', email: 'bob@both.test', password: 'Test1234', name: 'Bob Both', status: 'active', roles: ['learner'] },
       { id: 'u-locked', email: 'locked@acme.test', password: 'Test1234', name: 'Lonnie Locked', status: 'locked', lockReason: 'failed_logins', lockedUntilMinutes: 15, roles: ['learner'] },
@@ -64,7 +70,7 @@ const TENANTS: MockTenant[] = [
     primaryColor: '#3B82F6',
     logoUrl: null,
     users: [
-      { id: 'u-gwen', email: 'gwen@globex.test', password: 'Test1234', name: 'Gwen Globex', status: 'active', roles: ['learner'] },
+      { id: 'u-gwen', email: 'gwen@globex.test', password: 'Test1234', name: 'Gwen Globex', status: 'active', roles: ['learner'], employeeId: 'GX-2210', designation: 'Analyst', department: { id: 'd-fin', name: 'Finance' }, createdAt: '2024-03-02T09:00:00.000Z' },
       { id: 'u-bob-g', email: 'bob@both.test', password: 'Test1234', name: 'Bob Both', status: 'active', roles: ['learner'] },
     ],
   },
@@ -121,21 +127,26 @@ function compactUser(u: MockUser, t: MockTenant) {
     subdomain: t.subdomain,
   };
 }
-function mePayload(u: MockUser, t: MockTenant) {
+/** Module 2 `user` block (GET/PATCH /me + accept). */
+function userProfile(u: MockUser) {
   return {
     id: u.id,
-    email: u.email,
     name: u.name,
-    avatarUrl: null,
-    designation: 'Learner',
-    employeeId: null,
-    joiningDate: null,
-    departmentId: null,
-    departmentName: null,
-    managerId: null,
-    managerName: null,
+    email: u.email,
+    mobile: u.mobile ?? null,
+    employeeId: u.employeeId ?? null,
+    designation: u.designation ?? null,
+    department: u.department ?? null,
     roles: u.roles,
-    tenantId: t.id,
+    status: u.status === 'locked' ? 'locked' : 'active',
+    avatarUrl: null,
+    createdAt: u.createdAt ?? '2024-01-15T09:00:00.000Z',
+  };
+}
+/** GET /me — Module 2 wrapped shape { user, tenant, unreadNotificationCount }. */
+function mePayload(u: MockUser, t: MockTenant) {
+  return {
+    user: userProfile(u),
     tenant: {
       id: t.id,
       name: t.name,
@@ -154,6 +165,25 @@ function mePayload(u: MockUser, t: MockTenant) {
     // Demo: alice has one unread notification so the bell badge shows "1".
     unreadNotificationCount: u.id === 'u-alice' ? 1 : 0,
   };
+}
+
+/** Map a fixture invite token to its error (null → treat as a valid invite). */
+function inviteTokenError(token: string): { status: number; code: string; message: string } | null {
+  switch (token) {
+    case 'expired':
+      return { status: 410, code: 'INVITE_TOKEN_EXPIRED', message: 'This invite has expired.' };
+    case 'used':
+      return { status: 410, code: 'INVITE_TOKEN_USED', message: 'This invite has already been used.' };
+    case 'invalidated':
+      return { status: 410, code: 'INVITE_TOKEN_INVALIDATED', message: 'This invite link is no longer valid.' };
+    case 'taken':
+      return { status: 422, code: 'INVITE_EMAIL_TAKEN', message: 'This email is already in use.' };
+    case '':
+    case 'invalid':
+      return { status: 404, code: 'INVITE_TOKEN_INVALID', message: 'Invalid invite link.' };
+    default:
+      return null;
+  }
 }
 
 function ok(body: unknown, status = 200): Observable<HttpResponse<unknown>> {
@@ -289,6 +319,116 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
     if (!/[0-9]/.test(pw)) rules.push('needs_number');
     if (rules.length) return fail(400, 'AUTH_PASSWORD_TOO_WEAK', 'Password too weak.', { rules });
     return ok({ message: 'Password updated. Please log in with your new password.' });
+  }
+
+  // --- PATCH /me (Module 2 — update name/mobile) ---------------------------
+  if (path === '/me' && req.method === 'PATCH') {
+    const resolved = resolveSession(readCookie(SESSION_COOKIE), sub);
+    if (!resolved) return fail(401, 'AUTH_REQUIRED', 'No session.');
+    const raw = (req.body ?? {}) as Record<string, unknown>;
+    const fieldErrors: Record<string, string> = {};
+    if ('name' in raw) {
+      const name = typeof raw['name'] === 'string' ? (raw['name'] as string) : '';
+      if (!name.trim()) fieldErrors['name'] = 'Name is required.';
+      else if (name.length > 255) fieldErrors['name'] = 'Name is too long.';
+    }
+    if ('mobile' in raw && raw['mobile'] !== null && raw['mobile'] !== '') {
+      const mobile = String(raw['mobile']);
+      if (!/^\+?[\d\s-]{7,20}$/.test(mobile)) fieldErrors['mobile'] = 'Mobile number is invalid.';
+    }
+    if (Object.keys(fieldErrors).length) return fail(400, 'VALIDATION_ERROR', 'Validation failed.', { fieldErrors });
+    if ('name' in raw) resolved.user.name = String(raw['name']).trim();
+    if ('mobile' in raw) resolved.user.mobile = raw['mobile'] ? String(raw['mobile']).trim() : null;
+    return ok({ user: userProfile(resolved.user) });
+  }
+
+  // --- POST /me/change-password (Module 2) ---------------------------------
+  if (path === '/me/change-password' && req.method === 'POST') {
+    const resolved = resolveSession(readCookie(SESSION_COOKIE), sub);
+    if (!resolved) return fail(401, 'AUTH_REQUIRED', 'No session.');
+    const raw = (req.body ?? {}) as Record<string, unknown>;
+    const current = String(raw['currentPassword'] ?? '');
+    const next = String(raw['newPassword'] ?? '');
+    if (current !== resolved.user.password)
+      return fail(401, 'AUTH_INVALID_CREDENTIALS', 'Current password is incorrect.');
+    if (next.length < 8 || !/[A-Za-z]/.test(next) || !/[0-9]/.test(next))
+      return fail(400, 'VALIDATION_ERROR', 'Password does not meet requirements.', {
+        fieldErrors: { newPassword: 'Password must be at least 8 characters and include a letter and a number.' },
+      });
+    // Update password; the CURRENT session cookie stays valid (not cleared) —
+    // only "other devices" are revoked (reported via otherSessionsRevoked).
+    resolved.user.password = next;
+    return ok({ passwordChangedAt: new Date().toISOString(), otherSessionsRevoked: 2 });
+  }
+
+  // --- GET/POST /invites/{token} (Module 2 — UNAUTHENTICATED) --------------
+  const inviteMatch = path.match(/^\/invites\/([^/]+)(\/accept)?$/);
+  if (inviteMatch) {
+    const token = decodeURIComponent(inviteMatch[1] ?? '');
+    const isAccept = Boolean(inviteMatch[2]);
+    const tokenError = inviteTokenError(token);
+    if (tokenError) return fail(tokenError.status, tokenError.code, tokenError.message);
+    // Invite is tenant-scoped by subdomain; fall back to acme on the central origin.
+    const inviteTenant = tenant ?? tenantBySubdomain('acme');
+    if (!inviteTenant) return fail(404, 'INVITE_TOKEN_INVALID', 'Invalid invite link.');
+    const inviteEmail = `newjoiner@${inviteTenant.subdomain}.test`;
+
+    if (!isAccept && req.method === 'GET') {
+      return ok({
+        invite: {
+          email: inviteEmail,
+          userName: 'John Newjoiner',
+          expiresAt: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString(),
+          invitedBy: { name: 'Priya Vora' },
+          rolesToAssign: ['instructor', 'learner'],
+        },
+        tenant: {
+          name: inviteTenant.name,
+          subdomain: inviteTenant.subdomain,
+          primaryColor: inviteTenant.primaryColor,
+        },
+      });
+    }
+
+    if (isAccept && req.method === 'POST') {
+      const raw = (req.body ?? {}) as Record<string, unknown>;
+      const pw = String(raw['password'] ?? '');
+      if (pw.length < 8 || !/[A-Za-z]/.test(pw) || !/[0-9]/.test(pw))
+        return fail(400, 'VALIDATION_ERROR', 'Password does not meet requirements.', {
+          fieldErrors: { password: 'Password does not meet requirements.' },
+        });
+      // Find-or-create the invited user in this tenant, then start a session.
+      let invited = inviteTenant.users.find((x) => x.id === 'u-invited');
+      if (!invited) {
+        invited = {
+          id: 'u-invited',
+          email: inviteEmail,
+          password: pw,
+          name: 'John Newjoiner',
+          status: 'active',
+          roles: ['instructor', 'learner'],
+          mobile: null,
+          employeeId: null,
+          designation: null,
+          department: null,
+          createdAt: new Date().toISOString(),
+        };
+        inviteTenant.users.push(invited);
+      } else {
+        invited.password = pw;
+        invited.status = 'active';
+      }
+      setCookie(SESSION_COOKIE, `${inviteTenant.subdomain}:${invited.id}`);
+      return ok({
+        user: userProfile(invited),
+        tenant: {
+          id: inviteTenant.id,
+          name: inviteTenant.name,
+          subdomain: inviteTenant.subdomain,
+          primaryColor: inviteTenant.primaryColor,
+        },
+      });
+    }
   }
 
   // Unknown mock route → 404 so it's obvious during dev.

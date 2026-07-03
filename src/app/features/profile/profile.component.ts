@@ -1,0 +1,512 @@
+// src/app/features/profile/profile.component.ts
+import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { MessageService } from 'primeng/api';
+import { apiError, type ApiErrorBody } from '../../core/api/api-error';
+import { AuthService } from '../../core/auth/auth.service';
+import type { MeUser } from '../../core/auth/auth.models';
+import { MeService } from '../../core/profile/me.service';
+import {
+  roleLabel,
+  rolePillModifier,
+  sortRoles,
+  type UpdateMeDto,
+} from '../../core/profile/profile.models';
+import { ConfirmService } from '../../shared/confirm/confirm.service';
+import type { CanComponentDeactivate } from '../../core/guards/can-deactivate.guard';
+
+/**
+ * VALIDATION_ERROR body carries per-field messages the base ApiErrorBody type
+ * doesn't declare — apiError() preserves them at runtime (api-spec §2 envelope).
+ */
+interface ValidationErrorBody extends ApiErrorBody {
+  fieldErrors?: Record<string, string>;
+}
+
+/**
+ * My Profile — `/profile` (flows.md Flow 1-2, api-spec.md §1-2).
+ *
+ * Renders inside the app shell (topbar/sidebar/bottom-nav are the shell's). Two
+ * sections in one card: an editable "About you" (name + optional mobile) and a
+ * read-only "Workspace details" block (email, department, designation, employee
+ * id, roles, change-password link) the admin owns. Save PATCHes only the diffed
+ * editable fields (impl-notes §4) and syncs the topbar via patchCachedUser. A
+ * dirty form guards navigation via the CanDeactivate confirm (impl-notes §9).
+ *
+ * Read-only fields carry `.readonly-row` so _module2.scss collapses them to
+ * label-left / value-right rows under 768px. Password is an inline link-button
+ * in the grid on desktop and a full-width tappable row on mobile; a mobile-only
+ * "Sign out" sits at the very bottom because the mobile topbar has no user menu.
+ */
+@Component({
+  selector: 'app-profile',
+  imports: [ReactiveFormsModule, RouterLink],
+  template: `
+    <div class="lp">
+      <div class="lp-breadcrumb">
+        <span class="lp-crumb lp-crumb--current">My Profile</span>
+      </div>
+      <h1 class="lp-h1">My Profile</h1>
+
+      @if (user(); as u) {
+        <form [formGroup]="form" (ngSubmit)="onSave()">
+          <div class="card">
+            <!-- About you (editable) -->
+            <section class="card-section">
+              <div class="section-title">About you</div>
+              <p class="section-hint">Update what your teammates and admins see.</p>
+
+              <div class="field-grid">
+                <div class="field">
+                  <label class="field-label" for="profile-name">Full name</label>
+                  <input
+                    id="profile-name"
+                    class="form-input"
+                    type="text"
+                    formControlName="name"
+                    autocomplete="name"
+                  />
+                  @if (nameErrorMsg(); as msg) {
+                    <p class="field-error">{{ msg }}</p>
+                  }
+                </div>
+
+                <div class="field">
+                  <label class="field-label" for="profile-mobile"
+                    >Mobile number<span class="field-optional">optional</span></label
+                  >
+                  <input
+                    id="profile-mobile"
+                    class="form-input"
+                    type="tel"
+                    inputmode="tel"
+                    autocomplete="tel"
+                    formControlName="mobile"
+                    placeholder="+91 98765 43210"
+                  />
+                  @if (form.controls.mobile.invalid) {
+                    <p class="field-error">Mobile number is invalid.</p>
+                  }
+                </div>
+              </div>
+            </section>
+
+            <!-- Workspace details (read-only) -->
+            <section class="card-section">
+              <div class="section-title">Workspace details</div>
+              <p class="section-hint">
+                These details are managed by your admin. Contact them to make changes.
+              </p>
+
+              <div class="field-grid">
+                <!-- Email -->
+                <div class="field readonly-row">
+                  <span class="readonly-label">Email</span>
+                  <span class="readonly-value" title="Contact your admin to change">
+                    {{ u.email }}
+                    <svg
+                      class="readonly-lock"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                    </svg>
+                  </span>
+                </div>
+
+                <!-- Department -->
+                <div class="field readonly-row">
+                  <span class="readonly-label">Department</span>
+                  @if (u.department?.name; as dept) {
+                    <span class="readonly-value">{{ dept }}</span>
+                  } @else {
+                    <span class="readonly-value readonly-value--muted">—</span>
+                  }
+                </div>
+
+                <!-- Designation -->
+                <div class="field readonly-row">
+                  <span class="readonly-label">Designation</span>
+                  @if (u.designation; as designation) {
+                    <span class="readonly-value">{{ designation }}</span>
+                  } @else {
+                    <span class="readonly-value readonly-value--muted">—</span>
+                  }
+                </div>
+
+                <!-- Employee ID -->
+                <div class="field readonly-row">
+                  <span class="readonly-label">Employee ID</span>
+                  @if (u.employeeId; as employeeId) {
+                    <span class="readonly-value">{{ employeeId }}</span>
+                  } @else {
+                    <span class="readonly-value readonly-value--muted">—</span>
+                  }
+                </div>
+
+                <!-- Roles -->
+                <div class="field readonly-row">
+                  <span class="readonly-label">Roles</span>
+                  <span class="readonly-value">
+                    <div class="role-pills">
+                      @for (role of sortRoles(u.roles); track role) {
+                        <span
+                          class="role-pill"
+                          [class.role-pill--admin]="rolePillModifier(role) === 'admin'"
+                          [class.role-pill--instructor]="rolePillModifier(role) === 'instructor'"
+                          >{{ roleLabel(role) }}</span
+                        >
+                      }
+                    </div>
+                  </span>
+                </div>
+
+                <!-- Password (desktop: inline link-button in the grid) -->
+                <div class="field readonly-row pw-field-desktop">
+                  <span class="readonly-label">Password</span>
+                  <span class="readonly-value">
+                    <a class="change-pw-link" routerLink="/profile/change-password">
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                      </svg>
+                      Change password
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <polyline points="9 18 15 12 9 6" />
+                      </svg>
+                    </a>
+                  </span>
+                </div>
+              </div>
+
+              <!-- Password (mobile: full-width tappable row) -->
+              <a class="pw-row-mobile" routerLink="/profile/change-password">
+                <span class="pw-row-mobile__left">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                  </svg>
+                  Change password
+                </span>
+                <span class="pw-row-mobile__chevron">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <polyline points="9 18 15 12 9 6" />
+                  </svg>
+                </span>
+              </a>
+            </section>
+
+            <!-- Actions -->
+            <div class="card-footer">
+              <button type="button" class="btn-secondary" (click)="onCancel()">Cancel</button>
+              <button
+                type="submit"
+                class="btn-primary"
+                [disabled]="!form.dirty || form.invalid || submitting()"
+              >
+                @if (submitting()) {
+                  <span class="btn-spinner"></span>
+                  Saving...
+                } @else {
+                  Save changes
+                }
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <!-- Mobile-only sign out (mobile topbar has no user menu). -->
+        <button type="button" class="btn-secondary pw-signout-mobile" (click)="onSignOut()">
+          Sign out
+        </button>
+      } @else {
+        <div class="profile-skeleton" aria-busy="true" aria-hidden="true"></div>
+      }
+    </div>
+  `,
+  styles: [
+    `
+      /* Footer primary button: the shared _auth .btn-primary is full-width (auth
+         cards); in this card footer it must sit compact beside Cancel. */
+      .card-footer .btn-primary {
+        width: auto;
+        margin-top: 0;
+        padding: 0 var(--space-6);
+        min-height: 44px;
+      }
+
+      /* Password: desktop shows the inline link-button inside the read-only grid;
+         mobile swaps it for a full-width tappable row (my-profile-mobile.html). */
+      .pw-row-mobile {
+        display: none;
+      }
+      .pw-signout-mobile {
+        display: none;
+      }
+
+      /* Light placeholder while GET /me resolves — avoids an empty-form flash. */
+      .profile-skeleton {
+        height: 320px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface-alt);
+        animation: profile-skeleton-pulse 1.4s ease-in-out infinite;
+      }
+      @keyframes profile-skeleton-pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.55;
+        }
+      }
+
+      @media (max-width: 767px) {
+        .pw-field-desktop {
+          display: none;
+        }
+
+        .pw-row-mobile {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin: var(--space-4) calc(-1 * var(--space-5)) calc(-1 * var(--space-5));
+          padding: var(--space-4) var(--space-5);
+          border-top: 1px solid var(--color-border);
+          color: var(--color-text);
+          text-decoration: none;
+          font-size: var(--text-base);
+          font-weight: var(--weight-medium);
+        }
+        .pw-row-mobile:active {
+          background: var(--color-surface-alt);
+        }
+        .pw-row-mobile__left {
+          display: inline-flex;
+          align-items: center;
+          gap: var(--space-3);
+        }
+        .pw-row-mobile__left svg {
+          width: 16px;
+          height: 16px;
+          color: var(--color-text-light);
+        }
+        .pw-row-mobile__chevron {
+          display: inline-flex;
+          color: var(--color-text-light);
+        }
+        .pw-row-mobile__chevron svg {
+          width: 14px;
+          height: 14px;
+        }
+
+        /* Split the footer buttons evenly (matches my-profile-mobile.html). */
+        .card-footer .btn-secondary,
+        .card-footer .btn-primary {
+          flex: 1;
+        }
+
+        .pw-signout-mobile {
+          display: inline-flex;
+          width: 100%;
+          margin-top: var(--space-4);
+        }
+      }
+    `,
+  ],
+})
+export class ProfileComponent implements CanComponentDeactivate {
+  private fb = inject(FormBuilder);
+  private meService = inject(MeService);
+  private auth = inject(AuthService);
+  private confirm = inject(ConfirmService);
+  private router = inject(Router);
+  private toast = inject(MessageService);
+  private destroyRef = inject(DestroyRef);
+
+  /** Rendered profile; null until GET /me (or the cached /me) resolves. */
+  protected readonly user = signal<MeUser | null>(null);
+  protected readonly submitting = signal(false);
+
+  /** Loaded editable values, used as the diff baseline + Cancel target. */
+  private readonly originalValues = signal<{ name: string; mobile: string }>({
+    name: '',
+    mobile: '',
+  });
+
+  // Template-exposed role helpers (profile.models).
+  protected readonly roleLabel = roleLabel;
+  protected readonly rolePillModifier = rolePillModifier;
+  protected readonly sortRoles = sortRoles;
+
+  protected readonly form = this.fb.nonNullable.group({
+    name: ['', [Validators.required, Validators.maxLength(255)]],
+    mobile: ['', [Validators.pattern(/^\+?[\d\s-]{7,20}$/), Validators.maxLength(20)]],
+  });
+
+  constructor() {
+    // Prefer the cached /me the shell already loaded; otherwise fetch fresh.
+    const cached = this.auth.me()?.user ?? null;
+    if (cached) {
+      this.applyUser(cached);
+    } else {
+      this.meService
+        .get()
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((r) => this.applyUser(r.user));
+    }
+  }
+
+  private applyUser(u: MeUser): void {
+    this.user.set(u);
+    this.form.patchValue({ name: u.name, mobile: u.mobile ?? '' });
+    this.form.markAsPristine();
+    this.originalValues.set({ name: u.name, mobile: u.mobile ?? '' });
+  }
+
+  /** Inline message for the name field (client validators + server errors). */
+  protected nameErrorMsg(): string | null {
+    const c = this.form.controls.name;
+    if (c.valid || (!c.dirty && !c.touched)) return null;
+    const server = c.getError('server') as string | undefined;
+    if (server) return server;
+    if (c.hasError('required')) return 'Name is required.';
+    if (c.hasError('maxlength')) return 'Name is too long.';
+    return null;
+  }
+
+  /** Revert to loaded values in place — does NOT navigate (flows.md Flow 2). */
+  onCancel(): void {
+    this.form.patchValue(this.originalValues());
+    this.form.markAsPristine();
+  }
+
+  onSave(): void {
+    if (this.submitting() || this.form.invalid) return;
+
+    const cur = this.form.getRawValue();
+    const orig = this.originalValues();
+    const diff: UpdateMeDto = {};
+    if (cur.name !== orig.name) diff.name = cur.name.trim();
+    if ((cur.mobile || null) !== (orig.mobile || null)) diff.mobile = cur.mobile.trim() || null;
+
+    // Guard against no-op PATCHes (impl-notes §13.10).
+    if (Object.keys(diff).length === 0) {
+      this.toast.add({ severity: 'info', summary: 'No changes to save.', life: 3000 });
+      return;
+    }
+
+    this.submitting.set(true);
+    this.meService
+      .update(diff)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (updated) => {
+          this.applyUser(updated);
+          this.auth.patchCachedUser(updated); // sync topbar name/avatar
+          this.submitting.set(false);
+          this.toast.add({ severity: 'success', summary: 'Profile updated', life: 3000 });
+        },
+        error: (err) => this.handleError(apiError(err)),
+      });
+  }
+
+  private handleError(e: ApiErrorBody): void {
+    this.submitting.set(false);
+    switch (e.code) {
+      case 'VALIDATION_ERROR': {
+        // fieldErrors live under `details` (codebase convention — see
+        // reset-password's details.rules); fall back to top-level for backend
+        // variance (deferred-items #5).
+        const fe = ((e.details?.['fieldErrors'] ?? (e as ValidationErrorBody).fieldErrors) ??
+          {}) as Record<string, string>;
+        let handled = false;
+        if (fe['name'] !== undefined) {
+          this.form.controls.name.setErrors({ server: 'Name is required.' });
+          this.form.controls.name.markAsTouched();
+          handled = true;
+        }
+        if (fe['mobile'] !== undefined) {
+          this.form.controls.mobile.setErrors({ invalid: true });
+          this.form.controls.mobile.markAsTouched();
+          handled = true;
+        }
+        if (!handled) {
+          this.toast.add({
+            severity: 'error',
+            summary: 'Something went wrong. Please try again.',
+            life: 4000,
+          });
+        }
+        break;
+      }
+      case 'LEARNER_FIELD_NOT_EDITABLE':
+      case 'AUTHZ_FORBIDDEN':
+        this.toast.add({
+          severity: 'error',
+          summary: 'This field cannot be updated by you. Contact your admin.',
+          life: 4000,
+        });
+        break;
+      default:
+        this.toast.add({
+          severity: 'error',
+          summary: 'Something went wrong. Please try again.',
+          life: 4000,
+        });
+    }
+  }
+
+  /** Mobile-only: no user menu on the mobile topbar (README rule 24). */
+  async onSignOut(): Promise<void> {
+    await this.auth.logout();
+    this.router.navigate(['/login']);
+  }
+
+  canDeactivate(): boolean | Promise<boolean> {
+    if (this.form.pristine) return true;
+    return this.confirm.confirm({
+      title: 'Discard changes?',
+      message: 'Your unsaved changes will be lost.',
+      confirmLabel: 'Discard',
+      cancelLabel: 'Keep editing',
+      severity: 'danger',
+    });
+  }
+}

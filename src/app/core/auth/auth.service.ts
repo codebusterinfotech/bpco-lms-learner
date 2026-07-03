@@ -10,9 +10,12 @@ import type {
   CurrentUser,
   LoginResponse,
   MeResponse,
+  MeTenant,
+  MeUser,
   RefreshResponse,
   WorkspacePickerResponse,
 } from './auth.models';
+import { normalizeMe } from './me-normalize';
 
 /** auth endpoints require X-Client-Platform (api-spec.md §2.4). */
 const WEB_PLATFORM = new HttpHeaders({ 'X-Client-Platform': 'web' });
@@ -150,19 +153,48 @@ export class AuthService {
   /** GET /me → populate full profile + compact user. Returns null on 401. */
   async refreshUser(): Promise<CurrentUser | null> {
     try {
-      const me = await firstValueFrom(
-        this.http.get<MeResponse>(`${this.base}/me`, { headers: WEB_PLATFORM }),
+      const raw = await firstValueFrom(
+        this.http.get<unknown>(`${this.base}/me`, { headers: WEB_PLATFORM }),
       );
-      this._me.set(me);
-      // Apply the tenant's brand color to the authenticated shell (api-spec.md
-      // §11 "tenant block usage"; design-tokens.md two-layer brand system).
-      this.theme.applyTenantBrand(me.tenant.primaryColor ?? null);
-      const user = this.fromMe(me);
-      this._currentUser.set(user);
-      return user;
+      // Reconcile whatever envelope the backend sent (flat vs { user, tenant })
+      // into the canonical shape — see me-normalize / deferred-items #5.
+      this.applyMe(normalizeMe(raw as never));
+      return this._currentUser();
     } catch {
       return null;
     }
+  }
+
+  /**
+   * Overwrite the cached /me profile and re-derive the compact user + tenant
+   * brand from it. Used by refreshUser, the My Profile save (PATCH /me), and
+   * the accept-invite auto-login — one place that keeps _me, _currentUser and
+   * the applied brand color in sync.
+   */
+  applyMe(me: MeResponse): void {
+    this._me.set(me);
+    // Apply the tenant's brand color to the authenticated shell (api-spec.md
+    // §11 "tenant block usage"; design-tokens.md two-layer brand system).
+    this.theme.applyTenantBrand(me.tenant.primaryColor ?? null);
+    this._currentUser.set(this.fromMe(me));
+  }
+
+  /**
+   * Patch just the user block of the cached profile — used after PATCH /me so
+   * the topbar name/avatar update immediately without a second round-trip.
+   */
+  patchCachedUser(user: MeUser): void {
+    const me = this._me();
+    if (me) this.applyMe({ ...me, user });
+  }
+
+  /**
+   * Establish local session state after a successful invite accept. Cookies are
+   * already set by the backend's Set-Cookie; we just prime _me/_currentUser +
+   * brand so the shell paints correctly before the home GET /me confirms.
+   */
+  setSessionFromAcceptInvite(user: MeUser, tenant: MeTenant): void {
+    this.applyMe({ user, tenant, unreadNotificationCount: 0 });
   }
 
   /** POST /auth/refresh — rotate tokens. Returns true if a session was restored. */
@@ -212,12 +244,12 @@ export class AuthService {
 
   private fromMe(me: MeResponse): CurrentUser {
     return {
-      id: me.id,
-      email: me.email,
-      name: me.name,
-      avatarUrl: me.avatarUrl,
-      roles: me.roles,
-      tenantId: me.tenantId,
+      id: me.user.id,
+      email: me.user.email,
+      name: me.user.name,
+      avatarUrl: me.user.avatarUrl,
+      roles: me.user.roles,
+      tenantId: me.tenant.id,
       subdomain: me.tenant.subdomain,
     };
   }

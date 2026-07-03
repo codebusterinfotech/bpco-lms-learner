@@ -348,7 +348,11 @@
 .btn-primary {
   width: 100%;
   padding: 0.875rem 1rem;
-  background: var(--color-primary);
+  // Follow the tenant brand (defaults to Elevity orange when no tenant is
+  // applied — pre-auth login/forgot/reset). Post-auth screens (profile,
+  // change-password) and the accept-invite page then honor the tenant color
+  // (mockups README system rule #25 / two-layer brand system).
+  background: var(--color-tenant-brand);
   color: #fff;
   border: none;
   border-radius: var(--radius-md);
@@ -370,7 +374,7 @@
   // paints the text orange-on-orange (invisible) on the success-screen links.
   &:hover:not(:disabled),
   &:hover:not(:disabled):visited {
-    background: var(--color-primary-hover);
+    background: var(--color-tenant-brand-hover);
     color: #fff;
   }
   &:disabled {

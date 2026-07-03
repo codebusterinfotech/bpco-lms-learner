@@ -1,0 +1,44 @@
+// src/app/core/invites/invites.service.ts
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable, map } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import { normalizeMe } from '../auth/me-normalize';
+import type { AcceptInviteResponse, InvitePreviewResponse } from './invites.models';
+
+const WEB_PLATFORM = new HttpHeaders({ 'X-Client-Platform': 'web' });
+
+/**
+ * HTTP wrapper for the UNAUTHENTICATED invite endpoints (Module 2 api-spec
+ * §4-5). No auth header needed; the token interceptor still attaches cookies
+ * (harmless — the backend ignores them here).
+ */
+@Injectable({ providedIn: 'root' })
+export class InvitesService {
+  private http = inject(HttpClient);
+  private readonly base = environment.apiBaseUrl;
+
+  /** GET /invites/{token} — preview (does NOT consume the token). */
+  preview(token: string): Observable<InvitePreviewResponse> {
+    return this.http.get<InvitePreviewResponse>(
+      `${this.base}/invites/${encodeURIComponent(token)}`,
+      { headers: WEB_PLATFORM },
+    );
+  }
+
+  /** POST /invites/{token}/accept — consume token, set password, auto-login. */
+  accept(token: string, password: string): Observable<AcceptInviteResponse> {
+    return this.http
+      .post<unknown>(
+        `${this.base}/invites/${encodeURIComponent(token)}/accept`,
+        { password },
+        { headers: WEB_PLATFORM },
+      )
+      .pipe(
+        map((raw) => {
+          const me = normalizeMe(raw as never);
+          return { user: me.user, tenant: me.tenant };
+        }),
+      );
+  }
+}

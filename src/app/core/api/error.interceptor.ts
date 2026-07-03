@@ -5,11 +5,18 @@ import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 
+/** 401 codes that are a form-level "wrong credential", NOT an expired session —
+ * these must surface to the calling component instead of bouncing to /login.
+ * Covers both the learner-packet and backend spellings (deferred-items #5). */
+const CREDENTIAL_401_CODES = new Set(['AUTH_INVALID_CREDENTIALS', 'PASSWORD_CURRENT_WRONG']);
+
 /**
  * Global 401 handler (api-spec.md §3 AUTH_REQUIRED): clear local auth state and
  * bounce to /login. Auth endpoints (login/central-login/refresh/logout/exchange/
  * forgot/reset/workspace-picker) are skipped — they surface their own errors to
- * the calling component instead of redirecting.
+ * the calling component instead of redirecting. Change Password's wrong-current-
+ * password 401 is also skipped (Module 2 api-spec §3): the user IS still
+ * authenticated, so we let the form show "Current password is incorrect."
  */
 export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
@@ -17,7 +24,9 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(req).pipe(
     catchError((err: HttpErrorResponse) => {
-      if (err.status === 401 && !req.url.includes('/auth/')) {
+      const code = (err.error as { code?: string } | null)?.code;
+      const isCredential401 = code !== undefined && CREDENTIAL_401_CODES.has(code);
+      if (err.status === 401 && !req.url.includes('/auth/') && !isCredential401) {
         auth.clearSession();
         void router.navigate(['/login']);
       }
