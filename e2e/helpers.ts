@@ -1,0 +1,73 @@
+import { type Page, expect } from '@playwright/test';
+
+/**
+ * Shared fixtures for the Module 1 e2e suite.
+ *
+ * The app runs from two origins, both resolved to localhost via `*.localtest.me`:
+ *   - TENANT  — a tenant subdomain (acme, brand #EA580C)
+ *   - GLOBEX  — a second tenant (blue #3B82F6), used for cross-tenant isolation
+ *   - CENTRAL — elevityhub.com equivalent (no subdomain)
+ *
+ * All flows are backed by the in-browser dev mock (`enableMockApi: true`), so the
+ * accounts / tokens below are the mock's fixtures — see
+ * src/app/core/api/mock/mock-api.interceptor.ts.
+ */
+
+const PORT = process.env['E2E_PORT'] ?? '4301';
+
+export const CENTRAL = `http://localtest.me:${PORT}`;
+export const TENANT = `http://acme.localtest.me:${PORT}`;
+export const GLOBEX = `http://globex.localtest.me:${PORT}`;
+
+/** Mock test accounts — all share the password below. */
+export const PASSWORD = 'Test1234';
+export const ACCOUNTS = {
+  /** Active acme learner with 1 unread notification (drives the bell badge). */
+  alice: { email: 'alice@acme.test', password: PASSWORD },
+  /** Central login → resolves to a single tenant (no picker). */
+  single: { email: 'single@acme.test', password: PASSWORD },
+  /** Central login → belongs to acme + globex (drives the workspace picker). */
+  bob: { email: 'bob@both.test', password: PASSWORD },
+  /** Locked via too many failed logins → temporary, offers a reset CTA. */
+  locked: { email: 'locked@acme.test', password: PASSWORD },
+  /** Locked by an admin → contact-admin, no reset CTA. */
+  adminLocked: { email: 'adminlocked@acme.test', password: PASSWORD },
+  /** Deactivated account. */
+  off: { email: 'off@acme.test', password: PASSWORD },
+} as const;
+
+export const WRONG_PASSWORD = 'definitely-wrong-9';
+
+// --- Common locators --------------------------------------------------------
+export const emailInput = (page: Page) => page.locator('input#email');
+export const passwordInput = (page: Page) => page.locator('input#password');
+export const signInButton = (page: Page) =>
+  page.getByRole('button', { name: 'Sign in', exact: true });
+
+/** Fill + submit the email/password login form on whichever origin is loaded. */
+export async function fillAndSubmitLogin(
+  page: Page,
+  email: string,
+  password: string,
+): Promise<void> {
+  await emailInput(page).fill(email);
+  await passwordInput(page).fill(password);
+  await signInButton(page).click();
+}
+
+/** Full happy-path tenant login → lands on the authenticated home shell. */
+export async function loginTenant(
+  page: Page,
+  acct: { email: string; password: string } = ACCOUNTS.alice,
+): Promise<void> {
+  await page.goto(`${TENANT}/login`);
+  await fillAndSubmitLogin(page, acct.email, acct.password);
+  await expect(page).toHaveURL(`${TENANT}/`);
+  await expect(page.getByRole('heading', { name: "You're signed in" })).toBeVisible();
+}
+
+/** Assert the authenticated shell is showing for the given user. */
+export async function expectSignedIn(page: Page, email: string): Promise<void> {
+  await expect(page.getByRole('heading', { name: "You're signed in" })).toBeVisible();
+  await expect(page.getByText(email, { exact: false })).toBeVisible();
+}

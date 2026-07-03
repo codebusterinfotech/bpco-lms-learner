@@ -1,0 +1,227 @@
+// src/app/features/auth/login/central-login.component.ts
+import { Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  FormBuilder,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../../core/auth/auth.service';
+import { TenantContextService } from '../../../core/tenant/tenant-context.service';
+import { apiError } from '../../../core/api/api-error';
+import { loginErrorMessage } from '../../../core/auth/auth-errors';
+
+/**
+ * Central login card (central-login mockup). Rendered on the central origin
+ * (elevityhub.com), where there is no tenant yet — the user signs in with their
+ * work email and we route them to the right workspace (api-spec.md §6, §14).
+ * Single-tenant → brief redirecting state then a full-page hop to the tenant's
+ * /auth/callback; multi-tenant → the workspace picker (state via Router extras,
+ * never localStorage). No Google button and no "sign in centrally" link here —
+ * those are tenant-only.
+ */
+@Component({
+  selector: 'app-central-login',
+  imports: [ReactiveFormsModule, RouterLink],
+  template: `
+    <div class="auth-card">
+      <div class="auth-hero">
+        <div class="brand-mark">E</div>
+        <h1 class="hero-title">Sign in to Elevity Hub</h1>
+        <p class="hero-subtitle">
+          Use your work email — we'll route you to the right workspace.
+        </p>
+      </div>
+
+      @if (redirectingTo(); as name) {
+        <div class="spinner-wrapper"><div class="spinner"></div></div>
+        <div class="redirect-status">
+          <p class="status-title">Taking you to {{ name }}…</p>
+        </div>
+      } @else {
+        @if (formAlert(); as msg) {
+          <div class="auth-alert" role="alert">
+            <span class="auth-alert-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            </span>
+            <div class="auth-alert-text">{{ msg }}</div>
+          </div>
+        }
+
+        <form [formGroup]="form" (ngSubmit)="onSubmit()">
+          <div class="form-group">
+            <label class="form-label" for="email">Email address</label>
+            <div class="form-input-wrapper">
+              <input
+                class="form-input"
+                [class.is-invalid]="!!emailError()"
+                type="email"
+                id="email"
+                formControlName="email"
+                placeholder="you@company.com"
+                autocomplete="email"
+              />
+            </div>
+            @if (emailError(); as msg) {
+              <div class="field-error">{{ msg }}</div>
+            }
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="password">Password</label>
+            <div class="form-input-wrapper">
+              <input
+                class="form-input has-icon"
+                [class.is-invalid]="!!passwordError()"
+                [type]="showPassword() ? 'text' : 'password'"
+                id="password"
+                formControlName="password"
+                placeholder="••••••••"
+                autocomplete="current-password"
+              />
+              <button
+                type="button"
+                class="password-toggle"
+                (click)="showPassword.set(!showPassword())"
+                [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+            @if (passwordError(); as msg) {
+              <div class="field-error">{{ msg }}</div>
+            }
+            <div class="form-meta">
+              <a class="auth-link" routerLink="/forgot-password">Forgot password?</a>
+            </div>
+          </div>
+
+          <button type="submit" class="btn-primary" [disabled]="submitting()">
+            @if (submitting()) {
+              <span class="btn-spinner"></span> Signing in…
+            } @else {
+              Sign in
+            }
+          </button>
+        </form>
+
+        <div class="info-note">
+          Don't have an account?<a class="auth-link" href="#">Contact your administrator</a>
+        </div>
+      }
+    </div>
+  `,
+  styles: [
+    `
+      .redirect-status {
+        text-align: center;
+      }
+    `,
+  ],
+})
+export class CentralLoginComponent {
+  private fb = inject(FormBuilder);
+  private auth = inject(AuthService);
+  private router = inject(Router);
+  private tenant = inject(TenantContextService);
+
+  protected readonly form = this.fb.nonNullable.group({
+    email: ['', [Validators.required, Validators.email]],
+    password: ['', [Validators.required]],
+  });
+
+  protected readonly submitting = signal(false);
+  protected readonly showPassword = signal(false);
+  protected readonly formAlert = signal<string | null>(null);
+  /** Server-side field error (400 VALIDATION_FAILED) shown inline on the field. */
+  private readonly serverFieldError = signal<{
+    field: string;
+    message: string;
+  } | null>(null);
+  /** Tenant name shown during the brief redirect-to-callback state. */
+  protected readonly redirectingTo = signal<string | null>(null);
+
+  constructor() {
+    // Clear a server-side field error as soon as the user edits the form, so a
+    // stale VALIDATION_FAILED message doesn't linger after they fix the input.
+    this.form.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.serverFieldError.set(null));
+  }
+
+  protected emailError(): string | null {
+    const server = this.serverFieldError();
+    if (server?.field === 'email') return server.message;
+    const c = this.form.controls.email;
+    if (c.touched && c.invalid) {
+      if (c.hasError('required')) return 'Email is required.';
+      if (c.hasError('email')) return 'Enter a valid email address.';
+    }
+    return null;
+  }
+
+  protected passwordError(): string | null {
+    const server = this.serverFieldError();
+    if (server?.field === 'password') return server.message;
+    const c = this.form.controls.password;
+    if (c.touched && c.hasError('required')) return 'Password is required.';
+    return null;
+  }
+
+  protected async onSubmit(): Promise<void> {
+    this.formAlert.set(null);
+    this.serverFieldError.set(null);
+
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+
+    const { email, password } = this.form.getRawValue();
+    this.submitting.set(true);
+    this.form.disable();
+
+    try {
+      const res = await this.auth.centralLogin(email, password);
+
+      if (res.multiTenant === false) {
+        // Single workspace — show a brief redirecting state, then hop to the
+        // tenant subdomain's callback which exchanges the token for cookies.
+        this.redirectingTo.set(res.tenantName);
+        const url = this.tenant.buildTenantUrl(
+          res.subdomain,
+          `/auth/callback?exchange=${encodeURIComponent(res.exchangeToken)}`,
+        );
+        setTimeout(() => {
+          window.location.href = url;
+        }, 600);
+      } else {
+        // Multiple workspaces — hand the picker its token + tenants via Router
+        // state (NOT localStorage; implementation-notes.md §4).
+        this.router.navigate(['/workspace-picker'], {
+          state: {
+            pickerToken: res.pickerToken,
+            tenants: res.tenants,
+            email,
+          },
+        });
+      }
+    } catch (err) {
+      this.form.enable();
+      this.submitting.set(false);
+      const e = apiError(err);
+      const field = e.details?.['field'] as string | undefined;
+      if (e.code === 'VALIDATION_FAILED' && field) {
+        // 400 VALIDATION_FAILED with a field → inline .field-error on that field
+        // (api-spec.md §6), matching tenant-login's pattern.
+        this.serverFieldError.set({
+          field,
+          message: e.message || 'Please check this field.',
+        });
+      } else {
+        this.formAlert.set(loginErrorMessage(e));
+      }
+    }
+  }
+}

@@ -38,6 +38,12 @@ testem.log
 /typings
 __screenshots__/
 
+# Playwright e2e (committed: e2e/ specs + *-snapshots baselines)
+/playwright-report
+/test-results
+/blob-report
+/.playwright-mcp
+
 # System files
 .DS_Store
 Thumbs.db

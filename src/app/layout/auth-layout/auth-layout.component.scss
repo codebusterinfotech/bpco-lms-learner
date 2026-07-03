@@ -17,7 +17,7 @@
 }
 
 .wordmark {
-  font-size: var(--text-md);
+  font-size: 1.125rem;
   font-weight: var(--weight-bold);
   color: var(--color-text);
   letter-spacing: -0.01em;
@@ -30,26 +30,16 @@
   width: 10px;
   height: 10px;
   background: var(--color-elevity-brand);
-  border-radius: var(--radius-full);
+  border-radius: 2px;
 }
 
-/* Main */
+/* Centered container — each screen renders its own .auth-card inside. */
 .container {
   flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: var(--space-8);
-}
-
-.auth-card {
-  background: var(--color-surface);
-  width: 100%;
-  max-width: 420px;
-  padding: var(--space-10);
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-lg);
 }
 
 /* Footer */
@@ -68,7 +58,8 @@
   }
 }
 
-/* Mobile: full-bleed card, softer radius, safe-area aware. */
+/* Mobile: tighter chrome, safe-area aware. The card itself goes full-bleed via
+   the global .auth-card mobile rules in styles/_auth.scss. */
 @media (max-width: 767px) {
   .top-bar {
     padding: var(--space-4) var(--space-6);
@@ -78,12 +69,6 @@
   .container {
     padding: var(--space-4);
     align-items: stretch;
-  }
-
-  .auth-card {
-    max-width: none;
-    padding: var(--space-6);
-    border-radius: var(--radius-xl);
   }
 
   .page-footer {

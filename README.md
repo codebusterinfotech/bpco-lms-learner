@@ -48,8 +48,73 @@ src/app/
   styles/design-tokens.scss  warm orange + slate, two-layer brand system
 ```
 
-## Module 1 status
+## Module 1 status — Auth & Sessions ✅
 
-Foundation (config, design tokens, core services, auth shell) is in place.
-The 7 auth screens (`learner-ui-packet/README.md` → "Screens (7)") are next; their
-routes currently resolve to `PlaceholderComponent`.
+All seven auth screens are implemented per the mockups (desktop + mobile):
+
+| Route | Screen |
+|-------|--------|
+| `{tenant}/login` | Tenant login (email/pw + Google + `?error=` banner) |
+| `elevityhub.com/login` | Central login |
+| `elevityhub.com/workspace-picker` | Workspace picker (multi-tenant) |
+| `{tenant}/forgot-password` (+ central) | Forgot password |
+| `{tenant}/reset-password?token=…` | Reset password (live rules) |
+| `{tenant}/auth/callback?exchange=…` | Auth callback (exchange → cookies) |
+
+Plus the authenticated shell (topbar: logout + notifications bell badge),
+`GET /me` on boot, tenant-brand theming, and the global 401 → `/login` interceptor.
+Screen components live in `src/app/features/auth/*`; the shared design system is
+`src/styles/_auth.scss`.
+
+### Dev mock backend
+
+There is no backend in this repo, so a **dev-only** mock (`enableMockApi: true` in
+`src/environments/environment.ts`) fulfils all 10 Module 1 endpoints in-browser —
+see `src/app/core/api/mock/mock-api.interceptor.ts`. It is excluded from
+staging/production builds (`enableMockApi: false`). Run `npm run dev` (or
+`ng serve`) and use `*.localtest.me` origins for tenant vs central testing.
+
+Mock test accounts (all password `Test1234`):
+
+| Email | Where | Scenario |
+|-------|-------|----------|
+| `alice@acme.test` | acme | active learner (has 1 unread → bell badge) |
+| `single@acme.test` | acme | central login → single tenant |
+| `bob@both.test` | acme + globex | central login → **workspace picker** |
+| `locked@acme.test` | acme | locked (failed_logins) → reset CTA |
+| `adminlocked@acme.test` | acme | locked (admin_action) → contact admin |
+| `off@acme.test` | acme | deactivated |
+
+Reset tokens: any value works except `expired`/`invalid` (→ invalid-link state).
+
+## End-to-end tests (Playwright)
+
+The full Module 1 auth surface is covered by a Playwright suite in `e2e/`, run
+against the in-browser dev mock (no backend needed):
+
+```bash
+npm run e2e                 # headless, all projects (desktop + mobile)
+npm run e2e:ui              # interactive UI mode
+npm run e2e:report          # open the last HTML report
+npm run e2e:update-snapshots  # regenerate visual baselines after intended UI changes
+```
+
+`playwright.config.ts` boots `ng serve` on `:4301` if it isn't already running
+(`reuseExistingServer`), so a cold `npm run e2e` just works. Two projects run:
+`chromium-desktop` (all specs) and `chromium-mobile` (Pixel 5, `*.mobile.spec.ts`).
+
+| Spec | Covers |
+|------|--------|
+| `tenant-login` | render, validation, valid login, invalid creds, both lock types, deactivated, Google anchor + `?error=` banner/cleanup/dismiss, password toggle, links |
+| `central-login` | render, validation, single-tenant → callback → shell, multi-tenant → picker |
+| `workspace-picker` | card list, select → cross-origin exchange (acme + globex), reload fail-fast, direct-nav guard |
+| `forgot-password` | tenant + central pills, validation, anti-enumeration success, try-again |
+| `reset-password` | live checklist, mismatch, submit gating, success + auto-redirect, invalid/expired link, central pill |
+| `auth-callback` | missing-token guard, tampered-token → central + toast |
+| `shell-session` | bell badge (present/absent), profile menu, logout, route guards |
+| `tenant-theming` | acme orange vs globex blue applied from `/me`; cross-tenant cookie isolation |
+| `responsive.mobile` | key screens fit a phone (no horizontal scroll) + mobile login |
+| `visual` | committed screenshot baselines for the static auth screens |
+
+Multi-origin tenant vs central testing uses `*.localtest.me` (resolves to
+localhost). Fixtures/selectors live in `e2e/helpers.ts`.

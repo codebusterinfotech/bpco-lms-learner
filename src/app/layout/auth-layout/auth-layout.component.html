@@ -6,10 +6,10 @@
     </div>
   </header>
 
+  <!-- Each auth screen renders its own card (widths differ per mockup), so the
+       layout only owns the top bar, centered container, and footer. -->
   <main class="container">
-    <div class="auth-card">
-      <router-outlet />
-    </div>
+    <router-outlet />
   </main>
 
   <footer class="page-footer">

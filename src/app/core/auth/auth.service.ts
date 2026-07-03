@@ -3,6 +3,8 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { ThemeService } from '../tenant/theme.service';
+import { TenantContextService } from '../tenant/tenant-context.service';
 import type {
   CentralLoginResponse,
   CurrentUser,
@@ -18,6 +20,8 @@ const WEB_PLATFORM = new HttpHeaders({ 'X-Client-Platform': 'web' });
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private http = inject(HttpClient);
+  private theme = inject(ThemeService);
+  private tenantContext = inject(TenantContextService);
   private readonly base = environment.apiBaseUrl; // '/api/v1' (same-origin)
 
   private _currentUser = signal<CurrentUser | null>(null);
@@ -102,7 +106,9 @@ export class AuthService {
   /** POST /auth/logout — idempotent (api-spec.md §10). */
   async logout(): Promise<void> {
     try {
-      await firstValueFrom(this.http.post(`${this.base}/auth/logout`, {}));
+      await firstValueFrom(
+        this.http.post(`${this.base}/auth/logout`, {}, { headers: WEB_PLATFORM }),
+      );
     } catch {
       // idempotent — ignore network / already-logged-out errors
     }
@@ -113,6 +119,7 @@ export class AuthService {
   clearSession(): void {
     this._currentUser.set(null);
     this._me.set(null);
+    this.theme.applyTenantBrand(null); // revert to the Elevity orange baseline
   }
 
   // ---- Session restore -----------------------------------------------------
@@ -123,6 +130,11 @@ export class AuthService {
    * there is no tenant session cookie to restore.
    */
   async bootstrapSession(): Promise<void> {
+    // Central origin (elevityhub.com) has no tenant session to restore, and
+    // /auth/refresh + /me are tenant-subdomain-only (api-spec.md §2 surface
+    // table). Skip the guaranteed-to-fail round-trip so first paint isn't
+    // blocked on it.
+    if (this.tenantContext.isCentral) return;
     const ok = await this.refresh();
     if (ok) await this.refreshUser();
   }
@@ -131,9 +143,12 @@ export class AuthService {
   async refreshUser(): Promise<CurrentUser | null> {
     try {
       const me = await firstValueFrom(
-        this.http.get<MeResponse>(`${this.base}/me`),
+        this.http.get<MeResponse>(`${this.base}/me`, { headers: WEB_PLATFORM }),
       );
       this._me.set(me);
+      // Apply the tenant's brand color to the authenticated shell (api-spec.md
+      // §11 "tenant block usage"; design-tokens.md two-layer brand system).
+      this.theme.applyTenantBrand(me.tenant.primaryColor ?? null);
       const user = this.fromMe(me);
       this._currentUser.set(user);
       return user;
@@ -146,7 +161,11 @@ export class AuthService {
   async refresh(): Promise<boolean> {
     try {
       const res = await firstValueFrom(
-        this.http.post<RefreshResponse>(`${this.base}/auth/refresh`, {}),
+        this.http.post<RefreshResponse>(
+          `${this.base}/auth/refresh`,
+          {},
+          { headers: WEB_PLATFORM },
+        ),
       );
       this._currentUser.set(res.user);
       return true;
@@ -159,17 +178,22 @@ export class AuthService {
   /** POST /auth/forgot-password — always resolves (anti-enumeration, api-spec.md §12). */
   async requestPasswordReset(email: string): Promise<void> {
     await firstValueFrom(
-      this.http.post(`${this.base}/auth/forgot-password`, { email }),
+      this.http.post(
+        `${this.base}/auth/forgot-password`,
+        { email },
+        { headers: WEB_PLATFORM },
+      ),
     );
   }
 
   /** POST /auth/reset-password — throws ApiError on weak password / bad token (api-spec.md §13). */
   async resetPassword(token: string, newPassword: string): Promise<void> {
     await firstValueFrom(
-      this.http.post(`${this.base}/auth/reset-password`, {
-        token,
-        newPassword,
-      }),
+      this.http.post(
+        `${this.base}/auth/reset-password`,
+        { token, newPassword },
+        { headers: WEB_PLATFORM },
+      ),
     );
   }
 
