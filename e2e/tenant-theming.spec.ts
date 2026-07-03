@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { TENANT, GLOBEX, ACCOUNTS, fillAndSubmitLogin } from './helpers';
+import { TENANT, GLOBEX, INITECH, ACCOUNTS, fillAndSubmitLogin } from './helpers';
 
 /** Read the live tenant brand CSS variable applied by ThemeService from /me. */
 async function tenantBrand(page: Page): Promise<string> {
@@ -12,22 +12,42 @@ async function tenantBrand(page: Page): Promise<string> {
     .toLowerCase();
 }
 
-test.describe('Tenant theming', () => {
-  // The brand color is applied from /me, which login() loads in the background
-  // after navigating to the shell — so poll until it lands rather than reading
-  // the pre-/me baseline.
-  test('applies acme orange after login', async ({ page }) => {
+/**
+ * Brand-flash guard. login() awaits /me before navigating, so the FIRST
+ * authenticated paint already carries the tenant brand — there is no
+ * baseline-orange → tenant-brand flash on the login first impression. These
+ * read the brand synchronously right after landing (no polling): if login()
+ * ever navigated before applying the brand, the read would catch the baseline
+ * instead of the tenant colour and fail.
+ *
+ * acme's brand happens to equal the baseline orange, so globex (blue) and
+ * initech (purple) are the meaningful guards.
+ */
+test.describe('Tenant theming — no brand flash on first paint', () => {
+  test('acme paints its brand immediately', async ({ page }) => {
     await page.goto(`${TENANT}/login`);
     await fillAndSubmitLogin(page, ACCOUNTS.alice.email, ACCOUNTS.alice.password);
     await expect(page).toHaveURL(`${TENANT}/`);
-    await expect.poll(() => tenantBrand(page), { timeout: 5_000 }).toContain('ea580c');
+    expect(await tenantBrand(page)).toContain('ea580c');
   });
 
-  test('applies globex blue for a different tenant', async ({ page }) => {
+  test('globex blue is applied on the first paint (no orange flash)', async ({ page }) => {
     await page.goto(`${GLOBEX}/login`);
     await fillAndSubmitLogin(page, ACCOUNTS.bob.email, ACCOUNTS.bob.password);
     await expect(page).toHaveURL(`${GLOBEX}/`);
-    await expect.poll(() => tenantBrand(page), { timeout: 5_000 }).toContain('3b82f6');
+    expect(await tenantBrand(page)).toContain('3b82f6');
+  });
+
+  test('initech purple is applied on the first paint (no orange flash)', async ({ page }) => {
+    await page.goto(`${INITECH}/login`);
+    await fillAndSubmitLogin(page, ACCOUNTS.peter.email, ACCOUNTS.peter.password);
+    await expect(page).toHaveURL(`${INITECH}/`);
+    // Also assert the rendered avatar itself is purple, not the orange baseline.
+    expect(await tenantBrand(page)).toContain('7c3aed');
+    const avatarBg = await page
+      .locator('.avatar')
+      .evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(avatarBg).toBe('rgb(124, 58, 237)'); // #7C3AED — never the #EA580C baseline
   });
 });
 

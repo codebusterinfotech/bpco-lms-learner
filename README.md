@@ -84,6 +84,13 @@ Mock test accounts (all password `Test1234`):
 | `locked@acme.test` | acme | locked (failed_logins) → reset CTA |
 | `adminlocked@acme.test` | acme | locked (admin_action) → contact admin |
 | `off@acme.test` | acme | deactivated |
+| `gwen@globex.test` | globex | active learner (blue brand `#3B82F6`) |
+| `peter@initech.test` | initech | active learner (purple brand `#7C3AED`) |
+
+The globex/initech accounts (blue/purple brands, distinct from the orange
+baseline) back the tenant-theming tests and the brand-flash regression guard —
+`login()`/`exchange()` await `/me` so the first authenticated paint is already
+tenant-branded (no baseline-orange → tenant flash).
 
 Reset tokens: any value works except `expired`/`invalid` (→ invalid-link state).
 

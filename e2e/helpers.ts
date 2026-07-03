@@ -18,6 +18,8 @@ const PORT = process.env['E2E_PORT'] ?? '4301';
 export const CENTRAL = `http://localtest.me:${PORT}`;
 export const TENANT = `http://acme.localtest.me:${PORT}`;
 export const GLOBEX = `http://globex.localtest.me:${PORT}`;
+/** A third tenant with a vivid purple brand — maximal contrast vs the orange baseline. */
+export const INITECH = `http://initech.localtest.me:${PORT}`;
 
 /** Mock test accounts — all share the password below. */
 export const PASSWORD = 'Test1234';
@@ -34,6 +36,8 @@ export const ACCOUNTS = {
   adminLocked: { email: 'adminlocked@acme.test', password: PASSWORD },
   /** Deactivated account. */
   off: { email: 'off@acme.test', password: PASSWORD },
+  /** Learner on the purple Initech tenant (brand-flash regression fixture). */
+  peter: { email: 'peter@initech.test', password: PASSWORD },
 } as const;
 
 export const WRONG_PASSWORD = 'definitely-wrong-9';

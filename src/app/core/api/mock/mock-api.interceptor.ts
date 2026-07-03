@@ -68,6 +68,18 @@ const TENANTS: MockTenant[] = [
       { id: 'u-bob-g', email: 'bob@both.test', password: 'Test1234', name: 'Bob Both', status: 'active', roles: ['learner'] },
     ],
   },
+  {
+    // Vivid purple, maximally distinct from the Elevity orange baseline — used to
+    // make the pre-/me brand flash on login obvious in tests.
+    id: 't-initech',
+    subdomain: 'initech',
+    name: 'Initech',
+    primaryColor: '#7C3AED',
+    logoUrl: null,
+    users: [
+      { id: 'u-peter', email: 'peter@initech.test', password: 'Test1234', name: 'Peter Gibbons', status: 'active', roles: ['learner'] },
+    ],
+  },
 ];
 
 const SESSION_COOKIE = 'mock_session';

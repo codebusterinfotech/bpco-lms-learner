@@ -45,7 +45,12 @@ export class AuthService {
       ),
     );
     this._currentUser.set(res.user);
-    void this.refreshUser(); // best-effort: load fuller profile + tenant brand
+    // Load the fuller /me profile + apply the tenant brand BEFORE the caller
+    // navigates to the shell, so the first authenticated paint already carries
+    // the tenant's brand color (no baseline-orange → tenant-brand flash on the
+    // login first impression). Best-effort: if /me fails we still hold the
+    // compact user from the login response and fall back to the baseline brand.
+    await this.refreshUser();
     return res;
   }
 
@@ -98,7 +103,10 @@ export class AuthService {
       ),
     );
     this._currentUser.set(res.user);
-    void this.refreshUser();
+    // Await /me so the tenant brand is applied before the callback navigates to
+    // the shell — the "Signing you in…" spinner stays up one round-trip longer
+    // and the first authenticated paint is already correctly branded (no flash).
+    await this.refreshUser();
     return res;
   }
 
