@@ -123,6 +123,18 @@ export class CertDetailComponent {
     this.downloading.set(true);
     this.downloadError.set(null);
     try {
+      if (this.api.certificateDownloadReturnsPdf) {
+        // Live: the backend renders the branded A4 PDF — open it directly.
+        if (typeof window !== 'undefined') {
+          window.open(
+            this.api.certificateDownloadUrl(cert.cert_id_text),
+            '_blank',
+            'noopener,noreferrer',
+          );
+        }
+        return;
+      }
+      // Mock: no server PDF — confirm readiness, then open the printable client render.
       await this.api.downloadCertificate(cert.cert_id_text);
       openCertificate({
         courseTitle: cert.course_title,

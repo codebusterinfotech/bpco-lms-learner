@@ -16,6 +16,7 @@ import type {
   CertCountsByStatus,
   CertificateListItem,
   CertificatesListResponse,
+  CertStatus,
   CompleteResponse,
   CompletionSummaryResponse,
   CourseDetailResponse,
@@ -50,34 +51,73 @@ const CONTENT_TYPE_ALIASES: Record<string, string> = { image_gallery: 'gallery' 
 
 /**
  * The CONFIRMED-LIVE certificate list shape diverges from the packet api-spec (and
- * our mock): live returns `{ certificates, total, counts_by_status:{active,expired,
- * revoked} }` whereas the canonical `CertificatesListResponse` is `{ data,
- * counts_by_status:{...,expiring_soon} }`. Reading `response.data` on the live shape
- * yields `undefined` → the library template `.length`s it and throws. Normalize BOTH
- * shapes here at the boundary: take `data` OR `certificates` for the rows, and
- * backfill any missing counts bucket (live omits `expiring_soon`). Forward-compatible
- * if the backend later aligns to the packet. NOTE: no cert exists on live yet, so the
- * per-item field names are assumed per the packet's `CertificateListItem` — reconfirm
- * against a real issued cert when one exists (see deferred-items).
+ * our mock) at BOTH the envelope and the row level — verified against the first real
+ * issued cert, CERT-DEMO-2026-000001:
+ *   envelope: live `{ certificates, total, counts_by_status:{active,expired,revoked} }`
+ *             vs canonical `{ data, counts_by_status:{...,expiring_soon} }`.
+ *   row:      live `{ certificate_id_text, download_available, expires_soon,
+ *             download_url_hint, preview_url_hint, ... }` vs canonical
+ *             `{ cert_id_text, status:'expiring_soon', days_until_expiry, ... }`.
+ * Left unnormalized, `cert.cert_id_text` is `undefined` (→ the detail link becomes
+ * `/certificates/undefined`) and an expiring cert never gets the amber badge (live
+ * folds "expiring soon" into status:'active' + expires_soon:true). Normalize both
+ * levels at the boundary. Counts are DERIVED from the normalized rows (the library
+ * fetches the whole list unfiltered) so the pills — including expiring_soon, which
+ * the backend has no bucket for — always match the rendered cards.
  */
+type RawCertItem = Partial<CertificateListItem> & {
+  certificate_id_text?: string;
+  download_available?: boolean;
+  expires_soon?: boolean;
+  download_url_hint?: string;
+  preview_url_hint?: string;
+};
+
+function normalizeCertItem(raw: RawCertItem): CertificateListItem {
+  const expiresAt = raw.expires_at ?? null;
+  let status: CertStatus = raw.status ?? 'active';
+  // Live has no 'expiring_soon' status — it flags an otherwise-active cert with
+  // expires_soon:true. Reclassify so the badge + client filter behave per the mock.
+  if (status === 'active' && raw.expires_soon) status = 'expiring_soon';
+  let days = raw.days_until_expiry ?? null;
+  if (days == null && expiresAt) {
+    days = Math.max(0, Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 86_400_000));
+  }
+  return {
+    cert_id_text: (raw.cert_id_text ?? raw.certificate_id_text ?? '').trim(),
+    course_id: raw.course_id ?? '',
+    course_title: raw.course_title ?? '',
+    issued_at: raw.issued_at ?? '',
+    expires_at: expiresAt,
+    status,
+    days_until_expiry: days,
+    signatory_name: raw.signatory_name ?? null,
+    signatory_title: raw.signatory_title ?? null,
+  };
+}
+
 function normalizeCertificatesList(
-  r: (Partial<CertificatesListResponse> & { certificates?: CertificateListItem[] }) | null | undefined,
+  r: (Partial<CertificatesListResponse> & { certificates?: RawCertItem[] }) | null | undefined,
 ): CertificatesListResponse {
-  const data = Array.isArray(r?.data)
-    ? r!.data
+  const rawList: RawCertItem[] = Array.isArray(r?.data)
+    ? (r!.data as RawCertItem[])
     : Array.isArray(r?.certificates)
       ? r!.certificates!
       : [];
-  const c = (r?.counts_by_status ?? {}) as Partial<CertCountsByStatus>;
-  return {
-    data,
-    counts_by_status: {
-      active: c.active ?? 0,
-      expiring_soon: c.expiring_soon ?? 0,
-      expired: c.expired ?? 0,
-      revoked: c.revoked ?? 0,
-    },
-  };
+  const data = rawList.map(normalizeCertItem);
+  // Derive counts from the normalized rows (see doc comment); fall back to the
+  // server buckets only when there are no rows to count.
+  const counts: CertCountsByStatus = { active: 0, expiring_soon: 0, expired: 0, revoked: 0 };
+  if (data.length) {
+    for (const it of data) counts[it.status] += 1;
+  } else {
+    const c = (r?.counts_by_status ?? {}) as Partial<CertCountsByStatus>;
+    counts.active = c.active ?? 0;
+    counts.expiring_soon = c.expiring_soon ?? 0;
+    counts.expired = c.expired ?? 0;
+    counts.revoked = c.revoked ?? 0;
+  }
+  return { data, counts_by_status: counts };
 }
 function normalizeResponse(value: unknown): void {
   if (Array.isArray(value)) {
@@ -266,13 +306,26 @@ export class LearnerApiClient {
     ).then((r) => normalizeCertificatesList(r));
   }
 
-  /** GET .../download. Mock returns 200 { ready, certificate } (the client then
-   *  renders the certificate inline + opens a printable version); the live
-   *  backend 302s to a Bunny signed PDF. Throws on 410 revoked / 404 missing. */
+  /** True when GET .../download serves a ready-made `application/pdf` (the LIVE
+   *  backend — confirmed: 200 application/pdf, A4 landscape). The mock has no PDF
+   *  generator, so it returns readiness JSON and callers render the printable cert
+   *  client-side (openCertificate) instead. Callers branch on this to pick the path. */
+  readonly certificateDownloadReturnsPdf = !environment.enableMockApi;
+
+  /** Same-origin URL of the certificate PDF. On live, opening this in a new tab
+   *  shows the real branded PDF (the session cookie rides along). */
+  certificateDownloadUrl(certIdText: string): string {
+    return `${this.base}/learner/certificates/${encodeURIComponent(certIdText)}/download`;
+  }
+
+  /** MOCK-ONLY readiness check (the mock returns 200 { ready, certificate }); the
+   *  client then renders the certificate inline + opens a printable version. On
+   *  live the PDF is served directly — use certificateDownloadUrl instead. Throws
+   *  on 410 revoked / 404 missing. */
   downloadCertificate(certIdText: string): Promise<{ ready: boolean; certificate: CertificateListItem }> {
     return firstValueFrom(
       this.http.get<{ ready: boolean; certificate: CertificateListItem }>(
-        `${this.base}/learner/certificates/${encodeURIComponent(certIdText)}/download`,
+        this.certificateDownloadUrl(certIdText),
       ),
     );
   }

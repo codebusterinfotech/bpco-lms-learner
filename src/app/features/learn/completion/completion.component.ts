@@ -111,10 +111,21 @@ export class CompletionComponent {
     }
   }
 
-  /** Download PDF (M6): open the printable certificate for the issued cert. */
+  /** Download PDF (M6): on live, open the backend-rendered branded PDF directly;
+   *  on the mock (no PDF generator), open the printable client-side render. */
   protected downloadPdf(): void {
     const cert = this.issuedCert();
     if (!cert) return;
+    if (this.api.certificateDownloadReturnsPdf) {
+      if (typeof window !== 'undefined') {
+        window.open(
+          this.api.certificateDownloadUrl(cert.cert_id_text),
+          '_blank',
+          'noopener,noreferrer',
+        );
+      }
+      return;
+    }
     openCertificate({
       courseTitle: this.summary()?.enrolment.course_title ?? '',
       learnerName: this.auth.currentUser()?.name ?? '',
