@@ -157,15 +157,34 @@
   align-items: center;
   gap: 6px;
   flex: 0 0 auto;
-  padding: 8px 14px;
+  padding: 8px 12px;
   border-radius: 999px;
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   font-weight: 700;
-  border: 1px solid;
+  color: var(--text);
+  background: var(--card-bg, #fff);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  font-family: inherit;
   svg { width: 15px; height: 15px; }
 }
-.chip--overdue { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
-.chip--soon { background: #fef3c7; color: #92400e; border-color: #fde68a; }
+// Count badge inside each chip (M01 `.alert-chip__count`).
+.chip-count {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  background: var(--surface-alt, #f1f5f9);
+  color: var(--text-muted);
+}
+.chip--overdue { background: #fef2f2; color: #991b1b; border-color: #fca5a5; }
+.chip--overdue svg { color: #dc2626; }
+.chip--overdue .chip-count { background: #fecaca; color: #7f1d1d; }
+.chip--soon { background: #fef3c7; color: #78350f; border-color: #f59e0b; }
+.chip--soon svg { color: #b45309; }
+.chip--soon .chip-count { background: #fde68a; color: #78350f; }
+// Pressed/active filter state — a subtle ring in the chip's own colour.
+.chip[aria-pressed='true'] { border-color: currentColor; box-shadow: 0 0 0 1px currentColor; }
 
 /* ===== Sections ======================================================== */
 .sec { margin-bottom: var(--space-8); }
@@ -251,6 +270,9 @@
 .up-title { font-size: 0.82rem; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cl-foot { display: flex; align-items: center; justify-content: space-between; margin-top: auto; }
 .due { display: inline-flex; align-items: center; gap: 5px; font-size: 0.76rem; color: var(--text-muted); svg { width: 13px; height: 13px; } }
+// ITEM #3: relative due phrasing + urgency tone on the desktop CL footer (L01).
+.due--soon { color: #b45309; font-weight: 600; }
+.due--overdue { color: #dc2626; font-weight: 700; }
 .cl-btn { background: var(--brand, #ea580c); color: #fff; font-weight: 700; font-size: 0.8rem; padding: 8px 15px; border-radius: 8px; }
 
 /* ===== Continue learning — mobile mini-card carousel (M01) ============= */

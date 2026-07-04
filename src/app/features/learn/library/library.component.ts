@@ -17,6 +17,9 @@ import { SkeletonComponent } from '../shared/components/skeleton.component';
 import { DurationPipe } from '../shared/pipes/duration.pipe';
 import { RelativeTimePipe } from '../shared/pipes/relative-time.pipe';
 
+/** Mobile alert-chip filter buckets (M01); null = no filter. */
+type LibFilter = 'overdue' | 'due_week' | 'in_progress' | 'completed';
+
 /**
  * My Learning home (L01 / M01). Renders inside the app shell. One `/learner/home`
  * call powers the four collections (continue-learning, due-soon, recently-
@@ -106,6 +109,41 @@ export class LibraryComponent {
       this.completed().length === 0,
   );
 
+  // ---- Mobile alert-chip filters (M01) --------------------------------------
+  /**
+   * Active alert-chip filter; null = show every section. Mobile-only: the chip
+   * strip is `display:none` on desktop, so no chip is clickable there and this
+   * stays null — the desktop layout is unaffected.
+   */
+  protected readonly filter = signal<LibFilter | null>(null);
+  /** Tap a chip to filter to its bucket; tapping the active chip clears it. */
+  protected toggleFilter(f: LibFilter): void {
+    this.filter.update((cur) => (cur === f ? null : f));
+  }
+  /** Due-soon rows narrowed to the active chip bucket (overdue / due-this-week). */
+  protected readonly visibleDueSoon = computed(() => {
+    const f = this.filter();
+    const list = this.dueSoon();
+    if (f === 'overdue') return list.filter((d) => d.is_overdue);
+    if (f === 'due_week') return list.filter((d) => d.days_until_due <= 7);
+    return list;
+  });
+  /** A section shows when no chip filter is active, or the filter targets it. */
+  protected sectionVisible(section: 'in_progress' | 'due' | 'enrolled' | 'completed'): boolean {
+    const f = this.filter();
+    if (f === null) return true;
+    switch (section) {
+      case 'in_progress':
+        return f === 'in_progress';
+      case 'due':
+        return f === 'overdue' || f === 'due_week';
+      case 'completed':
+        return f === 'completed';
+      case 'enrolled':
+        return false;
+    }
+  }
+
   /** Skeleton placeholder rows. */
   protected readonly skeletons = [0, 1, 2];
 
@@ -122,6 +160,7 @@ export class LibraryComponent {
   protected async load(): Promise<void> {
     this.loading.set(true);
     this.error.set(false);
+    this.filter.set(null);
     try {
       const [home, mc] = await Promise.all([this.api.getHome(), this.api.getMyCourses()]);
       this.home.set(home);
@@ -186,5 +225,16 @@ export class LibraryComponent {
   protected dueTone(d: DueSoonItem): 'overdue' | 'soon' | 'later' {
     if (d.is_overdue) return 'overdue';
     return d.days_until_due <= 7 ? 'soon' : 'later';
+  }
+
+  /**
+   * Desktop continue-learning footer urgency, derived from the raw `due_date`
+   * (continue-learning items carry no `days_until_due`). Same calendar-day basis
+   * as `heroDueLabel` / `miniDueSoon`; mirrors `dueTone` for the due-soon chips.
+   */
+  protected clDueTone(iso: string): 'overdue' | 'soon' | 'later' {
+    const n = differenceInCalendarDays(new Date(iso), new Date());
+    if (n < 0) return 'overdue';
+    return n <= 7 ? 'soon' : 'later';
   }
 }

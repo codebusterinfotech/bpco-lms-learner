@@ -1,6 +1,6 @@
 // src/app/features/learn/lesson/lesson.component.ts
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LearnerApiClient } from '../data/learner-api.client';
@@ -64,6 +64,11 @@ export class LessonComponent {
   private readonly api = inject(LearnerApiClient);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** Pending mid-course auto-advance to the next lesson (see markComplete). Held
+   *  so it can be cancelled on destroy / manual advance / a superseding load. */
+  private advanceTimer: ReturnType<typeof setTimeout> | null = null;
 
   private readonly params = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
   protected readonly enrolmentId = computed(() => this.params().get('enrolmentId') ?? '');
@@ -149,10 +154,28 @@ export class LessonComponent {
   protected readonly completed = computed(
     () => this.completedLocal() || this.unlocked()?.progress.status === 'completed',
   );
+  /** Enrolment access has ended (cancelled/expired): the course is read-only —
+   *  Mark Complete + quiz start are disabled, but already-completed lessons stay
+   *  reviewable (L02 "Access ended" state). */
+  protected readonly accessEnded = computed(() => {
+    const s = this.course()?.enrolment.status;
+    return s === 'cancelled' || s === 'expired';
+  });
   protected readonly markState = computed(() => {
     const ct = this.contentType();
     if (!ct) return 'locked' as const;
     return markCompleteState(ct, this.engagementPercent(), this.completed());
+  });
+  /** Position (0–100) of the dashed unlock-point marker on the engagement bar,
+   *  reusing the same ENGAGEMENT_THRESHOLDS source of truth that gates Mark
+   *  Complete. Boolean-metric types (text/external_link) unlock at 100%, so the
+   *  marker sits at the far right; null for quiz (no engagement bar rendered). */
+  protected readonly engagementThreshold = computed<number | null>(() => {
+    const ct = this.contentType();
+    if (!ct) return null;
+    const t = ENGAGEMENT_THRESHOLDS[ct];
+    if (!t) return null;
+    return t.threshold === true ? 100 : t.threshold;
   });
   protected readonly isQuiz = computed(() => this.contentType() === 'quiz');
   /** Whether the active lesson actually has a renderable content payload (vs. the
@@ -254,9 +277,20 @@ export class LessonComponent {
       const lid = this.lessonId();
       if (eid && lid) void this.load(eid, lid);
     });
+    // Never fire a queued auto-advance after the shell is torn down.
+    this.destroyRef.onDestroy(() => this.clearAdvance());
+  }
+
+  private clearAdvance(): void {
+    if (this.advanceTimer) {
+      clearTimeout(this.advanceTimer);
+      this.advanceTimer = null;
+    }
   }
 
   private async load(eid: string, lid: string): Promise<void> {
+    // A load supersedes any pending auto-advance from the lesson we're leaving.
+    this.clearAdvance();
     this.loading.set(true);
     this.error.set(false);
     this.engagementPercent.set(0);
@@ -292,7 +326,7 @@ export class LessonComponent {
   }
 
   protected async markComplete(): Promise<void> {
-    if (this.markState() !== 'ready' || this.marking()) return;
+    if (this.accessEnded() || this.markState() !== 'ready' || this.marking()) return;
     this.marking.set(true);
     try {
       const res: CompleteResponse = await this.api.markComplete(this.enrolmentId(), this.lessonId(), {
@@ -305,13 +339,35 @@ export class LessonComponent {
       // (checkmark + progress count) and any lessons this just unlocked (drip).
       void this.api.getCourse(this.enrolmentId()).then((c) => this.course.set(c)).catch(() => {});
       if (res.course_completed) {
+        // Final required lesson: route to the course completion celebration.
         setTimeout(() => void this.router.navigate(['/courses', this.enrolmentId(), 'complete']), 900);
+      } else if (res.next_lesson_id) {
+        // Mid-course: the button now reads "Next lesson →" (markState 'done' +
+        // hasNext); auto-advance to the server's next lesson after the beat.
+        const next = res.next_lesson_id;
+        this.advanceTimer = setTimeout(() => {
+          this.advanceTimer = null;
+          this.goTo(next);
+        }, 800);
       }
     } catch {
       // leave button in ready state; a toast layer would surface the error
     } finally {
       this.marking.set(false);
     }
+  }
+
+  /** Action-bar Mark Complete click. Pre-completion this marks the lesson
+   *  complete; once completed mid-course the same button reads "Next lesson →",
+   *  so a click advances immediately (pre-empting the queued auto-advance). */
+  protected onMarkClick(): void {
+    if (this.accessEnded()) return;
+    if (this.markState() === 'done') {
+      this.clearAdvance();
+      this.goTo(this.nextId());
+      return;
+    }
+    void this.markComplete();
   }
 
   protected goTo(id: string | null): void {

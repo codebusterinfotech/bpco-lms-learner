@@ -60,6 +60,7 @@
 
     <!-- ===== Mobile hero (top continue item) =============================== -->
     @if (hero(); as h) {
+      @if (sectionVisible('in_progress')) {
       <a class="hero" [class]="'grad-' + gradient(h.course.id)" [routerLink]="['/courses', h.enrolment_id, 'lessons', h.current_lesson.id]">
         <div class="hero-top">
           <span class="hero-eyebrow">▸ Pick up where you left off</span>
@@ -78,22 +79,29 @@
           <span class="hero-btn">Resume ›</span>
         </div>
       </a>
+      }
     }
 
-    <!-- ===== Mobile alert chips ============================================= -->
-    @if (overdueCount() > 0 || dueThisWeekCount() > 0) {
+    <!-- ===== Mobile alert chips (tappable bucket filters, M01) ============== -->
+    @if (overdueCount() > 0 || dueThisWeekCount() > 0 || continueLearning().length > 0 || completedCount() > 0) {
       <div class="chips">
         @if (overdueCount() > 0) {
-          <span class="chip chip--overdue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>{{ overdueCount() }} overdue</span>
+          <button type="button" class="chip chip--overdue" [attr.aria-pressed]="filter() === 'overdue'" (click)="toggleFilter('overdue')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg><span class="chip-count">{{ overdueCount() }}</span> overdue</button>
         }
         @if (dueThisWeekCount() > 0) {
-          <span class="chip chip--soon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" /></svg>{{ dueThisWeekCount() }} due this week</span>
+          <button type="button" class="chip chip--soon" [attr.aria-pressed]="filter() === 'due_week'" (click)="toggleFilter('due_week')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" /></svg><span class="chip-count">{{ dueThisWeekCount() }}</span> due this week</button>
+        }
+        @if (continueLearning().length > 0) {
+          <button type="button" class="chip" [attr.aria-pressed]="filter() === 'in_progress'" (click)="toggleFilter('in_progress')"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20" /></svg><span class="chip-count">{{ continueLearning().length }}</span> in progress</button>
+        }
+        @if (completedCount() > 0) {
+          <button type="button" class="chip" [attr.aria-pressed]="filter() === 'completed'" (click)="toggleFilter('completed')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span class="chip-count">{{ completedCount() }}</span> completed</button>
         }
       </div>
     }
 
     <!-- ===== Continue learning ============================================= -->
-    @if (continueLearning().length) {
+    @if (continueLearning().length && sectionVisible('in_progress')) {
       <section class="sec">
         <div class="sec-head">
           <h2>Continue learning <span class="sec-count">{{ continueLearning().length }} in progress</span></h2>
@@ -123,7 +131,7 @@
                 </div>
                 <div class="cl-foot">
                   @if (c.due_date) {
-                    <span class="due"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" /></svg>Due {{ c.due_date | date: 'mediumDate' }}</span>
+                    <span class="due" [class.due--soon]="clDueTone(c.due_date) === 'soon'" [class.due--overdue]="clDueTone(c.due_date) === 'overdue'" title="Due {{ c.due_date | date: 'mediumDate' }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" /></svg>{{ heroDueLabel(c.due_date) }}</span>
                   } @else { <span class="due"></span> }
                   <span class="cl-btn">{{ c.progress_percent >= 90 ? 'Finish' : 'Resume' }} ›</span>
                 </div>
@@ -155,14 +163,14 @@
     }
 
     <!-- ===== Due soon ====================================================== -->
-    @if (dueSoon().length) {
+    @if (visibleDueSoon().length && sectionVisible('due')) {
       <section class="sec">
         <div class="sec-head">
-          <h2>Due soon <span class="sec-count">{{ dueSoon().length }} {{ dueSoon().length === 1 ? 'course' : 'courses' }}</span></h2>
+          <h2>Due soon <span class="sec-count">{{ visibleDueSoon().length }} {{ visibleDueSoon().length === 1 ? 'course' : 'courses' }}</span></h2>
           <a class="see-all" routerLink="/courses">See all →</a>
         </div>
         <div class="due-grid">
-          @for (d of dueSoon(); track d.enrolment_id) {
+          @for (d of visibleDueSoon(); track d.enrolment_id) {
             <a class="due-row" [class.due-row--overdue]="d.is_overdue" [routerLink]="['/courses', d.enrolment_id]">
               <span class="tile" [class]="'grad-' + gradient(d.course.id)">{{ initials(d.course.title) }}</span>
               <div class="due-main">
@@ -180,7 +188,7 @@
     }
 
     <!-- ===== Recently enrolled ============================================= -->
-    @if (recentlyEnrolled().length) {
+    @if (recentlyEnrolled().length && sectionVisible('enrolled')) {
       <section class="sec">
         <div class="sec-head">
           <h2>Recently enrolled <span class="sec-count">{{ recentlyEnrolled().length }} new</span></h2>
@@ -205,7 +213,7 @@
     }
 
     <!-- ===== Recently completed =========================================== -->
-    @if (completed().length) {
+    @if (completed().length && sectionVisible('completed')) {
       <section class="sec">
         <div class="sec-head">
           <h2>Recently completed <span class="sec-count">{{ completedCount() }} total</span></h2>

@@ -3,7 +3,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { LearnerApiClient } from '../data/learner-api.client';
-import type { CourseDetailResponse, DripMode, LessonNode, ModuleNode } from '../models/learner.models';
+import type { CourseDetailResponse, DripMode, EnrolmentStatus, LessonNode, ModuleNode } from '../models/learner.models';
 import { SkeletonComponent } from '../shared/components/skeleton.component';
 import { DurationPipe } from '../shared/pipes/duration.pipe';
 import { CurriculumTreeComponent } from './curriculum-tree.component';
@@ -101,6 +101,26 @@ export class CourseShellComponent {
     return c ? ['/courses', this.enrolmentId(), 'lessons', c.lessonId] : ['/courses', this.enrolmentId()];
   });
 
+  /** ITEM #7: first-visit — enrolment has no current lesson (never started). */
+  protected readonly notStarted = computed(() => !this.enrolment()?.current_lesson_id);
+
+  /** ITEM #8: enrolment lifecycle status drives the read-only / review banners. */
+  protected readonly status = computed<EnrolmentStatus | null>(() => this.enrolment()?.status ?? null);
+  /** Cancelled or expired ⇒ read-only "Access ended" mode. */
+  protected readonly accessEnded = computed(() => {
+    const s = this.status();
+    return s === 'cancelled' || s === 'expired';
+  });
+
+  /** ITEM #8: review CTA target — the first non-locked lesson (fallback: overview). */
+  protected readonly reviewLink = computed<string[]>(() => {
+    for (const m of this.modules()) {
+      const l = m.lessons.find((x) => !x.locked);
+      if (l) return ['/courses', this.enrolmentId(), 'lessons', l.id];
+    }
+    return ['/courses', this.enrolmentId()];
+  });
+
   protected readonly dueDays = computed(() => {
     const due = this.enrolment()?.due_date;
     if (!due) return null;
@@ -159,6 +179,11 @@ export class CourseShellComponent {
   }
   protected moduleLocked(m: ModuleNode): boolean {
     return m.lessons.length > 0 && m.lessons.every((l) => l.locked);
+  }
+  /** ITEM #6: route to a module's first non-locked lesson (null ⇒ fully locked / inert). */
+  protected moduleLink(m: ModuleNode): string[] | null {
+    const l = m.lessons.find((x) => !x.locked);
+    return l ? ['/courses', this.enrolmentId(), 'lessons', l.id] : null;
   }
   protected ringDash(pct: number): number {
     // circumference for r=20 → 125.66; offset for the small continue ring

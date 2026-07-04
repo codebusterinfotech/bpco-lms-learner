@@ -62,7 +62,7 @@
         }
         @case ('quiz') {
           @if (quizContent(); as x) {
-            <app-quiz-intro-viewer [content]="x" [enrolmentId]="enrolmentId()" [lessonId]="lessonId()" />
+            <app-quiz-intro-viewer [content]="x" [enrolmentId]="enrolmentId()" [lessonId]="lessonId()" [readOnly]="accessEnded()" />
           } @else { <ng-container [ngTemplateOutlet]="unavailable" /> }
         }
       }
@@ -96,7 +96,13 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
             </button>
           </div>
-          <div class="lm-bar"><span [style.width.%]="completed() ? 100 : engagementPercent()"></span></div>
+          <div class="lm-barwrap" style="position: relative; margin: 8px 0;">
+            <div class="lm-bar" style="margin: 0;"><span [style.width.%]="completed() ? 100 : engagementPercent()"></span></div>
+            @if (engagementThreshold(); as t) {
+              <i class="lm-bar-marker" aria-hidden="true" [style.left.%]="t"
+                 style="position: absolute; top: -2px; height: 10px; width: 2px; background: repeating-linear-gradient(to bottom, var(--text-soft, #94a3b8) 0, var(--text-soft, #94a3b8) 2px, transparent 2px, transparent 4px);"></i>
+            }
+          </div>
           <div class="lm-meta">
             <app-content-pill [type]="contentType()!" />
             <span>Module {{ modulePos() }} · Lesson {{ lessonPlace().index }}</span>
@@ -108,7 +114,11 @@
           <button type="button" class="act-side" [disabled]="!prevId()" (click)="goTo(prevId())">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6" /></svg>Prev
           </button>
-          <app-mark-complete-button class="act-mark" [state]="markState()" [engagementPercent]="engagementPercent()" (clicked)="markComplete()" />
+          @if (accessEnded() && !completed()) {
+            <span class="act-mark act-readonly">Read-only</span>
+          } @else {
+            <app-mark-complete-button class="act-mark" [state]="markState()" [engagementPercent]="engagementPercent()" [hasNext]="!!nextId()" (clicked)="onMarkClick()" />
+          }
           <button type="button" class="act-side act-next" [class.act-side--locked]="nextLesson()?.locked" [disabled]="!nextLesson() || nextLesson()!.locked" (click)="goTo(nextId())">
             Next
             @if (nextLesson()?.locked) {
@@ -169,7 +179,13 @@
               <span class="ls-eng-lead"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 3 14h7l-1 8 10-12h-7z" /></svg> {{ engLead() }}</span>
               <span class="ls-eng-hint">{{ engHint() }}</span>
             </div>
-            <div class="ls-eng-bar"><span [style.width.%]="completed() ? 100 : engagementPercent()"></span></div>
+            <div class="ls-eng-barwrap" style="position: relative;">
+              <div class="ls-eng-bar"><span [style.width.%]="completed() ? 100 : engagementPercent()"></span></div>
+              @if (engagementThreshold(); as t) {
+                <i class="ls-eng-thresh" aria-hidden="true" [style.left.%]="t"
+                   style="position: absolute; top: -5px; bottom: -5px; width: 0; border-left: 2px dashed #10b981;"></i>
+              }
+            </div>
           </div>
           }
 
@@ -253,8 +269,15 @@
             }
 
             <div class="ls-mark-wrap">
-              <app-mark-complete-button [state]="markState()" [engagementPercent]="engagementPercent()" (clicked)="markComplete()" />
-              @if (celebrating()) { <span class="ls-celebrate" aria-hidden="true">🎉</span> }
+              @if (accessEnded() && !completed()) {
+                <span class="ls-readonly-note">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+                  Access ended — this course is now read-only
+                </span>
+              } @else {
+                <app-mark-complete-button [state]="markState()" [engagementPercent]="engagementPercent()" [hasNext]="!!nextId()" (clicked)="onMarkClick()" />
+                @if (celebrating()) { <span class="ls-celebrate" aria-hidden="true">🎉</span> }
+              }
             </div>
 
             @if (nextLesson(); as n) {

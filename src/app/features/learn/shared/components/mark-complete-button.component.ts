@@ -18,6 +18,7 @@ import type { MarkCompleteState } from '../../tokens/engagement';
       [class.mc--locked]="state() === 'locked'"
       [class.mc--ready]="state() === 'ready'"
       [class.mc--done]="state() === 'done'"
+      [class.mc--next]="state() === 'done' && hasNext()"
       [disabled]="state() === 'locked'"
       [attr.aria-label]="ariaLabel()"
       (click)="onClick()"
@@ -31,7 +32,7 @@ import type { MarkCompleteState } from '../../tokens/engagement';
           <polyline class="ring-check" points="14 22.5 19.5 28 30 16.5" />
         }
       </svg>
-      <span class="label">{{ state() === 'done' ? 'Completed' : 'Mark complete' }}</span>
+      <span class="label">{{ label() }}</span>
     </button>
   `,
   styles: [
@@ -70,6 +71,10 @@ import type { MarkCompleteState } from '../../tokens/engagement';
         border-color: var(--mark-done-border, #6ee7b7);
         cursor: default;
       }
+      /* Mid-course completion: the DONE pill becomes a live "Next lesson →" CTA. */
+      .mc--next {
+        cursor: pointer;
+      }
       .ring {
         width: 22px;
         height: 22px;
@@ -104,6 +109,10 @@ import type { MarkCompleteState } from '../../tokens/engagement';
 export class MarkCompleteButtonComponent {
   readonly state = input.required<MarkCompleteState>();
   readonly engagementPercent = input.required<number>();
+  /** When the lesson is DONE and a next lesson exists, the button relabels to
+   *  "Next lesson →" and becomes a live nav CTA (flows.md §1). Defaults to the
+   *  original non-interactive "Completed" pill when there is no next lesson. */
+  readonly hasNext = input(false);
   readonly clicked = output<void>();
 
   private readonly CIRCUMFERENCE = 125.66; // 2π·20
@@ -112,14 +121,19 @@ export class MarkCompleteButtonComponent {
     () => this.CIRCUMFERENCE * (1 - Math.min(this.engagementPercent(), 100) / 100),
   );
 
+  protected readonly label = computed(() => {
+    if (this.state() !== 'done') return 'Mark complete';
+    return this.hasNext() ? 'Next lesson →' : 'Completed';
+  });
+
   protected readonly ariaLabel = computed(() => {
     const s = this.state();
-    if (s === 'done') return 'Lesson completed';
+    if (s === 'done') return this.hasNext() ? 'Go to next lesson' : 'Lesson completed';
     if (s === 'ready') return 'Mark lesson complete';
     return `${Math.round(this.engagementPercent())} percent complete, keep going to mark complete`;
   });
 
   protected onClick(): void {
-    if (this.state() === 'ready') this.clicked.emit();
+    if (this.state() === 'ready' || (this.state() === 'done' && this.hasNext())) this.clicked.emit();
   }
 }

@@ -1,4 +1,5 @@
 // src/app/features/learn/course/curriculum-tree.component.ts
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { LessonNode, LockReason, ModuleNode } from '../models/learner.models';
@@ -10,30 +11,52 @@ import { CONTENT_TYPE_META } from '../tokens/content-types';
  * Reusable module→lesson accordion (L02 desktop left pane, M02 mobile curriculum,
  * and the M03c lesson-runtime drawer). Renders per-lesson status + content pill +
  * drip lock state; the current lesson gets an orange left bar. Locked lessons are
- * still clickable (→ L13 locked view). Modules auto-expand around the current lesson.
+ * still clickable (→ L13 locked view). A module whose lessons are all locked renders
+ * a locked header (greyed badge + padlock on desktop / "Unlocks {date}" chip on
+ * mobile). Modules auto-expand around the current lesson; while a search query is
+ * active every module holding a match expands and its header shows an "(N matches)"
+ * annotation (prior expand state is restored when the query clears).
  */
 @Component({
   selector: 'app-curriculum-tree',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ContentPillComponent, DurationPipe],
+  imports: [DatePipe, RouterLink, ContentPillComponent, DurationPipe],
   template: `
     <div class="tree" [class.tree--drawer]="variant() === 'drawer'">
       @for (m of modules(); track m.id) {
         <div class="mod" [class.mod--current]="hasLesson(m, currentLessonId())">
-          <button type="button" class="mod-head" (click)="toggle(m.id)" [attr.aria-expanded]="isOpen(m.id)">
-            <span class="mod-badge" [class]="'mod-badge--' + m.status">
+          <button type="button" class="mod-head" (click)="toggle(m.id)" [attr.aria-expanded]="isOpen(m)">
+            <span class="mod-badge" [class]="'mod-badge--' + (isModuleLocked(m) ? 'locked' : m.status)">
               @if (m.status === 'completed') {
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
               } @else { {{ m.position }} }
             </span>
             <span class="mod-info">
-              <span class="mod-title">{{ m.title }}</span>
+              <span class="mod-title" [class.mod-title--locked]="isModuleLocked(m)">{{ m.title }}</span>
             </span>
-            <span class="mod-count">{{ m.lessons_completed }} / {{ m.total_required_lessons }}</span>
-            <svg class="mod-chev" [class.mod-chev--open]="isOpen(m.id)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
+            @if (searching()) {
+              <span class="mod-matches">({{ matchLabel(m) }})</span>
+            } @else if (isModuleLocked(m)) {
+              <!-- Desktop (L02): padlock replaces the count. Mobile (M02): "Unlocks {date}" chip. -->
+              <svg class="mod-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+              @if (moduleUnlockAt(m); as u) {
+                <span class="mod-lock-chip">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
+                  Unlocks {{ u | date: 'd MMM' }}
+                </span>
+              } @else {
+                <span class="mod-lock-chip">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+                  Locked
+                </span>
+              }
+            } @else {
+              <span class="mod-count">{{ m.lessons_completed }} / {{ m.total_required_lessons }}</span>
+            }
+            <svg class="mod-chev" [class.mod-chev--open]="isOpen(m)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
           </button>
 
-          @if (isOpen(m.id)) {
+          @if (isOpen(m)) {
             <div class="lessons">
               @for (l of m.lessons; track l.id) {
                 <a
@@ -87,9 +110,14 @@ import { CONTENT_TYPE_META } from '../tokens/content-types';
       .mod-badge--completed { background: #d1fae5; color: #047857; }
       .mod-badge--in_progress { background: var(--brand-bg, #fff1da); color: var(--brand, #ea580c); }
       .mod-badge--not_started { background: var(--surface-alt, #f1f5f9); color: var(--text-soft, #94a3b8); }
+      .mod-badge--locked { background: var(--surface-alt, #f1f5f9); color: var(--border-strong, #cbd5e1); }
       .mod-info { flex: 1; min-width: 0; }
       .mod-title { font-size: 0.88rem; font-weight: 600; color: var(--text, #0f172a); }
+      .mod-title--locked { color: var(--text-soft, #94a3b8); }
       .mod-count { flex: 0 0 auto; font-size: 0.72rem; font-weight: 600; color: var(--text-muted, #64748b); }
+      .mod-matches { flex: 0 0 auto; font-size: 0.72rem; font-weight: 600; color: var(--text-muted, #64748b); }
+      .mod-lock { flex: 0 0 auto; width: 16px; height: 16px; color: var(--text-soft, #94a3b8); }
+      .mod-lock-chip { display: none; flex: 0 0 auto; align-items: center; gap: 4px; font-size: 0.625rem; font-weight: 700; padding: 3px 7px; background: var(--surface-alt, #f1f5f9); color: var(--text-soft, #94a3b8); border-radius: 5px; letter-spacing: 0.02em; white-space: nowrap; svg { width: 10px; height: 10px; } }
       .mod-chev { width: 16px; height: 16px; color: var(--text-soft, #94a3b8); transition: transform 180ms ease-out; }
       .mod-chev--open { transform: rotate(90deg); }
       .lessons { display: flex; flex-direction: column; padding-bottom: 6px; }
@@ -112,6 +140,11 @@ import { CONTENT_TYPE_META } from '../tokens/content-types';
       .lock-copy { color: #b45309; font-weight: 600; }
       .lrow-lock { width: 14px; height: 14px; color: var(--text-soft, #94a3b8); flex: 0 0 auto; }
       .tree--drawer .mod-head { padding: 16px 4px; }
+      /* Mobile (M02): swap the desktop padlock for the "Unlocks {date}" lock-chip. */
+      @media (max-width: 767px) {
+        .mod-lock { display: none; }
+        .mod-lock-chip { display: inline-flex; }
+      }
     `,
   ],
 })
@@ -120,10 +153,15 @@ export class CurriculumTreeComponent {
   readonly enrolmentId = input.required<string>();
   readonly currentLessonId = input<string | null>(null);
   readonly variant = input<'pane' | 'drawer'>('pane');
+  /** Active curriculum-search query (drives per-module match counts + expand-all). */
+  readonly searchQuery = input<string>('');
   readonly lessonPicked = output<string>();
 
   private readonly openIds = signal<Set<string>>(new Set());
   private userTouched = false;
+
+  /** True while the learner is searching; expands every matching module. */
+  protected readonly searching = computed(() => this.searchQuery().trim().length > 0);
 
   constructor() {
     // Auto-expand the module holding the current lesson (or the first in-progress
@@ -140,8 +178,12 @@ export class CurriculumTreeComponent {
     });
   }
 
-  protected isOpen(id: string): boolean {
-    return this.openIds().has(id);
+  protected isOpen(m: ModuleNode): boolean {
+    // During search, force-open every module that holds a match; otherwise the
+    // openIds set (seeded by the effect / toggled by the learner) governs. Because
+    // search never mutates openIds, the prior expand state returns once it clears.
+    if (this.searching()) return this.moduleMatchCount(m) > 0;
+    return this.openIds().has(m.id);
   }
   protected toggle(id: string): void {
     this.userTouched = true;
@@ -154,6 +196,32 @@ export class CurriculumTreeComponent {
   }
   protected hasLesson(m: ModuleNode, lessonId: string | null): boolean {
     return lessonId != null && m.lessons.some((l) => l.id === lessonId);
+  }
+  /**
+   * A module is locked when it has lessons and every one of them is locked.
+   * ModuleNode carries no lock field of its own, so this mirrors the sibling
+   * course-shell `moduleLocked` derivation to keep both views in agreement.
+   */
+  protected isModuleLocked(m: ModuleNode): boolean {
+    return m.lessons.length > 0 && m.lessons.every((l) => l.locked);
+  }
+  /** Earliest lesson unlock date in the module (drives the mobile lock-chip). */
+  protected moduleUnlockAt(m: ModuleNode): string | null {
+    let earliest: string | null = null;
+    for (const l of m.lessons) {
+      if (l.unlock_at && (earliest === null || l.unlock_at < earliest)) earliest = l.unlock_at;
+    }
+    return earliest;
+  }
+  /** Number of lessons in the module whose title matches the active search query. */
+  protected moduleMatchCount(m: ModuleNode): number {
+    const q = this.searchQuery().trim().toLowerCase();
+    if (!q) return 0;
+    return m.lessons.filter((l) => l.title.toLowerCase().includes(q)).length;
+  }
+  protected matchLabel(m: ModuleNode): string {
+    const n = this.moduleMatchCount(m);
+    return `${n} ${n === 1 ? 'match' : 'matches'}`;
   }
   protected typeLabel(l: LessonNode): string {
     return CONTENT_TYPE_META[l.content_type].label;

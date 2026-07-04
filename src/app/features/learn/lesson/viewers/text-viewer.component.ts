@@ -1,15 +1,19 @@
 // src/app/features/learn/lesson/viewers/text-viewer.component.ts
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, inject, input, output, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, output, viewChild } from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
-import { computed } from '@angular/core';
 import type { PositionSaveBody } from '../../models/learner.models';
 
 interface TextContent { content_html: string }
 
 /**
- * Text/article viewer (L05). Renders sanitized HTML in a readable measure; the
- * engagement metric is scroll-to-bottom → emits 100 once the reader reaches the
- * end (design-tokens §4.1).
+ * Text/article viewer (L05). Renders sanitized HTML in a readable measure and
+ * tracks reading engagement by scroll depth: it emits the live read-percent as the
+ * reader scrolls (so the shell's engagement bar + "Read {pct}%" label move
+ * continuously instead of snapping 0 → 100) and latches at 100 once the bottom is
+ * reached — scroll-to-bottom is the completion threshold for text (design-tokens
+ * §4.1). Restoring a previously-read lesson is owned by the shell: initialEngagement
+ * seeds 100 from progress.scrolled_to_bottom, and onEngagement is monotonic, so a
+ * live low reading here can never regress a restored 100.
  */
 @Component({
   selector: 'app-text-viewer',
@@ -54,7 +58,15 @@ export class TextViewerComponent {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly destroyRef = inject(DestroyRef);
   private readonly scroller = viewChild.required<ElementRef<HTMLElement>>('scroller');
+
+  // Scroll-progress tracking. `reachedEnd` latches at the bottom so engagement holds
+  // at 100 (completion stays unlocked even if the reader scrolls back up) and the
+  // scrolled_to_bottom position save fires exactly once. `rafId` coalesces scroll
+  // bursts into one measurement per frame so we don't flood the parent with emits;
+  // `lastPct` de-dupes identical percentages between frames.
   private reachedEnd = false;
+  private lastPct = -1;
+  private rafId = 0;
 
   protected readonly html = computed<SafeHtml>(() => {
     // Normalize non-breaking spaces (entity or raw U+00A0) to regular spaces so
@@ -65,17 +77,46 @@ export class TextViewerComponent {
   });
 
   constructor() {
-    afterNextRender(() => this.onScroll());
+    // Measure once after the first render so a short article that fits without
+    // scrolling reports 100 immediately (nothing to scroll ⇒ already fully read).
+    afterNextRender(() => this.measure());
+    this.destroyRef.onDestroy(() => {
+      if (this.rafId) cancelAnimationFrame(this.rafId);
+    });
   }
 
+  /** Scroll handler (bound in the template). Coalesces rapid scroll events into a
+   *  single rAF-scheduled measurement so engagementChange isn't emitted per pixel. */
   protected onScroll(): void {
-    if (this.reachedEnd) return;
+    if (this.rafId) return;
+    this.rafId = requestAnimationFrame(() => {
+      this.rafId = 0;
+      this.measure();
+    });
+  }
+
+  /** Emit live read-percent = clamp(0..100, scrollTop / (scrollHeight − clientHeight))
+   *  as the reader scrolls. Reaching the bottom latches at 100 and fires the
+   *  scrolled_to_bottom position save once so completion unlocks. */
+  private measure(): void {
     const el = this.scroller().nativeElement;
-    const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 8;
-    if (atBottom) {
+    const scrollable = el.scrollHeight - el.clientHeight;
+    const atBottom = scrollable <= 8 || el.scrollTop + el.clientHeight >= el.scrollHeight - 8;
+
+    if (atBottom && !this.reachedEnd) {
       this.reachedEnd = true;
-      this.engagementChange.emit(100);
       this.positionSave.emit({ scrolled_to_bottom: true, time_spent_delta_seconds: 5 });
+    }
+
+    // Once the end has been reached, engagement latches at 100; otherwise report the
+    // live scroll fraction. (`scrollable > 8` here ⇒ the division is never by ~0.)
+    const pct = this.reachedEnd
+      ? 100
+      : Math.max(0, Math.min(100, Math.round((el.scrollTop / scrollable) * 100)));
+
+    if (pct !== this.lastPct) {
+      this.lastPct = pct;
+      this.engagementChange.emit(pct);
     }
   }
 }

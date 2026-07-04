@@ -35,7 +35,7 @@
             <input type="search" placeholder="Search lessons" [value]="search()" (input)="onSearch($event)" aria-label="Search lessons" />
           </div>
         </div>
-        <app-curriculum-tree [modules]="filteredModules()" [enrolmentId]="enrolmentId()" [currentLessonId]="enrolment()?.current_lesson_id ?? null" />
+        <app-curriculum-tree [modules]="filteredModules()" [enrolmentId]="enrolmentId()" [currentLessonId]="enrolment()?.current_lesson_id ?? null" [searchQuery]="search()" />
       </aside>
 
       <!-- Right main -->
@@ -44,21 +44,44 @@
         <h1 class="course-title">{{ c.title }}</h1>
         <p class="course-desc">{{ c.short_description }}</p>
 
-        <div class="continue-card">
-          <div class="ring" aria-hidden="true">
-            <svg viewBox="0 0 44 44"><circle class="ring-bg" cx="22" cy="22" r="20" /><circle class="ring-fg" cx="22" cy="22" r="20" [style.stroke-dashoffset]="ringDash(progressPercent())" /></svg>
-            <span class="ring-pct">{{ progressPercent() }}%</span>
+        <!-- ITEM #8: read-only "Access ended" banner replaces the resume CTA when the
+             enrolment is cancelled/expired; "Review" banner when completed. -->
+        @if (accessEnded()) {
+          <div class="status-banner status-banner--ended" role="status">
+            <span class="sb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg></span>
+            <div class="sb-txt">
+              <span class="sb-title">Access ended</span>
+              <span class="sb-sub">Your access to this course has {{ status() === 'expired' ? 'expired' : 'been cancelled' }}. Completed lessons stay available to review, but progress is now read-only.</span>
+            </div>
+            <a class="sb-back" routerLink="/courses">My Courses ›</a>
           </div>
-          <div class="continue-txt">
-            <span class="continue-label">Continue where you left off</span>
-            @if (current(); as cur) {
-              <span class="continue-lesson">Module {{ cur.modulePosition }}, Lesson {{ cur.indexInModule + 1 }} · {{ cur.lessonTitle }}</span>
-            } @else {
-              <span class="continue-lesson">Start your first lesson</span>
-            }
+        } @else if (status() === 'completed') {
+          <div class="status-banner status-banner--review" role="status">
+            <span class="sb-ico sb-ico--done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg></span>
+            <div class="sb-txt">
+              <span class="sb-title">Course completed</span>
+              <span class="sb-sub">You've completed every required lesson. Revisit any lesson to review the material.</span>
+            </div>
+            <a class="sb-cta" [routerLink]="reviewLink()">Review course ›</a>
           </div>
-          <a class="resume-btn" [routerLink]="resumeLink()">Resume lesson ›</a>
-        </div>
+        } @else {
+          <div class="continue-card">
+            <div class="ring" aria-hidden="true">
+              <svg viewBox="0 0 44 44"><circle class="ring-bg" cx="22" cy="22" r="20" /><circle class="ring-fg" cx="22" cy="22" r="20" [style.stroke-dashoffset]="ringDash(progressPercent())" /></svg>
+              <span class="ring-pct">{{ progressPercent() }}%</span>
+            </div>
+            <div class="continue-txt">
+              <!-- ITEM #7: first-visit swaps the resume copy for a "Ready to begin?" start prompt. -->
+              <span class="continue-label">{{ notStarted() ? 'Ready to begin?' : 'Continue where you left off' }}</span>
+              @if (current(); as cur) {
+                <span class="continue-lesson">Module {{ cur.modulePosition }}, Lesson {{ cur.indexInModule + 1 }} · {{ cur.lessonTitle }}</span>
+              } @else {
+                <span class="continue-lesson">Start your first lesson</span>
+              }
+            </div>
+            <a class="resume-btn" [routerLink]="resumeLink()">{{ notStarted() ? 'Start course' : 'Resume lesson' }} ›</a>
+          </div>
+        }
 
         <div class="meta-strip">
           <div class="ms-item">
@@ -83,7 +106,8 @@
           <h3 class="ov-head">Modules in this course</h3>
           <div class="mod-grid">
             @for (m of modules(); track m.id) {
-              <div class="ov-card" [class.ov-card--locked]="moduleLocked(m)">
+              <!-- ITEM #6: card navigates to the module's first non-locked lesson (inert when fully locked). -->
+              <a class="ov-card" [class.ov-card--locked]="moduleLocked(m)" [routerLink]="moduleLink(m)">
                 <div class="ov-top">
                   <span class="ov-badge" [class]="'mod-badge--' + m.status" [class.ov-badge--locked]="moduleLocked(m)">
                     @if (moduleLocked(m)) {
@@ -101,7 +125,7 @@
                   <div class="ov-bar"><span [class.is-done]="m.status === 'completed'" [style.width.%]="m.total_required_lessons ? (m.lessons_completed / m.total_required_lessons) * 100 : 0"></span></div>
                   <span class="ov-count">{{ m.lessons_completed }} of {{ lessonLabel(m.total_required_lessons) }}@if (m.status === 'in_progress') { · in progress }</span>
                 }
-              </div>
+              </a>
             }
           </div>
         </section>
@@ -160,13 +184,33 @@
       </div>
     </div>
 
-    <a class="m-resume" [routerLink]="resumeLink()">
-      <span class="m-resume-play"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="7 4 20 12 7 20 7 4" /></svg></span>
-      <span class="m-resume-txt">
-        <span class="m-resume-eyebrow">@if (current(); as cur) { Module {{ cur.modulePosition }}, Lesson {{ cur.indexInModule + 1 }} of {{ cur.moduleLessonCount }} } @else { Get started }</span>
-        <span class="m-resume-title">Resume lesson</span>
-      </span>
-      <svg class="m-resume-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
-    </a>
+    <!-- ITEM #8/#7: read-only "Access ended" bar / "Review" bar / first-visit "Start course". -->
+    @if (accessEnded()) {
+      <div class="m-resume m-resume--ended" role="status">
+        <span class="m-resume-play m-resume-play--ended"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg></span>
+        <span class="m-resume-txt">
+          <span class="m-resume-eyebrow">Read-only</span>
+          <span class="m-resume-title">Access ended</span>
+        </span>
+      </div>
+    } @else if (status() === 'completed') {
+      <a class="m-resume" [routerLink]="reviewLink()">
+        <span class="m-resume-play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg></span>
+        <span class="m-resume-txt">
+          <span class="m-resume-eyebrow">Course completed</span>
+          <span class="m-resume-title">Review course</span>
+        </span>
+        <svg class="m-resume-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
+      </a>
+    } @else {
+      <a class="m-resume" [routerLink]="resumeLink()">
+        <span class="m-resume-play"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="7 4 20 12 7 20 7 4" /></svg></span>
+        <span class="m-resume-txt">
+          <span class="m-resume-eyebrow">@if (current(); as cur) { Module {{ cur.modulePosition }}, Lesson {{ cur.indexInModule + 1 }} of {{ cur.moduleLessonCount }} } @else { Get started }</span>
+          <span class="m-resume-title">{{ notStarted() ? 'Start course' : 'Resume lesson' }}</span>
+        </span>
+        <svg class="m-resume-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
+      </a>
+    }
   </div>
 }

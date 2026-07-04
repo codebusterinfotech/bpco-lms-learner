@@ -146,6 +146,16 @@ type IntroState = 'fresh' | 'retry' | 'locked' | 'passed';
 
           <!-- State-driven call-to-action -->
           <div class="qi-cta-wrap">
+            @if (readOnly()) {
+              <span class="qi-locked-cta" aria-disabled="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+                Access ended — read-only
+              </span>
+              <a class="qi-back" routerLink="/courses">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg>
+                Back to my courses
+              </a>
+            } @else {
             @switch (introState()) {
               @case ('fresh') {
                 <a class="qi-start" [routerLink]="quizLink()">
@@ -181,6 +191,7 @@ type IntroState = 'fresh' | 'retry' | 'locked' | 'passed';
                   </a>
                 }
               }
+            }
             }
           </div>
         </div>
@@ -296,6 +307,8 @@ export class QuizIntroViewerComponent {
   readonly content = input.required<QuizMeta>();
   readonly enrolmentId = input.required<string>();
   readonly lessonId = input.required<string>();
+  /** Enrolment access ended (cancelled/expired) → quiz start disabled, read-only. */
+  readonly readOnly = input(false);
 
   /** Attempt-history enrichment. `null` = not-yet-loaded / unavailable → QuizMeta-only view. */
   private readonly historyItems = signal<AttemptHistoryItem[]>([]);
@@ -374,7 +387,10 @@ export class QuizIntroViewerComponent {
   );
 
   protected readonly showHistory = computed(
-    () => this.introState() === 'retry' || this.introState() === 'locked',
+    () =>
+      this.introState() === 'retry' ||
+      this.introState() === 'locked' ||
+      this.introState() === 'passed',
   );
 
   /** Most recent attempt (highest number) — drives the retry status copy. */
