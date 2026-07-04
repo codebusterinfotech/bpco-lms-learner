@@ -167,6 +167,53 @@ export class QuizComponent {
     return best != null && mark != null && best >= mark;
   });
 
+  /** Failed, no retries left (not merely a cooldown) and not already-passed: the
+   *  assessment is closed for good (L12d / M12d). */
+  protected readonly resultLocked = computed(() => {
+    const r = this.result();
+    if (!r || r.attempt.passed || this.alreadyPassed()) return false;
+    return !r.retry_info.can_retry && r.retry_info.reason !== 'cooldown_active';
+  });
+  /** Ring shows the BEST attempt once the assessment is locked (M4LR-391) — the
+   *  just-submitted attempt may be lower than an earlier best; else the last score. */
+  protected readonly ringScorePercent = computed(() => {
+    const r = this.result();
+    if (!r) return 0;
+    return this.resultLocked() ? Math.round(this.bestScorePercent() ?? r.attempt.score_percent) : r.attempt.score_percent;
+  });
+  protected readonly ringSublabel = computed(() => {
+    const r = this.result();
+    if (!r) return '';
+    if (r.attempt.passed) return 'Passed';
+    return this.resultLocked() ? 'Best score' : 'Not passed';
+  });
+  /** Result banner headline/sub — distinct "assessment closed" wording when locked (L12d). */
+  protected readonly bannerTitle = computed(() => {
+    const r = this.result();
+    if (!r) return '';
+    if (r.attempt.passed) return 'You passed!';
+    return this.resultLocked() ? 'You did not pass the assessment' : 'You did not pass this attempt';
+  });
+  protected readonly bannerSub = computed(() => {
+    const r = this.result();
+    if (!r) return '';
+    if (r.attempt.passed) return 'Great work — this lesson is now complete.';
+    if (this.resultLocked()) return 'All attempts have been used. Speak to your admin if you need this assessment re-opened.';
+    return `You need ${r.attempt.pass_mark_percent}% to pass. Your best score across all attempts is what counts.`;
+  });
+
+  // Exit-quiz confirmation (M4LR-261): guard against accidentally leaving mid-attempt.
+  protected readonly exitConfirmOpen = signal(false);
+  protected requestExit(): void {
+    if (this.phase() === 'active' || this.phase() === 'submitting') this.exitConfirmOpen.set(true);
+    else void this.router.navigate(['/courses', this.enrolmentId()]);
+  }
+  protected cancelExit(): void { this.exitConfirmOpen.set(false); }
+  protected confirmExit(): void {
+    this.exitConfirmOpen.set(false);
+    void this.router.navigate(['/courses', this.enrolmentId()]);
+  }
+
   constructor() {
     if (typeof window !== 'undefined' && window.matchMedia) {
       const mq = window.matchMedia('(max-width: 767px)');
