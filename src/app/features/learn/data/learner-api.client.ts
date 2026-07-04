@@ -13,6 +13,7 @@ import type {
   AttemptGetResponse,
   AttemptHistoryResponse,
   AttemptStartResponse,
+  CertCountsByStatus,
   CertificateListItem,
   CertificatesListResponse,
   CompleteResponse,
@@ -46,6 +47,38 @@ export interface HomeLimits {
  * types diverge on live.
  */
 const CONTENT_TYPE_ALIASES: Record<string, string> = { image_gallery: 'gallery' };
+
+/**
+ * The CONFIRMED-LIVE certificate list shape diverges from the packet api-spec (and
+ * our mock): live returns `{ certificates, total, counts_by_status:{active,expired,
+ * revoked} }` whereas the canonical `CertificatesListResponse` is `{ data,
+ * counts_by_status:{...,expiring_soon} }`. Reading `response.data` on the live shape
+ * yields `undefined` → the library template `.length`s it and throws. Normalize BOTH
+ * shapes here at the boundary: take `data` OR `certificates` for the rows, and
+ * backfill any missing counts bucket (live omits `expiring_soon`). Forward-compatible
+ * if the backend later aligns to the packet. NOTE: no cert exists on live yet, so the
+ * per-item field names are assumed per the packet's `CertificateListItem` — reconfirm
+ * against a real issued cert when one exists (see deferred-items).
+ */
+function normalizeCertificatesList(
+  r: (Partial<CertificatesListResponse> & { certificates?: CertificateListItem[] }) | null | undefined,
+): CertificatesListResponse {
+  const data = Array.isArray(r?.data)
+    ? r!.data
+    : Array.isArray(r?.certificates)
+      ? r!.certificates!
+      : [];
+  const c = (r?.counts_by_status ?? {}) as Partial<CertCountsByStatus>;
+  return {
+    data,
+    counts_by_status: {
+      active: c.active ?? 0,
+      expiring_soon: c.expiring_soon ?? 0,
+      expired: c.expired ?? 0,
+      revoked: c.revoked ?? 0,
+    },
+  };
+}
 function normalizeResponse(value: unknown): void {
   if (Array.isArray(value)) {
     for (const v of value) normalizeResponse(v);
@@ -226,10 +259,11 @@ export class LearnerApiClient {
     limit?: number;
   }): Promise<CertificatesListResponse> {
     return firstValueFrom(
-      this.http.get<CertificatesListResponse>(`${this.base}/learner/certificates`, {
-        params: this.toParams(query),
-      }),
-    );
+      this.http.get<Partial<CertificatesListResponse> & { certificates?: CertificateListItem[] }>(
+        `${this.base}/learner/certificates`,
+        { params: this.toParams(query) },
+      ),
+    ).then((r) => normalizeCertificatesList(r));
   }
 
   /** GET .../download. Mock returns 200 { ready, certificate } (the client then
