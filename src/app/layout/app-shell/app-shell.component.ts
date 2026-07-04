@@ -1,4 +1,5 @@
 // src/app/layout/app-shell/app-shell.component.ts
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -12,6 +13,8 @@ interface NavItem {
   path: string;
   key: string;
   exact?: boolean;
+  /** M5 placeholder with no route yet — rendered greyed with a "Soon" pill. */
+  disabled?: boolean;
 }
 
 /**
@@ -23,7 +26,14 @@ interface NavItem {
  */
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NavIconComponent, NotificationsBellComponent],
+  imports: [
+    NgTemplateOutlet,
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    NavIconComponent,
+    NotificationsBellComponent,
+  ],
   template: `
     <div class="shell" [class.shell--collapsed]="collapsed()" [class.shell--immersive]="isImmersive()">
       <!-- ===== Sidebar (desktop) ===================================== -->
@@ -33,8 +43,18 @@ interface NavItem {
           <span class="brand-name">Elevity Hub</span>
         </a>
 
-        <nav class="side-nav" aria-label="Primary">
-          @for (item of navItems; track item.path) {
+        <ng-template #sideLink let-item>
+          @if (item.disabled) {
+            <span
+              class="side-link side-link--disabled"
+              aria-disabled="true"
+              [attr.title]="collapsed() ? item.label : null"
+            >
+              <span class="side-icon"><app-nav-icon [name]="item.key" /></span>
+              <span class="side-label">{{ item.label }}</span>
+              <span class="side-soon">Soon</span>
+            </span>
+          } @else {
             <a
               class="side-link"
               [routerLink]="item.path"
@@ -45,6 +65,17 @@ interface NavItem {
               <span class="side-icon"><app-nav-icon [name]="item.key" /></span>
               <span class="side-label">{{ item.label }}</span>
             </a>
+          }
+        </ng-template>
+
+        <nav class="side-nav" aria-label="Primary">
+          @for (item of navItems; track item.path) {
+            <ng-container [ngTemplateOutlet]="sideLink" [ngTemplateOutletContext]="{ $implicit: item }" />
+          }
+
+          <div class="side-section-label">Settings</div>
+          @for (item of settingsNavItems; track item.path) {
+            <ng-container [ngTemplateOutlet]="sideLink" [ngTemplateOutletContext]="{ $implicit: item }" />
           }
         </nav>
 
@@ -176,8 +207,17 @@ export class AppShellComponent {
   protected readonly navItems: NavItem[] = [
     { label: 'Home', path: '/', key: 'home', exact: true },
     { label: 'My Courses', path: '/courses', key: 'courses' },
-    { label: 'Catalog', path: '/catalog', key: 'catalog' },
-    { label: 'Certificates', path: '/certificates', key: 'certificates' },
+    { label: 'Browse', path: '/catalog', key: 'browse' },
+    { label: 'Activity', path: '/activity', key: 'activity', disabled: true },
+  ];
+
+  /**
+   * Settings group (mockup IA). Certificates now live under My Profile
+   * ("My content"), not the top-level nav; Preferences has no M5 route yet.
+   */
+  protected readonly settingsNavItems: NavItem[] = [
+    { label: 'My Profile', path: '/profile', key: 'profile' },
+    { label: 'Preferences', path: '/preferences', key: 'preferences', disabled: true },
   ];
 
   protected readonly bottomNavItems: NavItem[] = [

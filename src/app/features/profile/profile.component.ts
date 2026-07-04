@@ -250,6 +250,25 @@ interface ValidationErrorBody extends ApiErrorBody {
           </div>
         </form>
 
+        <!-- My content — the certificate library lives under My Profile now (mockup
+             IA). This is also the only cert entry point on mobile, where the topbar
+             and bottom nav carry no Certificates tab. -->
+        <nav class="lp-content" aria-label="My content">
+          <div class="lp-content__title">My content</div>
+          <a class="lp-content__row" routerLink="/certificates">
+            <span class="lp-content__ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6" /><path d="M8.2 13.6 7 22l5-2.8L17 22l-1.2-8.4" /></svg>
+            </span>
+            <span class="lp-content__main">
+              <span class="lp-content__label">Certificates</span>
+              <span class="lp-content__sub">View and download the certificates you've earned</span>
+            </span>
+            <span class="lp-content__chevron" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+            </span>
+          </a>
+        </nav>
+
         <!-- Mobile-only sign out (mobile topbar has no user menu). -->
         <button type="button" class="btn-secondary pw-signout-mobile" (click)="onSignOut()">
           Sign out
@@ -295,6 +314,72 @@ interface ValidationErrorBody extends ApiErrorBody {
         50% {
           opacity: 0.55;
         }
+      }
+
+      /* My content — drill-down list under the profile card (certificate library). */
+      .lp-content {
+        margin-top: var(--space-6);
+        background: var(--color-surface, #fff);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        overflow: hidden;
+      }
+      .lp-content__title {
+        padding: var(--space-4) var(--space-5) var(--space-2);
+        font-size: var(--text-sm);
+        font-weight: var(--weight-semibold);
+        color: var(--color-text-light);
+      }
+      .lp-content__row {
+        display: flex;
+        align-items: center;
+        gap: var(--space-3);
+        padding: var(--space-4) var(--space-5);
+        border-top: 1px solid var(--color-border);
+        color: var(--color-text);
+        text-decoration: none;
+      }
+      .lp-content__row:hover {
+        background: var(--color-surface-alt);
+      }
+      .lp-content__ico {
+        display: inline-flex;
+        width: 38px;
+        height: 38px;
+        flex: 0 0 auto;
+        align-items: center;
+        justify-content: center;
+        border-radius: var(--radius-md);
+        background: color-mix(in srgb, var(--color-tenant-brand) 12%, #fff);
+        color: var(--color-tenant-brand);
+      }
+      .lp-content__ico svg {
+        width: 20px;
+        height: 20px;
+      }
+      .lp-content__main {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .lp-content__label {
+        font-size: var(--text-base);
+        font-weight: var(--weight-medium);
+      }
+      .lp-content__sub {
+        font-size: var(--text-sm);
+        color: var(--color-text-light);
+      }
+      .lp-content__chevron {
+        display: inline-flex;
+        color: var(--color-text-light);
+        flex: 0 0 auto;
+      }
+      .lp-content__chevron svg {
+        width: 16px;
+        height: 16px;
       }
 
       @media (max-width: 767px) {
