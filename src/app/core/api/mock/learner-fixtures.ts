@@ -819,6 +819,10 @@ interface QuizBank {
   cooldown_hours: number;
   time_limit_minutes: number | null;
   questions_per_screen: number;
+  /** Live parity: when false the grader withholds is_correct/correct_option_ids
+   *  from results (matching a quiz that hides correct answers), so the UI must
+   *  derive right/wrong from points_earned/points_possible. Defaults to reveal. */
+  show_correct_answers?: boolean;
   questions: BankQuestion[];
 }
 
@@ -838,6 +842,9 @@ const QUIZ_BANKS: Record<string, QuizBank> = {
     cooldown_hours: 1,
     time_limit_minutes: 15,
     questions_per_screen: 1,
+    // Matches the live "hide correct answers" contract: the grader withholds
+    // is_correct so the result UI must derive right/wrong from points.
+    show_correct_answers: false,
     questions: [
       {
         id: 'qd-1',
@@ -1757,14 +1764,16 @@ function gradeAttempt(att: StoredAttempt, bank: QuizBank): GradeOutcome {
       selectedSet.size === correctSet.size && [...correctSet].every((id) => selectedSet.has(id));
     const pointsEarned = isCorrect ? q.points : 0;
     earned += pointsEarned;
-    // show_correct_answers: 'always' → correctness fields always present.
+    // Live parity: a quiz that hides correct answers has the API withhold
+    // is_correct + correct_option_ids (points_earned/points_possible always
+    // remain), so the UI must infer right/wrong from points. Default: reveal.
+    const reveal = bank.show_correct_answers !== false;
     results.push({
       question_id: q.id,
       question_text: q.question_text,
       question_type: q.question_type,
       selected_option_ids: selected,
-      correct_option_ids: correctIds,
-      is_correct: isCorrect,
+      ...(reveal ? { correct_option_ids: correctIds, is_correct: isCorrect } : {}),
       points_earned: pointsEarned,
       points_possible: q.points,
       explanation: q.explanation,
