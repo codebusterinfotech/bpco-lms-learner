@@ -1,0 +1,132 @@
+// Module 4 learner tokens — quiz runtime chrome (see learner-ui-packet/design-tokens.md §6)
+:root {
+  /* §6.1 Quiz shell */
+  --quiz-shell-bg:            #F0FDF4;      /* light emerald content bg */
+  --quiz-topbar-bg:           #FFFFFF;
+  --quiz-topbar-close-fg:     #DC2626;      /* X close (destructive) */
+  --quiz-topbar-title-fg:     #0F172A;
+  --quiz-topbar-title-size:   15px;
+  --quiz-topbar-title-weight: 700;
+
+  /* §6.2 Timer + Q chip status strip */
+  --quiz-status-bg:           #FFFFFF;
+  --quiz-status-border:       var(--border);
+  --quiz-status-height:       44px;
+  --quiz-status-padding:      0 16px;
+
+  /* Timer variants (colour shifts as time depletes) */
+  --timer-normal-bg:          #F1F5F9;
+  --timer-normal-fg:          #0F172A;
+  --timer-warning-bg:         #FEF3C7;      /* amber, kicks in ≤ 2 min */
+  --timer-warning-fg:         #92400E;
+  --timer-critical-bg:        #FEE2E2;      /* red, kicks in ≤ 30 s */
+  --timer-critical-fg:        #991B1B;
+  --timer-icon-normal:        #64748B;
+  --timer-icon-warning:       #B45309;
+  --timer-icon-critical:      #DC2626;
+  --timer-font:               var(--font-mono);      /* tabular numerals */
+
+  /* Q chip (question progress) */
+  --q-chip-bg:                #F1F5F9;
+  --q-chip-fg:                #0F172A;
+  --q-chip-active-bg:         var(--brand);
+  --q-chip-active-fg:         #FFFFFF;
+
+  /* 10-pip progress row (below chip) */
+  --pip-idle-bg:              #E2E8F0;
+  --pip-answered-bg:          #10B981;      /* emerald */
+  --pip-current-bg:           var(--brand); /* orange */
+  --pip-size:                 6px;
+  --pip-gap:                  4px;
+
+  /* §6.3 Question card */
+  --question-card-bg:         #FFFFFF;
+  --question-card-radius:     16px;
+  --question-card-padding:    20px;
+  --question-card-shadow:     0 4px 12px rgba(15,23,42,0.06);
+
+  --question-text-color:      #0F172A;
+  --question-text-size:       16px;
+  --question-text-weight:     600;
+  --question-text-lh:         1.45;
+
+  /* §6.4 Answer options — single-choice / true-false */
+  --option-bg:                #FFFFFF;
+  --option-border:            #E2E8F0;
+  --option-radius:            12px;
+  --option-padding:           14px 16px;
+  --option-hover-bg:          #F8FAFC;
+
+  --option-selected-bg:       var(--brand-bg);      /* brand tint */
+  --option-selected-border:   var(--brand);
+  --option-selected-fg:       #0F172A;
+  --option-selected-shadow:   0 4px 12px color-mix(in srgb, var(--color-tenant-brand, #EA580C) 18%, transparent);
+
+  --option-radio-idle:        #CBD5E1;
+  --option-radio-selected:    var(--brand);
+
+  /* True-false large tap tiles (M11b) */
+  --tf-tile-bg:               #FFFFFF;
+  --tf-tile-border:           #E2E8F0;
+  --tf-tile-selected-bg:      var(--brand-bg);
+  --tf-tile-selected-border:  var(--brand);
+  --tf-icon-true-bg:          #D1FAE5;
+  --tf-icon-true-fg:          #047857;
+  --tf-icon-false-bg:         #FEE2E2;
+  --tf-icon-false-fg:         #B91C1C;
+
+  /* Multi-choice (checkbox-style) — uses --option-* base */
+  --option-check-idle:        #CBD5E1;
+  --option-check-selected:    var(--brand);
+  --option-check-tick:        #FFFFFF;
+
+  /* §6.5 Question navigator modal (M11d) */
+  --nav-cell-size:            56px;
+  --nav-cell-radius:           12px;
+  --nav-cell-gap:              10px;
+
+  /* Cell states */
+  --nav-cell-answered-bg:     #D1FAE5;
+  --nav-cell-answered-fg:     #047857;
+  --nav-cell-answered-border: #6EE7B7;
+
+  --nav-cell-unanswered-bg:   #F1F5F9;
+  --nav-cell-unanswered-fg:   #475569;
+  --nav-cell-unanswered-border: #CBD5E1;
+
+  --nav-cell-current-bg:      var(--brand);
+  --nav-cell-current-fg:      #FFFFFF;
+  --nav-cell-current-border:  var(--brand-dark);
+
+  /* Flag marker (amber corner dot on flagged questions) */
+  --nav-cell-flag-marker:     #F59E0B;
+  --nav-cell-flag-size:       10px;
+  // --nav-cell-flag-position (doc shorthand, applied in component CSS)
+
+  /* Summary strip */
+  --nav-summary-bg:           #F8FAFC;
+  --nav-summary-answered-fg:  #047857;
+  --nav-summary-unanswered-fg: #475569;
+  --nav-summary-flagged-fg:   #B45309;
+
+  /* §6.6 Submit confirm sheet (M11f, 60 vh) */
+  --submit-sheet-max-height:  60vh;
+  --submit-icon-bg:           linear-gradient(135deg, #10B981 0%, #047857 100%);
+  --submit-icon-size:         68px;
+  --submit-icon-radius:       18px;
+
+  /* Stats mini grid (2 tiles: answered/time) */
+  --submit-stat-bg:           #F8FAFC;
+  --submit-stat-border:       var(--border);
+  --submit-stat-value-color:  #0F172A;
+  --submit-stat-label-color:  #64748B;
+
+  /* §6.7 Time expired overlay (M11h) */
+  --expired-backdrop-bg:      rgba(11,18,32,0.72);
+  --expired-icon-bg:          linear-gradient(135deg, #FCA5A5 0%, #DC2626 55%, #991B1B 100%);
+  --expired-icon-size:        88px;
+  --expired-title-color:      #FFFFFF;
+  --expired-stat-color:       #FEE2E2;
+  --expired-cta-bg:           #FFFFFF;
+  --expired-cta-fg:           #0F172A;
+}

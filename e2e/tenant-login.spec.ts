@@ -8,6 +8,7 @@ import {
   passwordInput,
   signInButton,
   fillAndSubmitLogin,
+  expectLibraryHome,
 } from './helpers';
 
 test.describe('Tenant login', () => {
@@ -41,8 +42,11 @@ test.describe('Tenant login', () => {
   test('signs a valid learner in and lands on the shell', async ({ page }) => {
     await fillAndSubmitLogin(page, ACCOUNTS.alice.email, ACCOUNTS.alice.password);
     await expect(page).toHaveURL(`${TENANT}/`);
-    await expect(page.getByRole('heading', { name: "You're signed in" })).toBeVisible();
-    await expect(page.getByText(ACCOUNTS.alice.email)).toBeVisible();
+    await expectLibraryHome(page);
+    // M4's personalized library home no longer prints the raw email inline (it
+    // lives in the account menu — covered by shell-session "opens the profile
+    // menu"). Landing on the greeting home at the tenant URL proves an
+    // authenticated session.
   });
 
   test('shows a generic banner for invalid credentials', async ({ page }) => {

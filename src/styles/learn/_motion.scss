@@ -1,0 +1,10 @@
+// Module 4 learner tokens — motion tokens (see learner-ui-packet/design-tokens.md §13)
+:root {
+  --motion-fast:              150ms ease-out;
+  --motion-med:               240ms ease-out;
+  --motion-slow:              360ms ease-out;
+  --motion-sheet:             320ms cubic-bezier(0.16, 1, 0.3, 1);   /* bottom sheets */
+  --motion-modal-backdrop:    180ms ease-out;
+  --motion-timer-shift:       300ms ease-out;                        /* timer color transitions */
+  --motion-ring-fill:         600ms cubic-bezier(0.4, 0, 0.2, 1);    /* score ring on result mount */
+}

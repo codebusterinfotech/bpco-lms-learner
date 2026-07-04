@@ -1,7 +1,10 @@
 // src/app/layout/app-shell/app-shell.component.ts
 import { Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
+import { NotificationsBellComponent } from '../../features/learn/notifications/notifications-bell.component';
 import { NavIconComponent } from './nav-icon.component';
 
 interface NavItem {
@@ -20,9 +23,9 @@ interface NavItem {
  */
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NavIconComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NavIconComponent, NotificationsBellComponent],
   template: `
-    <div class="shell" [class.shell--collapsed]="collapsed()">
+    <div class="shell" [class.shell--collapsed]="collapsed()" [class.shell--immersive]="isImmersive()">
       <!-- ===== Sidebar (desktop) ===================================== -->
       <aside class="sidebar ui-chrome" [class.is-collapsed]="collapsed()">
         <a class="brand" routerLink="/" aria-label="Elevity Hub home">
@@ -44,6 +47,16 @@ interface NavItem {
             </a>
           }
         </nav>
+
+        <!-- Help card — pinned to the sidebar foot; hidden when collapsed. -->
+        <aside class="help-card" aria-label="Need help?">
+          <div class="help-card-title">Need help?</div>
+          <p class="help-card-sub">Reach out to your learning admin for course assignments or access issues.</p>
+          <a class="help-card-link" href="mailto:support@example.com">
+            Contact admin
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
+          </a>
+        </aside>
 
         <button
           type="button"
@@ -69,20 +82,7 @@ interface NavItem {
 
           <!-- RIGHT: notifications + user menu -->
           <div class="actions">
-            <button
-              type="button"
-              class="icon-btn"
-              [attr.aria-label]="unread() ? 'Notifications, ' + unread() + ' unread' : 'Notifications'"
-              (click)="onNotifications()"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-                <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-              </svg>
-              @if (unread() > 0) {
-                <span class="badge" aria-hidden="true">{{ unread() > 99 ? '99+' : unread() }}</span>
-              }
-            </button>
+            <app-notifications-bell />
 
             <div class="user">
               <button
@@ -152,10 +152,26 @@ export class AppShellComponent {
 
   protected readonly user = this.auth.currentUser;
   protected readonly me = this.auth.me;
-  protected readonly unread = this.auth.unreadNotificationCount;
 
   protected readonly collapsed = signal(false);
   protected readonly menuOpen = signal(false);
+
+  /**
+   * Immersive routes (lesson runtime, quiz) render their own chrome: the shared
+   * topbar is hidden on all widths and the mobile bottom nav is hidden too. The
+   * desktop sidebar stays (L03 keeps the global nav beside the curriculum pane).
+   */
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+      map((e) => e.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+  protected readonly isImmersive = computed(() => {
+    const u = this.currentUrl();
+    return u.includes('/lessons/') || u.includes('/quiz') || u.endsWith('/complete');
+  });
 
   protected readonly navItems: NavItem[] = [
     { label: 'Home', path: '/', key: 'home', exact: true },
@@ -202,10 +218,6 @@ export class AppShellComponent {
   }
   protected closeMenu(): void {
     this.menuOpen.set(false);
-  }
-
-  protected onNotifications(): void {
-    void this.router.navigate(['/notifications']);
   }
 
   protected async onLogout(): Promise<void> {

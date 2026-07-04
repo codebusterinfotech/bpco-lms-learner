@@ -1,0 +1,108 @@
+// src/app/features/learn/lesson/viewers/gallery-viewer.component.ts
+import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal, untracked } from '@angular/core';
+import type { GalleryImage, PositionSaveBody, ProgressPayload } from '../../models/learner.models';
+
+interface GalleryContent { images: GalleryImage[] }
+
+/**
+ * Image gallery viewer (L07). A carousel with prev/next + dots; engagement =
+ * images viewed / total and must reach 100% (view every image).
+ */
+@Component({
+  selector: 'app-gallery-viewer',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="gal" [class.gal--immersive]="immersive()">
+      <figure class="gal-figure">
+        @if (current(); as img) {
+          <img [src]="img.thumbnail_large_url || img.storage_url" [alt]="img.caption || 'Gallery image ' + (index() + 1)" />
+        }
+        <span class="gal-counter" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="13" rx="2.5" /><path d="M8 7l1.5-2.5h5L16 7" /><circle cx="12" cy="13.5" r="3.2" /></svg>
+          {{ index() + 1 }} / {{ images().length }}
+        </span>
+        <button type="button" class="gal-arrow gal-arrow--l" [disabled]="index() <= 0" (click)="go(-1)" aria-label="Previous image">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6" /></svg>
+        </button>
+        <button type="button" class="gal-arrow gal-arrow--r" [disabled]="index() >= images().length - 1" (click)="go(1)" aria-label="Next image">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6" /></svg>
+        </button>
+      </figure>
+      @if (current(); as img) {
+        @if (img.caption) { <figcaption class="gal-cap">{{ img.caption }}</figcaption> }
+      }
+      @if (images().length <= 12) {
+        <div class="gal-dots">
+          @for (img of images(); track img.id; let i = $index) {
+            <button type="button" class="dot" [class.dot--on]="i === index()" [class.dot--seen]="seen().has(i)" (click)="jump(i)" [attr.aria-label]="'Image ' + (i + 1)"></button>
+          }
+        </div>
+      } @else {
+        <div class="gal-progress" [attr.aria-label]="seen().size + ' of ' + images().length + ' images viewed'">
+          <span [style.width.%]="(seen().size / images().length) * 100"></span>
+        </div>
+      }
+    </div>
+  `,
+  styles: [
+    `
+      :host { display: flex; flex-direction: column; justify-content: center; min-height: 0; }
+      /* Gallery content identity: rose gradient panel (L07 / design-tokens §3.2 --viewer-gallery-bg). */
+      .gal { width: 100%; padding: 20px; border-radius: 16px; background: linear-gradient(160deg, #fce7f3 0%, #fbcfe8 55%, #f9a8d4 100%); }
+      /* Mobile immersive: the lesson stage paints the rose backdrop, so the panel is transparent + full-bleed. */
+      .gal--immersive { padding: 8px 4px; border-radius: 0; background: transparent; }
+      .gal-figure { position: relative; margin: 0; background: #fff; border-radius: 14px; overflow: hidden; aspect-ratio: 4 / 3; box-shadow: 0 10px 28px rgba(190, 24, 93, 0.18); }
+      .gal-figure img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .gal-counter { position: absolute; top: 12px; left: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; background: rgba(190, 24, 93, 0.85); color: #fff; font-size: 0.78rem; font-weight: 700; font-variant-numeric: tabular-nums; backdrop-filter: blur(4px); svg { width: 14px; height: 14px; } }
+      .gal-arrow { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 999px; border: none; background: rgba(255, 255, 255, 0.92); color: #9d174d; display: grid; place-items: center; cursor: pointer; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18); svg { width: 20px; height: 20px; } &:disabled { opacity: 0; pointer-events: none; } }
+      .gal-arrow--l { left: 12px; }
+      .gal-arrow--r { right: 12px; }
+      .gal-cap { margin: 14px auto 0; max-width: 640px; padding: 12px 16px; background: rgba(255, 255, 255, 0.72); border: 1px solid rgba(190, 24, 93, 0.15); border-radius: 12px; font-size: 0.9rem; color: #831843; line-height: 1.5; text-align: center; }
+      .gal-dots { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 16px; }
+      .dot { width: 9px; height: 9px; border-radius: 999px; border: none; background: rgba(157, 23, 77, 0.28); cursor: pointer; padding: 0; }
+      .dot--seen { background: rgba(157, 23, 77, 0.55); }
+      .dot--on { background: #be185d; transform: scale(1.3); }
+      .gal-progress { height: 5px; max-width: 320px; margin: 16px auto 0; border-radius: 999px; background: rgba(157, 23, 77, 0.2); overflow: hidden; span { display: block; height: 100%; border-radius: 999px; background: #be185d; transition: width 200ms; } }
+    `,
+  ],
+})
+export class GalleryViewerComponent {
+  readonly content = input.required<GalleryContent>();
+  readonly progress = input<ProgressPayload | null>(null);
+  readonly immersive = input(false);
+  readonly engagementChange = output<number>();
+  readonly positionSave = output<PositionSaveBody>();
+
+  protected readonly index = signal(0);
+  protected readonly seen = signal<Set<number>>(new Set([0]));
+  protected readonly images = computed(() => [...this.content().images].sort((a, b) => a.position - b.position));
+  protected readonly current = computed(() => this.images()[this.index()] ?? null);
+
+  constructor() {
+    // Seed carousel position/seen from saved progress. emit() reads seen()/images(),
+    // so it MUST be untracked — otherwise navigating (jump() writes seen()) would
+    // re-trigger this effect and snap the slide back to the saved position.
+    effect(() => {
+      const p = this.progress();
+      const start = p && 'max_seen' in p ? p.position : 0;
+      const seen = new Set<number>();
+      for (let i = 0; i <= (p && 'max_seen' in p ? p.max_seen : 0); i++) seen.add(i);
+      seen.add(start);
+      this.index.set(start);
+      this.seen.set(seen);
+      untracked(() => this.emit());
+    });
+  }
+  protected go(d: number): void { this.jump(this.index() + d); }
+  protected jump(i: number): void {
+    const n = Math.max(0, Math.min(this.images().length - 1, i));
+    this.index.set(n);
+    this.seen.update((s) => { const next = new Set(s); next.add(n); return next; });
+    this.emit();
+    this.positionSave.emit({ position: n, max_seen: Math.max(...this.seen()), time_spent_delta_seconds: 3 });
+  }
+  private emit(): void {
+    const total = this.images().length || 1;
+    this.engagementChange.emit((this.seen().size / total) * 100);
+  }
+}

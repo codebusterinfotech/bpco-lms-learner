@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { TENANT, GLOBEX, ACCOUNTS, loginTenant, toastSummary } from './helpers';
+import { TENANT, GLOBEX, ACCOUNTS, loginTenant, toastSummary, expectLibraryHome } from './helpers';
 
 const invitePw = (page: Page) => page.locator('input#invite-password');
 const inviteConfirm = (page: Page) => page.locator('input#invite-confirm');
@@ -75,7 +75,7 @@ test.describe('Accept invite', () => {
     await activate(page).click();
 
     await expect(page).toHaveURL(`${TENANT}/`);
-    await expect(page.getByRole('heading', { name: "You're signed in" })).toBeVisible();
+    await expectLibraryHome(page);
     await expect(toastSummary(page)).toHaveText('Welcome to Acme Corp!');
   });
 

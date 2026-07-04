@@ -1,0 +1,29 @@
+// Module 4 learner tokens — empty / loading / error state palette (see learner-ui-packet/design-tokens.md §12)
+
+/* §12.2 Shimmer keyframes (loading skeletons) */
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position:  200% 0; }
+}
+
+:root {
+  /* §12.1 Empty states (no enrolments, no results) */
+  --empty-icon-bg:            #F1F5F9;
+  --empty-icon-fg:            #94A3B8;
+  --empty-title-fg:           #0F172A;
+  --empty-body-fg:            #64748B;
+
+  /* §12.2 Loading skeletons */
+  --skeleton-base:            #F1F5F9;
+  --skeleton-highlight:       #FAFAF7;
+  --skeleton-animation:       shimmer 1400ms ease-in-out infinite;
+
+  /* §12.3 Error toast */
+  --toast-error-bg:           #FEE2E2;
+  --toast-error-fg:           #991B1B;
+  --toast-error-border:       #FCA5A5;
+  --toast-info-bg:            #DBEAFE;
+  --toast-info-fg:            #1E3A8A;
+  --toast-warning-bg:         #FEF3C7;
+  --toast-warning-fg:         #92400E;
+}

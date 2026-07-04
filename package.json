@@ -17,7 +17,8 @@
     "e2e:report": "playwright show-report",
     "e2e:update-snapshots": "playwright test --update-snapshots",
     "e2e:serve": "ng serve --host 0.0.0.0",
-    "openapi:generate": "openapi --input ../elevity-hub-api/openapi.json --output ./src/app/api-client --client axios --useOptions"
+    "openapi:generate": "openapi --input ../elevity-hub-api/openapi.json --output ./src/app/api-client --client axios --useOptions",
+    "start:live": "ng serve --configuration live --proxy-config proxy.conf.live.js --host 0.0.0.0 --port 4201"
   },
   "prettier": {
     "printWidth": 100,

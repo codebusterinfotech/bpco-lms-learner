@@ -18,9 +18,9 @@ export const routes: Routes = [
     children: [
       {
         path: '',
-        title: 'Home · Elevity Hub',
+        title: 'My Learning · Elevity Hub',
         loadComponent: () =>
-          import('./features/home/home.component').then((m) => m.HomeComponent),
+          import('./features/learn/library/library.component').then((m) => m.LibraryComponent),
       },
       {
         path: 'profile',
@@ -42,11 +42,32 @@ export const routes: Routes = [
       {
         path: 'courses',
         title: 'My Courses · Elevity Hub',
-        data: { title: 'My Courses' },
         loadComponent: () =>
-          import('./features/coming-soon/coming-soon.component').then(
-            (m) => m.ComingSoonComponent,
-          ),
+          import('./features/learn/library/my-courses.component').then((m) => m.MyCoursesComponent),
+      },
+      {
+        path: 'courses/:enrolmentId',
+        title: 'Course · Elevity Hub',
+        loadComponent: () =>
+          import('./features/learn/course/course-shell.component').then((m) => m.CourseShellComponent),
+      },
+      {
+        path: 'courses/:enrolmentId/lessons/:lessonId',
+        title: 'Lesson · Elevity Hub',
+        loadComponent: () =>
+          import('./features/learn/lesson/lesson.component').then((m) => m.LessonComponent),
+      },
+      {
+        path: 'courses/:enrolmentId/lessons/:lessonId/quiz',
+        title: 'Quiz · Elevity Hub',
+        loadComponent: () =>
+          import('./features/learn/quiz/quiz.component').then((m) => m.QuizComponent),
+      },
+      {
+        path: 'courses/:enrolmentId/complete',
+        title: 'Course complete · Elevity Hub',
+        loadComponent: () =>
+          import('./features/learn/completion/completion.component').then((m) => m.CompletionComponent),
       },
       {
         path: 'catalog',

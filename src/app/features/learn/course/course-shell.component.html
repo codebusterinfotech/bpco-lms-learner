@@ -1,0 +1,172 @@
+@if (loading()) {
+  <div class="cs-loading">
+    <app-skeleton width="320px" height="28px" />
+    <div class="cs-load-cols">
+      <app-skeleton height="480px" radius="14px" />
+      <app-skeleton height="480px" radius="14px" />
+    </div>
+  </div>
+} @else if (error()) {
+  <div class="state-box">
+    <p>We couldn't load this course.</p>
+    <button type="button" class="retry" (click)="load()">Try again</button>
+    <a class="back-link" routerLink="/courses">Back to My Courses</a>
+  </div>
+} @else if (course(); as c) {
+  <!-- ============ DESKTOP (two-pane) ============ -->
+  <div class="cs-desktop">
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <a routerLink="/">Home</a><span>›</span><a routerLink="/courses">My Courses</a><span>›</span><span class="crumb-current">{{ c.title }}</span>
+    </nav>
+
+    <div class="cols">
+      <!-- Left curriculum pane -->
+      <aside class="pane">
+        <div class="pane-head">
+          <h2 class="pane-title">{{ c.title }}</h2>
+          <div class="pane-meta">{{ moduleLabel(modules().length) }} · {{ lessonLabel(totalLessons()) }} · {{ c.duration_estimate_minutes | learnerDuration }}</div>
+          <div class="pane-prog">
+            <span class="prog-pct">{{ progressPercent() }}% complete</span>
+            <span class="prog-frac">{{ completedLessons() }} of {{ lessonLabel(totalLessons()) }}</span>
+          </div>
+          <div class="bar"><span [style.width.%]="progressPercent()"></span></div>
+          <div class="pane-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
+            <input type="search" placeholder="Search lessons" [value]="search()" (input)="onSearch($event)" aria-label="Search lessons" />
+          </div>
+        </div>
+        <app-curriculum-tree [modules]="filteredModules()" [enrolmentId]="enrolmentId()" [currentLessonId]="enrolment()?.current_lesson_id ?? null" />
+      </aside>
+
+      <!-- Right main -->
+      <main class="main">
+        @if (c.category?.name; as cat) { <span class="eyebrow">{{ cat }}</span> }
+        <h1 class="course-title">{{ c.title }}</h1>
+        <p class="course-desc">{{ c.short_description }}</p>
+
+        <div class="continue-card">
+          <div class="ring" aria-hidden="true">
+            <svg viewBox="0 0 44 44"><circle class="ring-bg" cx="22" cy="22" r="20" /><circle class="ring-fg" cx="22" cy="22" r="20" [style.stroke-dashoffset]="ringDash(progressPercent())" /></svg>
+            <span class="ring-pct">{{ progressPercent() }}%</span>
+          </div>
+          <div class="continue-txt">
+            <span class="continue-label">Continue where you left off</span>
+            @if (current(); as cur) {
+              <span class="continue-lesson">Module {{ cur.modulePosition }}, Lesson {{ cur.indexInModule + 1 }} · {{ cur.lessonTitle }}</span>
+            } @else {
+              <span class="continue-lesson">Start your first lesson</span>
+            }
+          </div>
+          <a class="resume-btn" [routerLink]="resumeLink()">Resume lesson ›</a>
+        </div>
+
+        <div class="meta-strip">
+          <div class="ms-item">
+            <span class="ms-ico ms-ico--orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" /></svg></span>
+            <div><span class="ms-label">Lessons</span><span class="ms-val">{{ completedLessons() }} of {{ totalLessons() }}</span></div>
+          </div>
+          <div class="ms-item">
+            <span class="ms-ico ms-ico--blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg></span>
+            <div><span class="ms-label">Modules</span><span class="ms-val">{{ modules().length }}</span></div>
+          </div>
+          <div class="ms-item">
+            <span class="ms-ico ms-ico--amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg></span>
+            <div><span class="ms-label">Due date</span><span class="ms-val ms-val--amber">@if (enrolment()?.due_date; as due) { {{ due | date: 'd MMM' }} · {{ dueLabel() }} } @else { — }</span></div>
+          </div>
+          <div class="ms-item">
+            <span class="ms-ico ms-ico--purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2" /><polyline points="2 17 12 22 22 17" /><polyline points="2 12 12 17 22 12" /></svg></span>
+            <div><span class="ms-label">Drip mode</span><span class="ms-val ms-val--nowrap">{{ dripLabel(c.drip_mode) }}</span></div>
+          </div>
+        </div>
+
+        <section class="mods-overview">
+          <h3 class="ov-head">Modules in this course</h3>
+          <div class="mod-grid">
+            @for (m of modules(); track m.id) {
+              <div class="ov-card" [class.ov-card--locked]="moduleLocked(m)">
+                <div class="ov-top">
+                  <span class="ov-badge" [class]="'mod-badge--' + m.status" [class.ov-badge--locked]="moduleLocked(m)">
+                    @if (moduleLocked(m)) {
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+                    } @else if (m.status === 'completed') {
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+                    } @else { {{ m.position }} }
+                  </span>
+                  <h4 class="ov-title">{{ m.title }}</h4>
+                </div>
+                @if (m.description) { <p class="ov-desc">{{ m.description }}</p> }
+                @if (moduleLocked(m)) {
+                  <span class="ov-locked">Unlocks after Module {{ m.position - 1 }}</span>
+                } @else {
+                  <div class="ov-bar"><span [class.is-done]="m.status === 'completed'" [style.width.%]="m.total_required_lessons ? (m.lessons_completed / m.total_required_lessons) * 100 : 0"></span></div>
+                  <span class="ov-count">{{ m.lessons_completed }} of {{ lessonLabel(m.total_required_lessons) }}@if (m.status === 'in_progress') { · in progress }</span>
+                }
+              </div>
+            }
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- ============ MOBILE (single column) ============ -->
+  <!-- NOTE: M02's contextual topbar (back/Course/kebab) is omitted — the shared
+       app-shell already provides the mobile topbar + bottom nav; a second bar
+       would stack. A compact back link stands in. (deferred fidelity item) -->
+  <div class="cs-mobile">
+    <div class="m-scroll">
+      <a class="m-backrow" routerLink="/courses">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg>My Courses
+      </a>
+
+      <div class="m-hero">
+        <span class="m-tile" [class]="'grad-' + gradient(c.id)">{{ initials(c.title) }}</span>
+        <div class="m-hero-info">
+          @if (c.category?.name; as cat) { <span class="m-cat">{{ cat }}</span> }
+          <h1 class="m-hero-title">{{ c.title }}</h1>
+          <div class="m-hero-meta">{{ lessonLabel(totalLessons()) }} · {{ c.duration_estimate_minutes | learnerDuration }} · {{ moduleLabel(modules().length) }}</div>
+          <div class="m-hero-bar"><span [style.width.%]="progressPercent()"></span><em>{{ progressPercent() }}%</em></div>
+        </div>
+      </div>
+
+      <div class="m-tiles">
+        <div class="m-tilebox">
+          <span class="mt-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg></span>
+          <span class="mt-val">{{ c.duration_estimate_minutes | learnerDuration }}</span><span class="mt-label">Duration</span>
+        </div>
+        <div class="m-tilebox">
+          <span class="mt-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7" /><rect x="1" y="5" width="15" height="14" rx="2" /></svg></span>
+          <span class="mt-val">{{ totalLessons() }}</span><span class="mt-label">Lessons</span>
+        </div>
+        <div class="m-tilebox">
+          <span class="mt-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg></span>
+          <span class="mt-val">{{ modules().length }}</span><span class="mt-label">Modules</span>
+        </div>
+        <div class="m-tilebox m-tilebox--amber">
+          <span class="mt-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg></span>
+          <span class="mt-val">@if (dueDays() != null) { {{ dueDays() }}d } @else { — }</span><span class="mt-label">Due in</span>
+        </div>
+      </div>
+
+      <div class="m-about">
+        <span class="m-sec-head">About this course</span>
+        <p class="m-about-text" [class.m-about-text--clamp]="!aboutExpanded()">{{ c.short_description }}</p>
+        <button type="button" class="m-readmore" (click)="toggleAbout()">{{ aboutExpanded() ? 'Show less ▴' : 'Read more ▾' }}</button>
+      </div>
+
+      <div class="m-curric">
+        <span class="m-sec-head">Curriculum</span>
+        <app-curriculum-tree [modules]="modules()" [enrolmentId]="enrolmentId()" [currentLessonId]="enrolment()?.current_lesson_id ?? null" />
+      </div>
+    </div>
+
+    <a class="m-resume" [routerLink]="resumeLink()">
+      <span class="m-resume-play"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="7 4 20 12 7 20 7 4" /></svg></span>
+      <span class="m-resume-txt">
+        <span class="m-resume-eyebrow">@if (current(); as cur) { Module {{ cur.modulePosition }}, Lesson {{ cur.indexInModule + 1 }} of {{ cur.moduleLessonCount }} } @else { Get started }</span>
+        <span class="m-resume-title">Resume lesson</span>
+      </span>
+      <svg class="m-resume-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
+    </a>
+  </div>
+}

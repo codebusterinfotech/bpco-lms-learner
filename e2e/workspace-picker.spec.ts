@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { CENTRAL, TENANT, GLOBEX, ACCOUNTS, fillAndSubmitLogin } from './helpers';
+import { CENTRAL, TENANT, GLOBEX, ACCOUNTS, fillAndSubmitLogin, expectLibraryHome } from './helpers';
 
 /** Central login as the multi-tenant user, landing on the picker. */
 async function openPicker(page: Page): Promise<void> {
@@ -23,14 +23,14 @@ test.describe('Workspace picker', () => {
     await openPicker(page);
     await page.getByRole('button', { name: /Acme Corp/ }).click();
     await expect(page).toHaveURL(`${TENANT}/`, { timeout: 15_000 });
-    await expect(page.getByRole('heading', { name: "You're signed in" })).toBeVisible();
+    await expectLibraryHome(page);
   });
 
   test('selecting globex completes the exchange on the globex origin', async ({ page }) => {
     await openPicker(page);
     await page.getByRole('button', { name: /Globex Industries/ }).click();
     await expect(page).toHaveURL(`${GLOBEX}/`, { timeout: 15_000 });
-    await expect(page.getByRole('heading', { name: "You're signed in" })).toBeVisible();
+    await expectLibraryHome(page);
   });
 
   test('a reload fails fast to /login (single-use token is not re-hydrated)', async ({ page }) => {

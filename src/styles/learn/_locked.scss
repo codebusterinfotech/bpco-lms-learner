@@ -1,0 +1,33 @@
+// Module 4 learner tokens — locked lesson palette (see learner-ui-packet/design-tokens.md §8)
+:root {
+  --locked-hero-bg:           #FFFFFF;
+  --locked-hero-shadow:       0 20px 44px rgba(15,23,42,0.16), 0 6px 14px rgba(15,23,42,0.08);
+  --locked-icon-bg:           linear-gradient(135deg, #94A3B8 0%, #475569 100%);
+  --locked-icon-fg:           #FFFFFF;
+  --locked-icon-size:         72px;
+  --locked-icon-radius:       20px;
+  --locked-eyebrow-fg:        #334155;
+
+  /* Prerequisite progress strip */
+  --prereq-progress-bg:       #F1F5F9;
+  --prereq-progress-border:   #CBD5E1;
+  --prereq-progress-fill:     linear-gradient(90deg, #10B981 0%, #059669 100%);
+
+  /* Prerequisite row */
+  --prereq-row-bg:            #F8FAFC;
+  --prereq-row-border:        var(--border);
+  --prereq-row-done-bg:       #F0FDF4;
+  --prereq-row-done-border:   #A7F3D0;
+
+  --prereq-status-done-bg:    #10B981;
+  --prereq-status-done-fg:    #FFFFFF;
+  --prereq-status-pending-bg: #E2E8F0;
+  --prereq-status-pending-fg: #64748B;
+
+  /* Drip-date lock variant */
+  --drip-card-bg:             #FFFFFF;
+  --drip-icon-bg:             linear-gradient(135deg, #94A3B8 0%, #475569 100%);
+  --drip-date-fg:             #0F172A;
+  --drip-countdown-bg:        #FEF3C7;
+  --drip-countdown-fg:        #92400E;
+}

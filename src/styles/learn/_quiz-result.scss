@@ -1,0 +1,73 @@
+// Module 4 learner tokens — quiz result palette (see learner-ui-packet/design-tokens.md §7)
+:root {
+  /* §7.1 Score ring (180 px) */
+  --ring-svg-size:            180px;
+  --ring-svg-radius:          80px;
+  --ring-svg-stroke-width:    12px;
+  --ring-svg-dasharray:       502.65;    /* 2πr where r=80 */
+
+  /* Pass */
+  --ring-pass-stroke:         #10B981;
+  --ring-pass-bg-stroke:      #D1FAE5;
+  --ring-pass-score-fg:       #047857;
+
+  /* Fail */
+  --ring-fail-stroke:         #DC2626;
+  --ring-fail-bg-stroke:      #FEE2E2;
+  --ring-fail-score-fg:       #B91C1C;
+
+  /* Sublabel below number */
+  --ring-sublabel-fg:         #64748B;
+  --ring-sublabel-size:       11px;
+  --ring-sublabel-weight:     700;
+
+  /* §7.2 Pass / fail banner (top of result hero) */
+  --result-banner-pass-bg:    #D1FAE5;
+  --result-banner-pass-fg:    #047857;
+  --result-banner-pass-border: #6EE7B7;
+
+  --result-banner-fail-bg:    #FEE2E2;
+  --result-banner-fail-fg:    #991B1B;
+  --result-banner-fail-border: #FCA5A5;
+
+  --result-banner-locked-bg:  #F1F5F9;    /* "Assessment closed" (M12d) */
+  --result-banner-locked-fg:  #475569;
+  --result-banner-locked-border: #CBD5E1;
+
+  /* §7.3 Stats grid (2×2 white tiles) */
+  --result-stat-bg:           #FFFFFF;
+  --result-stat-radius:        12px;
+  --result-stat-padding:       10px 12px;
+  --result-stat-shadow:        0 8px 20px rgba(4,71,50,0.16), 0 2px 4px rgba(4,71,50,0.08);
+
+  /* Icon tint variants per stat */
+  --result-stat-icon-emerald-bg:  #D1FAE5;
+  --result-stat-icon-emerald-fg:  #047857;
+  --result-stat-icon-slate-bg:    #F1F5F9;
+  --result-stat-icon-slate-fg:    #475569;
+  --result-stat-icon-amber-bg:    #FEF3C7;
+  --result-stat-icon-amber-fg:    #B45309;
+  --result-stat-icon-red-bg:      #FEE2E2;
+  --result-stat-icon-red-fg:      #B91C1C;
+
+  /* §7.4 Answer breakdown strip (3 cells) */
+  --breakdown-correct-bg:     #D1FAE5;
+  --breakdown-correct-fg:     #047857;
+  --breakdown-correct-border: #6EE7B7;
+
+  --breakdown-wrong-bg:       #FEE2E2;
+  --breakdown-wrong-fg:       #B91C1C;
+  --breakdown-wrong-border:   #FCA5A5;
+
+  --breakdown-skipped-bg:     #F1F5F9;
+  --breakdown-skipped-fg:     #475569;
+  --breakdown-skipped-border: #CBD5E1;
+
+  /* §7.5 Advisory card (M12d "What now?" for locked-fail) */
+  --advisory-bg:              linear-gradient(135deg, #FEF2F2 0%, #FEE2E2 100%);
+  --advisory-border:          #FCA5A5;
+  --advisory-icon-bg:         #DC2626;
+  --advisory-icon-fg:         #FFFFFF;
+  --advisory-title-fg:        #991B1B;
+  --advisory-body-fg:         #7F1D1D;
+}

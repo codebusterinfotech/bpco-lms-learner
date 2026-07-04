@@ -1,0 +1,47 @@
+// Module 4 learner tokens — base palette + mobile shell chrome (see learner-ui-packet/design-tokens.md §1, §2)
+:root {
+  /* §1 Base palette (learner shell) */
+  /* Brand — follows the active tenant (mockups' locked "BRAND TOKEN MODEL": active
+     nav / CTAs / progress / current-lesson adopt --color-tenant-brand, which the
+     ThemeService overrides per tenant and defaults to Elevity orange #EA580C). The
+     literal hex is the fallback when no tenant/base token is present. */
+  --brand:            var(--color-tenant-brand, #EA580C);
+  --brand-dark:       var(--color-tenant-brand-hover, #C2410C);
+  --brand-bg:         var(--color-tenant-brand-soft, #FFF1DA);
+  --brand-border:     color-mix(in srgb, var(--color-tenant-brand, #EA580C) 35%, #fff);
+
+  /* Neutral / text */
+  --text:             #0F172A;
+  --text-muted:       #64748B;
+  --text-soft:        #94A3B8;
+
+  /* Surfaces */
+  --page-bg:          #FAFAF7;
+  --card-bg:          #FFFFFF;
+
+  /* Borders */
+  --border:           #ECE5D8;      /* warm cream border */
+  --border-light:     #F5F0E4;      /* dividers, subtle */
+
+  /* §2 Learner shell chrome (mobile) */
+  /* Phone frame (viewport render only; real device fills viewport) */
+  --frame-width:            390px;
+  --frame-height:           844px;
+  --frame-radius:           44px;
+
+  /* Safe area top (iOS-style notch region, empty) */
+  --safe-area-top:          44px;
+
+  /* Topbar (visible under safe area) */
+  --topbar-height:          56px;
+  --topbar-bg:              #FFFFFF;
+  --topbar-fg:              #0F172A;
+  --topbar-border:          var(--border);
+
+  /* Bottom navigation (top-level screens only) */
+  --bottomnav-height:       76px;
+  --bottomnav-bg:           #FFFFFF;
+  --bottomnav-border:       var(--border);
+  --bottomnav-item-active:  var(--brand);
+  --bottomnav-item-idle:    var(--text-soft);
+}

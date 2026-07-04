@@ -1,0 +1,25 @@
+// Module 4 learner tokens — bottom sheet modal patterns (see learner-ui-packet/design-tokens.md §10)
+:root {
+  --sheet-backdrop-bg:        rgba(11,18,32,0.55);
+  --sheet-backdrop-blur:      2px;
+  --sheet-bg:                 #FFFFFF;
+  --sheet-radius:             20px 20px 0 0;
+  --sheet-shadow:             0 -12px 40px rgba(0,0,0,0.24);
+  --sheet-handle-bar-bg:      #CBD5E1;
+  --sheet-handle-bar-width:   40px;
+  --sheet-handle-bar-height:  4px;
+  --sheet-handle-bar-padding: 8px 0 3px;
+
+  /* Retake confirm modal specifics (M15) */
+  --retake-icon-bg:           linear-gradient(135deg, color-mix(in srgb, var(--brand) 55%, #fff) 0%, var(--brand) 55%, var(--brand-dark) 100%);
+  --retake-icon-size:         68px;
+  --retake-icon-radius:       18px;
+  --retake-icon-shadow:       0 12px 28px color-mix(in srgb, var(--color-tenant-brand, #EA580C) 32%, transparent);
+
+  /* Rule row */
+  --retake-rule-bg:           #F8FAFC;
+  --retake-rule-border:       var(--border);
+  --retake-rule-icon-amber:   #FEF3C7;    /* Timer */
+  --retake-rule-icon-slate:   #F1F5F9;    /* Questions differ */
+  --retake-rule-icon-emerald: #D1FAE5;    /* Current best */
+}

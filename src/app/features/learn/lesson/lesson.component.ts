@@ -1,0 +1,349 @@
+// src/app/features/learn/lesson/lesson.component.ts
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { LearnerApiClient } from '../data/learner-api.client';
+import type {
+  CompleteResponse,
+  ContentType,
+  CourseDetailResponse,
+  LessonFetchResponse,
+  LessonResponse,
+  ModuleNode,
+  PositionSaveBody,
+} from '../models/learner.models';
+import { ContentPillComponent } from '../shared/components/content-pill.component';
+import { MarkCompleteButtonComponent } from '../shared/components/mark-complete-button.component';
+import { SkeletonComponent } from '../shared/components/skeleton.component';
+import { CONTENT_TYPE_META, formatDurationMinutes } from '../tokens/content-types';
+import { ENGAGEMENT_THRESHOLDS, ENGAGEMENT_TOOLTIP, markCompleteState } from '../tokens/engagement';
+import { CurriculumTreeComponent } from '../course/curriculum-tree.component';
+import { AudioViewerComponent } from './viewers/audio-viewer.component';
+import { ExternalLinkViewerComponent } from './viewers/external-link-viewer.component';
+import { GalleryViewerComponent } from './viewers/gallery-viewer.component';
+import { LockedViewerComponent } from './viewers/locked-viewer.component';
+import { PdfViewerComponent } from './viewers/pdf-viewer.component';
+import { QuizIntroViewerComponent } from './viewers/quiz-intro-viewer.component';
+import { TextViewerComponent } from './viewers/text-viewer.component';
+import { VideoViewerComponent } from './viewers/video-viewer.component';
+import { YoutubeViewerComponent } from './viewers/youtube-viewer.component';
+
+/**
+ * Lesson runtime shell + content dispatcher (L03–L09 desktop, M03–M09 mobile,
+ * L13 locked). Desktop keeps the app-shell sidebar and renders a persistent
+ * curriculum pane + lesson main (breadcrumb, type pill, player, engagement bar,
+ * About). Mobile is immersive: back/title/drawer topbar + full-bleed viewer +
+ * sticky lesson info + action bar (Prev / Mark complete / Next). The content
+ * viewers report engagement up; this shell owns the Mark Complete state machine.
+ */
+@Component({
+  selector: 'app-lesson',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    NgTemplateOutlet,
+    RouterLink,
+    SkeletonComponent,
+    ContentPillComponent,
+    MarkCompleteButtonComponent,
+    CurriculumTreeComponent,
+    VideoViewerComponent,
+    AudioViewerComponent,
+    PdfViewerComponent,
+    TextViewerComponent,
+    GalleryViewerComponent,
+    YoutubeViewerComponent,
+    ExternalLinkViewerComponent,
+    QuizIntroViewerComponent,
+    LockedViewerComponent,
+  ],
+  templateUrl: './lesson.component.html',
+  styleUrl: './lesson.component.scss',
+})
+export class LessonComponent {
+  private readonly api = inject(LearnerApiClient);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
+  private readonly params = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
+  protected readonly enrolmentId = computed(() => this.params().get('enrolmentId') ?? '');
+  protected readonly lessonId = computed(() => this.params().get('lessonId') ?? '');
+
+  protected readonly course = signal<CourseDetailResponse | null>(null);
+  protected readonly lessonData = signal<LessonFetchResponse | null>(null);
+  protected readonly loading = signal(true);
+  protected readonly error = signal(false);
+
+  protected readonly engagementPercent = signal(0);
+  protected readonly completedLocal = signal(false);
+  protected readonly celebrating = signal(false);
+  protected readonly drawerOpen = signal(false);
+  protected readonly marking = signal(false);
+
+  /** Drives the desktop (pane + main) vs mobile (immersive) branch so only one
+   *  viewer instance — and its playback timer — mounts at a time. */
+  protected readonly isMobile = signal(false);
+
+  // ---- derived lesson facts -------------------------------------------------
+  protected readonly meta = computed(() => this.lessonData()?.lesson ?? null);
+  protected readonly isLocked = computed(() => this.lessonData()?.locked === true);
+  protected readonly unlocked = computed<LessonResponse | null>(() => {
+    const l = this.lessonData();
+    return l && !l.locked ? l : null;
+  });
+  protected readonly contentType = computed<ContentType | null>(() => this.meta()?.content_type ?? null);
+  protected readonly modules = computed<ModuleNode[]>(() => this.course()?.modules ?? []);
+  protected readonly courseTitle = computed(() => this.course()?.course.title ?? '');
+  protected readonly progressPercent = computed(() => this.course()?.enrolment.progress_percent ?? 0);
+  protected readonly totalLessons = computed(() =>
+    this.modules().reduce((n, m) => n + m.lessons.length, 0),
+  );
+  protected readonly completedLessons = computed(() =>
+    this.modules().reduce((n, m) => n + m.lessons.filter((l) => l.status === 'completed').length, 0),
+  );
+  protected readonly courseDurationLabel = computed(() =>
+    formatDurationMinutes(this.course()?.course.duration_estimate_minutes ?? 0),
+  );
+
+  /** Lesson index within its module + total, for "Module N · Lesson i of n". */
+  protected readonly modulePos = computed(() => this.meta()?.module.position ?? 0);
+  protected readonly lessonPlace = computed(() => {
+    const id = this.lessonId();
+    for (const m of this.modules()) {
+      const idx = m.lessons.findIndex((l) => l.id === id);
+      if (idx >= 0) return { index: idx + 1, count: m.lessons.length };
+    }
+    return { index: this.meta()?.position ?? 1, count: 0 };
+  });
+
+  protected readonly prevId = computed(() => this.unlocked()?.navigation.previous_lesson_id ?? null);
+  protected readonly nextId = computed(() => this.unlocked()?.navigation.next_lesson_id ?? null);
+
+  /** Next lesson resolved against the curriculum tree, for the Overview "Up next"
+   *  card + mobile info sheet. Null when there's no next lesson (end of course) or
+   *  it isn't in the loaded tree; `locked` drives the disabled/greyed variant. */
+  protected readonly upNext = computed<{ id: string; title: string; contentType: ContentType; locked: boolean } | null>(() => {
+    const id = this.nextId();
+    if (!id) return null;
+    for (const m of this.modules()) {
+      const l = m.lessons.find((x) => x.id === id);
+      if (l) return { id: l.id, title: l.title, contentType: l.content_type, locked: l.locked };
+    }
+    return null;
+  });
+
+  /** Prev/next lessons resolved against the curriculum tree for the footer nav
+   *  cards: `title` fills the eyebrow+title card, `locked` drives the disabled /
+   *  lock treatment on the Next card. Null at the ends of the course (no card). */
+  protected readonly prevLesson = computed(() => this.findLesson(this.prevId()));
+  protected readonly nextLesson = computed(() => this.findLesson(this.nextId()));
+  private findLesson(id: string | null): { id: string; title: string; locked: boolean } | null {
+    if (!id) return null;
+    for (const m of this.modules()) {
+      const l = m.lessons.find((x) => x.id === id);
+      if (l) return { id: l.id, title: l.title, locked: l.locked };
+    }
+    return null;
+  }
+
+  protected readonly completed = computed(
+    () => this.completedLocal() || this.unlocked()?.progress.status === 'completed',
+  );
+  protected readonly markState = computed(() => {
+    const ct = this.contentType();
+    if (!ct) return 'locked' as const;
+    return markCompleteState(ct, this.engagementPercent(), this.completed());
+  });
+  protected readonly isQuiz = computed(() => this.contentType() === 'quiz');
+  /** Whether the active lesson actually has a renderable content payload (vs. the
+   *  "content isn't available yet" placeholder). Drives suppression of the
+   *  engagement tracker for lessons an admin hasn't finished configuring. */
+  protected readonly contentAvailable = computed(() => {
+    if (this.isLocked()) return false;
+    switch (this.contentType()) {
+      case 'video': return !!this.videoContent();
+      case 'audio': return !!this.audioContent();
+      case 'pdf': return !!this.pdfContent();
+      case 'text': return !!this.textContent();
+      case 'gallery': return !!this.galleryContent();
+      case 'youtube': return !!this.youtubeContent();
+      case 'external_link': return !!this.externalContent();
+      case 'quiz': return !!this.quizContent();
+      default: return false;
+    }
+  });
+  /** Mobile immersive stage: document-like content (text/pdf/audio/link/quiz/locked)
+   *  and any unavailable placeholder get a light, scrollable surface; video/youtube
+   *  get the dark full-bleed stage; gallery gets its rose identity backdrop. The
+   *  audio + gallery viewers paint their own branded panels, so they ride a neutral
+   *  surface here rather than the dark video stage. */
+  protected readonly isGalleryStage = computed(
+    () => this.contentType() === 'gallery' && !!this.galleryContent(),
+  );
+  protected readonly isPaddedStage = computed(() => {
+    if (this.isLocked()) return true;
+    const ct = this.contentType();
+    if (ct === 'text' || ct === 'pdf' || ct === 'external_link' || ct === 'quiz' || ct === 'audio') return true;
+    if (ct === 'video' && !this.videoContent()) return true;
+    if (ct === 'gallery' && !this.galleryContent()) return true;
+    if (ct === 'youtube' && !this.youtubeContent()) return true;
+    return false;
+  });
+  protected readonly engagementTooltip = computed(() => {
+    const ct = this.contentType();
+    return ct ? ENGAGEMENT_TOOLTIP[ct] : '';
+  });
+  protected readonly typeLabel = computed(() => {
+    const ct = this.contentType();
+    return ct ? CONTENT_TYPE_META[ct].label : '';
+  });
+
+  protected readonly engLead = computed(() => {
+    const ct = this.contentType();
+    if (!ct) return '';
+    const verb =
+      ct === 'audio' ? 'Listened to' : ct === 'text' ? 'Read' : ct === 'pdf' || ct === 'gallery' ? 'Viewed' : 'Watched';
+    const pct = this.completed() ? 100 : this.engagementPercent();
+    return `${verb} ${pct}% of this lesson`;
+  });
+  protected readonly engHint = computed(() => {
+    if (this.completed()) return 'Lesson complete';
+    if (this.markState() === 'ready') return 'Ready to mark complete';
+    const ct = this.contentType();
+    if (!ct) return '';
+    const t = ENGAGEMENT_THRESHOLDS[ct];
+    if (!t || t.threshold === true) return 'Finish to unlock complete';
+    const remain = Math.max(0, (t.threshold as number) - this.engagementPercent());
+    return `${remain}% more to unlock complete`;
+  });
+
+  /** "13 min 24 sec" from a media clip, else "14 min" from the estimate. */
+  protected readonly durationLabel = computed(() => {
+    const c = this.content();
+    const secs =
+      c && 'video' in c ? c.video.duration_seconds : c && 'audio' in c ? c.audio.duration_seconds : null;
+    if (secs != null) {
+      const mm = Math.floor(secs / 60);
+      const ss = secs % 60;
+      return ss ? `${mm} min ${ss} sec` : `${mm} min`;
+    }
+    const mins = this.meta()?.duration_estimate_minutes;
+    return mins != null ? formatDurationMinutes(mins) : '';
+  });
+
+  // ---- typed content slices (union discriminated on content_type) -----------
+  private readonly content = computed(() => this.unlocked()?.content ?? null);
+  protected readonly videoContent = computed(() => { const c = this.content(); return c && 'video' in c ? c.video : null; });
+  protected readonly pdfContent = computed(() => { const c = this.content(); return c && 'pdf' in c ? c.pdf : null; });
+  protected readonly textContent = computed(() => { const c = this.content(); return c && 'text' in c ? c.text : null; });
+  protected readonly audioContent = computed(() => { const c = this.content(); return c && 'audio' in c ? c.audio : null; });
+  protected readonly galleryContent = computed(() => { const c = this.content(); return c && 'gallery' in c ? c.gallery : null; });
+  protected readonly youtubeContent = computed(() => { const c = this.content(); return c && 'youtube' in c ? c.youtube : null; });
+  protected readonly externalContent = computed(() => { const c = this.content(); return c && 'external_link' in c ? c.external_link : null; });
+  protected readonly quizContent = computed(() => { const c = this.content(); return c && 'quiz' in c ? c.quiz : null; });
+
+  constructor() {
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      const mq = window.matchMedia('(max-width: 767px)');
+      this.isMobile.set(mq.matches);
+      mq.addEventListener('change', (e) => this.isMobile.set(e.matches));
+    }
+    // Re-load whenever the lesson id changes (same route, param-only nav).
+    effect(() => {
+      const eid = this.enrolmentId();
+      const lid = this.lessonId();
+      if (eid && lid) void this.load(eid, lid);
+    });
+  }
+
+  private async load(eid: string, lid: string): Promise<void> {
+    this.loading.set(true);
+    this.error.set(false);
+    this.engagementPercent.set(0);
+    this.completedLocal.set(false);
+    this.celebrating.set(false);
+    this.drawerOpen.set(false);
+    try {
+      const [course, lesson] = await Promise.all([
+        // Course is cached-ish per enrolment; a re-fetch is cheap and keeps the
+        // curriculum tree progress fresh after completing a lesson.
+        this.api.getCourse(eid),
+        this.api.getLesson(eid, lid),
+      ]);
+      this.course.set(course);
+      this.lessonData.set(lesson);
+      if (!lesson.locked) {
+        this.engagementPercent.set(initialEngagement(lesson));
+      }
+    } catch {
+      this.error.set(true);
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  // ---- viewer callbacks -----------------------------------------------------
+  protected onEngagement(pct: number): void {
+    // Monotonic — engagement never decreases within a session.
+    this.engagementPercent.update((cur) => Math.max(cur, Math.min(100, Math.round(pct))));
+  }
+  protected onPositionSave(body: PositionSaveBody): void {
+    void this.api.savePosition(this.enrolmentId(), this.lessonId(), body).catch(() => {});
+  }
+
+  protected async markComplete(): Promise<void> {
+    if (this.markState() !== 'ready' || this.marking()) return;
+    this.marking.set(true);
+    try {
+      const res: CompleteResponse = await this.api.markComplete(this.enrolmentId(), this.lessonId(), {
+        method: 'engagement',
+      });
+      this.completedLocal.set(true);
+      this.celebrating.set(true);
+      setTimeout(() => this.celebrating.set(false), 1400);
+      // Refresh the curriculum tree so the sidebar reflects the new completion
+      // (checkmark + progress count) and any lessons this just unlocked (drip).
+      void this.api.getCourse(this.enrolmentId()).then((c) => this.course.set(c)).catch(() => {});
+      if (res.course_completed) {
+        setTimeout(() => void this.router.navigate(['/courses', this.enrolmentId(), 'complete']), 900);
+      }
+    } catch {
+      // leave button in ready state; a toast layer would surface the error
+    } finally {
+      this.marking.set(false);
+    }
+  }
+
+  protected goTo(id: string | null): void {
+    if (id) void this.router.navigate(['/courses', this.enrolmentId(), 'lessons', id]);
+  }
+  protected readonly infoOpen = signal(false);
+  protected openDrawer(): void { this.drawerOpen.set(true); }
+  protected closeDrawer(): void { this.drawerOpen.set(false); }
+  protected openInfo(): void { this.infoOpen.set(true); }
+  protected closeInfo(): void { this.infoOpen.set(false); }
+}
+
+/** Seed the engagement bar from saved progress so a returning learner isn't at 0%. */
+function initialEngagement(l: LessonResponse): number {
+  const p = l.progress;
+  if ('max_seen_seconds' in p && 'video' in l.content) {
+    return pct(p.max_seen_seconds, l.content.video.duration_seconds);
+  }
+  if ('max_seen_seconds' in p && 'audio' in l.content) {
+    return pct(p.max_seen_seconds, l.content.audio.duration_seconds);
+  }
+  if ('max_page_reached' in p && 'pdf' in l.content) {
+    return pct(p.max_page_reached, l.content.pdf.page_count);
+  }
+  if ('scrolled_to_bottom' in p) return p.scrolled_to_bottom ? 100 : 0;
+  if ('max_seen' in p && 'gallery' in l.content) {
+    return pct(p.max_seen + 1, l.content.gallery.images.length);
+  }
+  if ('max_percent' in p) return Math.round(p.max_percent);
+  if ('link_confirmed' in p) return p.link_confirmed ? 100 : 0;
+  return 0;
+}
+function pct(n: number, d: number | null): number {
+  return d && d > 0 ? Math.min(100, Math.round((n / d) * 100)) : 0;
+}

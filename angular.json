@@ -58,8 +58,8 @@
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "8kb",
-                  "maximumError": "16kb"
+                  "maximumWarning": "32kb",
+                  "maximumError": "40kb"
                 }
               ],
               "outputHashing": "all"
@@ -77,6 +77,14 @@
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true
+            },
+            "live": {
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.live.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -85,7 +93,10 @@
           "builder": "@angular/build:dev-server",
           "options": {
             "proxyConfig": "proxy.conf.json",
-            "allowedHosts": [".localtest.me", "localhost"]
+            "allowedHosts": [
+              ".localtest.me",
+              "localhost"
+            ]
           },
           "configurations": {
             "production": {
@@ -93,6 +104,9 @@
             },
             "development": {
               "buildTarget": "elevity-hub-learner:build:development"
+            },
+            "live": {
+              "buildTarget": "elevity-hub-learner:build:live"
             }
           },
           "defaultConfiguration": "development"

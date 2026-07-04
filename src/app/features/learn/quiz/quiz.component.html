@@ -1,0 +1,606 @@
+@if (phase() === 'loading' || phase() === 'submitting') {
+  <div class="q-load">
+    <app-skeleton width="240px" height="26px" />
+    <app-skeleton width="100%" height="360px" radius="14px" />
+    <p class="q-load-note">{{ phase() === 'submitting' ? 'Scoring your answers…' : 'Preparing your quiz…' }}</p>
+  </div>
+} @else if (phase() === 'error') {
+  <div class="q-errbox">
+    <p>We couldn't start this quiz.</p>
+    <a class="q-back-link" [routerLink]="['/courses', enrolmentId(), 'lessons', lessonId()]">Back to lesson</a>
+  </div>
+} @else {
+  <!-- ============ Shared: question body ============ -->
+  <ng-template #questionBody>
+    @if (current(); as q) {
+      <div class="qcard">
+        <div class="qcard-head">
+          <span class="q-badge">Q{{ currentIndex() + 1 }}</span>
+          <span class="q-type">{{ typeLabel(q.question_type) }}</span>
+        </div>
+        <p class="q-text">{{ q.question_text }}</p>
+        <div class="q-options">
+          @for (opt of q.options; track opt.id; let i = $index) {
+            <button
+              type="button"
+              class="opt"
+              [class.opt--on]="isSelected(q.id, opt.id)"
+              [class.opt--multi]="q.question_type === 'multiple_choice'"
+              [attr.aria-pressed]="isSelected(q.id, opt.id)"
+              (click)="select(q, opt.id)"
+            >
+              <span class="opt-marker">
+                @if (q.question_type === 'multiple_choice') {
+                  @if (isSelected(q.id, opt.id)) {
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><polyline points="20 6 9 17 4 12" /></svg>
+                  }
+                } @else {
+                  {{ optionMarker(q, opt, i) }}
+                }
+              </span>
+              <span class="opt-text">{{ opt.option_text }}</span>
+            </button>
+          }
+        </div>
+        <button type="button" class="q-flag" [class.q-flag--on]="isFlagged(q.id)" (click)="toggleFlag(q.id)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /><line x1="4" y1="22" x2="4" y2="15" /></svg>
+          {{ isFlagged(q.id) ? 'Marked for review' : 'Mark for review' }}
+        </button>
+      </div>
+    }
+  </ng-template>
+
+  <!-- ============ Shared: result body ============ -->
+  <ng-template #resultBody>
+    @if (result(); as r) {
+      <div class="qr-banner" [class.qr-banner--pass]="r.attempt.passed">
+        <span class="qr-banner-ico" aria-hidden="true">
+          @if (r.attempt.passed) {
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12" /></svg>
+          } @else {
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+          }
+        </span>
+        <div>
+          <strong>{{ r.attempt.passed ? 'You passed!' : 'You did not pass this attempt' }}</strong>
+          <span>{{ r.attempt.passed ? 'Great work — this lesson is now complete.' : 'You need ' + r.attempt.pass_mark_percent + '% to pass. Your best score across all attempts is what counts.' }}</span>
+        </div>
+      </div>
+
+      <div class="qr-score-card">
+        <div class="qr-ring-col">
+          <app-score-ring [scorePercent]="r.attempt.score_percent" [passed]="r.attempt.passed" [sublabel]="r.attempt.passed ? 'Passed' : 'Not passed'" />
+          <p class="qr-threshold" [class.qr-threshold--fail]="!r.attempt.passed">
+            {{ r.attempt.passed ? 'Above' : 'Below' }} the <strong>{{ r.attempt.pass_mark_percent }}% threshold</strong> to pass
+          </p>
+        </div>
+        <div class="qr-stats">
+          <div class="qr-stat"><span class="qr-stat-ico is-correct"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12" /></svg></span>Correct<b>{{ correctCount() }} / {{ result()!.results.length }}</b></div>
+          <div class="qr-stat"><span class="qr-stat-ico is-wrong"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg></span>Incorrect<b>{{ incorrectCount() }} / {{ result()!.results.length }}</b></div>
+          <div class="qr-stat"><span class="qr-stat-ico is-skip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="5" y1="12" x2="19" y2="12" /></svg></span>Skipped<b>{{ skippedCount() }} / {{ result()!.results.length }}</b></div>
+          <div class="qr-stat"><span class="qr-stat-ico is-time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" /></svg></span>Time taken<b>{{ clock(r.attempt.time_spent_seconds) }}</b></div>
+          @if (bestScorePercent() != null) {
+            <div class="qr-stat"><span class="qr-stat-ico is-best"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="12 2 15 8 22 9 17 14 18 21 12 18 6 21 7 14 2 9 9 8 12 2" /></svg></span>Best score<b>{{ bestScorePercent() }}%</b></div>
+          }
+        </div>
+      </div>
+
+      <div class="qr-lower">
+        <div class="qr-review">
+          <h3 class="qr-review-head">Question review</h3>
+          <p class="qr-review-note">Correct answers are not revealed. Only right or wrong per question is shown.</p>
+          <div class="qr-grid">
+            @for (res of r.results; track res.question_id; let i = $index) {
+              <div class="qr-tile" [class.qr-tile--right]="res.is_correct" [class.qr-tile--wrong]="!res.is_correct && res.selected_option_ids.length" [class.qr-tile--skip]="!res.selected_option_ids.length">
+                <span class="qr-tile-q">Q{{ i + 1 }}</span>
+                <span class="qr-tile-ico" aria-hidden="true">
+                  @if (res.is_correct) { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12" /></svg> }
+                  @else if (res.selected_option_ids.length) { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg> }
+                  @else { — }
+                </span>
+              </div>
+            }
+          </div>
+        </div>
+
+        <aside class="qr-side">
+          @if (r.attempt.passed) {
+            <!-- L12a / L12b: passed -->
+            <div class="qr-side-card">
+              <span class="qr-side-eyebrow">Lesson complete</span>
+              <p class="qr-side-body">You've passed the quiz. Continue to the next lesson.</p>
+              <button type="button" class="qr-primary" (click)="goToNext()">Continue ›</button>
+            </div>
+            @if (r.retry_info.can_retry) {
+              <!-- L12a: passed but may retake to improve -->
+              <div class="qr-side-card">
+                <span class="qr-side-eyebrow">Retake to improve</span>
+                <p class="qr-side-strong">{{ r.retry_info.attempts_remaining ?? '∞' }} attempt{{ r.retry_info.attempts_remaining === 1 ? '' : 's' }} left</p>
+                <p class="qr-side-body">Your best score across attempts is what counts. Retake if you want to push past {{ r.attempt.score_percent }}%.</p>
+                <button type="button" class="qr-retake-btn" (click)="openRetakeConfirm()">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" /></svg>
+                  Retake quiz
+                </button>
+              </div>
+            } @else {
+              <!-- L12b: passed, final -->
+              <div class="qr-side-card qr-side-card--final">
+                <span class="qr-side-eyebrow">All attempts used</span>
+                <p class="qr-side-strong">Final score locked</p>
+                <p class="qr-side-body">You've used every attempt. Your best score of {{ bestScorePercent() ?? r.attempt.score_percent }}% has been recorded on your course completion.</p>
+              </div>
+            }
+          } @else if (r.retry_info.can_retry) {
+            <!-- L12c: failed, retake available -->
+            <div class="qr-side-card">
+              <span class="qr-side-eyebrow">Take another attempt</span>
+              <p class="qr-side-strong">{{ r.retry_info.attempts_remaining ?? '∞' }} attempt{{ r.retry_info.attempts_remaining === 1 ? '' : 's' }} remaining</p>
+              <p class="qr-side-body">You need {{ r.attempt.pass_mark_percent }}% to pass. Review the questions above, focus on the ones you got wrong, then retake.</p>
+              <button type="button" class="qr-primary" (click)="openRetakeConfirm()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" /></svg>
+                Retake quiz
+              </button>
+            </div>
+            <div class="qr-side-card qr-side-card--muted">
+              <span class="qr-side-eyebrow">Best score counts</span>
+              <p class="qr-side-body">Your best score across all attempts is what gets recorded.</p>
+            </div>
+          } @else {
+            <!-- L12d: failed, locked -->
+            <div class="qr-side-card qr-side-card--final">
+              <span class="qr-side-eyebrow">All attempts used</span>
+              <p class="qr-side-strong">No further attempts</p>
+              <p class="qr-side-body">
+                @if (r.retry_info.reason === 'cooldown_active') {
+                  A cooldown is active before you can retry.
+                } @else {
+                  Your best score of {{ bestScorePercent() ?? r.attempt.score_percent }}% is below the {{ r.attempt.pass_mark_percent }}% passing threshold. Speak to your admin if you need this assessment re-opened — they can grant an additional attempt.
+                }
+              </p>
+              <a class="qr-secondary" [routerLink]="['/courses', enrolmentId()]">Back to course</a>
+            </div>
+            <div class="qr-incomplete">
+              <span class="qr-incomplete-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>
+              </span>
+              <div>
+                <strong>Course not complete</strong>
+                <span>This assessment must be passed to finish the course.</span>
+              </div>
+            </div>
+          }
+        </aside>
+      </div>
+    }
+  </ng-template>
+
+  @if (isMobile()) {
+    <!-- ================= MOBILE (immersive) ================= -->
+    <div class="q-mobile">
+      <header class="qm-top">
+        <a class="qm-icon" [routerLink]="['/courses', enrolmentId()]" aria-label="Exit quiz">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+        </a>
+        <span class="qm-title">{{ quizTitle() }}</span>
+        @if (phase() === 'active') {
+          <button type="button" class="qm-icon" (click)="navigatorOpen.set(true)" aria-label="Question navigator">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>
+          </button>
+        } @else { <span class="qm-icon"></span> }
+      </header>
+
+      <div class="qm-body">
+        @if (phase() === 'result') {
+          <div class="qm-resultmeta">{{ resultHeadMeta() }}</div>
+          <ng-container [ngTemplateOutlet]="resultBody" />
+        } @else {
+          <div class="qm-qmeta"><span>Question {{ currentIndex() + 1 }} of {{ total() }}</span></div>
+          @if (showTimerBanner()) {
+            <div class="quiz-toast" [class.quiz-toast--critical]="timerCritical()">
+              <span class="quiz-toast-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
+              </span>
+              <div class="quiz-toast-text">
+                @if (timerCritical()) {
+                  <strong>Less than 1 minute left</strong>
+                  <span>The quiz auto-submits at 0:00. Lock in your answers now.</span>
+                } @else {
+                  <strong>{{ minutesLeft() }} minutes left</strong>
+                  <span>Timer is running low. Answer or flag remaining questions.</span>
+                }
+              </div>
+            </div>
+          }
+          <ng-container [ngTemplateOutlet]="questionBody" />
+        }
+      </div>
+
+      @if (phase() === 'active') {
+        <div class="qm-foot">
+          <div class="qm-foot-row">
+            @if (timeLeft() != null) {
+              <span class="qm-timer" [class.qm-timer--warn]="timerWarn() && !timerCritical()" [class.qm-timer--critical]="timerCritical()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" /></svg>
+                {{ clock(timeLeft()) }} <em>left</em>
+              </span>
+            }
+            <span class="qm-qcount">Q{{ currentIndex() + 1 }} of {{ total() }}</span>
+          </div>
+          <div class="qm-seg">
+            @for (q of questions(); track q.id; let i = $index) {
+              <span class="seg" [class]="'seg--' + navStatus(i)"></span>
+            }
+          </div>
+          <div class="qm-actions">
+            <button type="button" class="qm-side" [disabled]="currentIndex() === 0" (click)="go(-1)">‹ Prev</button>
+            @if (isLast()) {
+              <button type="button" class="qm-primary" (click)="openConfirm()">Submit ›</button>
+            } @else {
+              <button type="button" class="qm-primary" (click)="go(1)">Next ›</button>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  } @else {
+    <!-- ================= DESKTOP (pane + main) ================= -->
+    <div class="q-desktop">
+      <aside class="q-pane">
+        <a class="q-pane-back" [routerLink]="['/courses', enrolmentId()]">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6" /></svg>Back to my courses
+        </a>
+        <h2 class="q-pane-title">{{ courseTitle() }}</h2>
+        <div class="q-pane-meta">{{ modules().length }} modules · {{ totalLessons() }} lessons · {{ courseDurationLabel() }}</div>
+        <div class="q-bar"><span [style.width.%]="progressPercent()"></span></div>
+        <app-curriculum-tree [modules]="modules()" [enrolmentId]="enrolmentId()" [currentLessonId]="lessonId()" />
+      </aside>
+
+      <main class="q-main">
+        <nav class="q-crumbs" aria-label="Breadcrumb">
+          <a routerLink="/courses">Courses</a><span>/</span>
+          <a [routerLink]="['/courses', enrolmentId()]">{{ courseTitle() }}</a><span>/</span>
+          <span class="crumb-current">{{ quizTitle() }}</span>
+        </nav>
+        <span class="q-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><polyline points="9 12 11 14 15 10" /></svg> Quiz</span>
+        <h1 class="q-title">{{ quizTitle() }}</h1>
+
+        @if (phase() === 'result') {
+          <div class="q-attemptmeta">{{ resultHeadMeta() }}</div>
+          <ng-container [ngTemplateOutlet]="resultBody" />
+        } @else {
+          <div class="q-attemptmeta">Attempt {{ attempt()?.attempt_number }} · {{ total() }} questions</div>
+          <div class="q-progress-row">
+            <span class="q-progress-label">Question <b>{{ currentIndex() + 1 }}</b> of {{ total() }}</span>
+            <div class="q-dots">
+              @for (q of questions(); track q.id; let i = $index) {
+                <button type="button" class="q-dot" [class]="'q-dot--' + navStatus(i)" (click)="jump(i)" [attr.aria-label]="'Question ' + (i + 1)"></button>
+              }
+            </div>
+            @if (timeLeft() != null) {
+              <span class="q-timer" [class.q-timer--warn]="timerWarn() && !timerCritical()" [class.q-timer--critical]="timerCritical()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" /></svg>{{ clock(timeLeft()) }}</span>
+            }
+            <button type="button" class="q-nav-btn" (click)="navigatorOpen.set(true)" aria-label="Question navigator">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>
+            </button>
+          </div>
+
+          @if (showTimerBanner()) {
+            <div class="timer-banner" [class.timer-banner--critical]="timerCritical()">
+              <span class="timer-banner-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
+              </span>
+              @if (timerCritical()) {
+                <div class="timer-banner-text">
+                  <strong>Less than 1 minute remaining</strong>
+                  <span>The quiz will auto-submit when the timer ends. Submit now to lock in your answers.</span>
+                </div>
+                <button type="button" class="timer-banner-btn" (click)="openConfirm()">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12" /></svg>
+                  Submit now
+                </button>
+              } @else {
+                <div class="timer-banner-text">
+                  <strong>{{ minutesLeft() }} minutes left</strong>
+                  <span>Timer is running low. Answer or flag your remaining questions.</span>
+                </div>
+              }
+            </div>
+          }
+
+          <ng-container [ngTemplateOutlet]="questionBody" />
+
+          <div class="q-foot">
+            <button type="button" class="q-foot-prev" [disabled]="currentIndex() === 0" (click)="go(-1)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6" /></svg>
+              <span><em>Previous</em>@if (currentIndex() > 0) { Question {{ currentIndex() }} } @else { Start }</span>
+            </button>
+            @if (isLast()) {
+              <button type="button" class="q-foot-next" (click)="openConfirm()">
+                <span><em>Finish</em>Submit quiz</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12" /></svg>
+              </button>
+            } @else {
+              <button type="button" class="q-foot-next" (click)="go(1)">
+                <span><em>Next question</em>Question {{ currentIndex() + 2 }} of {{ total() }}</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6" /></svg>
+              </button>
+            }
+          </div>
+        }
+      </main>
+    </div>
+  }
+
+  <!-- ============ Navigator overlay ============ -->
+  @if (navigatorOpen()) {
+    <div class="ov-backdrop" (click)="navigatorOpen.set(false)"></div>
+    <div class="nav-sheet" [class.nav-sheet--mobile]="isMobile()" role="dialog" aria-label="Question navigator">
+      <div class="nav-sheet-head">
+        <div class="nav-sheet-head-text">
+          <span class="nav-sheet-title">Question navigator</span>
+          <span class="nav-sheet-sub">Jump to any question. Your answers stay saved.</span>
+        </div>
+        <button type="button" class="ov-close" (click)="navigatorOpen.set(false)" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg></button>
+      </div>
+      @if (isMobile()) {
+        <div class="nav-summary">
+          <div class="nav-summary-cell"><b>{{ answeredCount() }}</b><span>Answered</span></div>
+          <div class="nav-summary-cell"><b>{{ unansweredCount() }}</b><span>Unanswered</span></div>
+          <div class="nav-summary-cell"><b>{{ flaggedCount() }}</b><span>Flagged</span></div>
+        </div>
+      }
+      <div class="nav-grid">
+        @for (q of questions(); track q.id; let i = $index) {
+          <button type="button" class="nav-cell" [class]="'nav-cell--' + navStatus(i)" (click)="jump(i)">
+            <span class="nav-cell-num">{{ i + 1 }}</span>
+            <span class="nav-cell-status">{{ navStatusLabel(i) }}</span>
+            @if (navStatus(i) === 'flagged') {
+              <span class="nav-cell-flag" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /></svg></span>
+            }
+          </button>
+        }
+      </div>
+      <div class="nav-legend">
+        <span><i class="lg lg--answered"></i>Answered</span>
+        <span><i class="lg lg--current"></i>Current</span>
+        <span><i class="lg lg--empty"></i>Not yet answered</span>
+        <span><i class="lg lg--flag"></i>Marked for review</span>
+      </div>
+      <div class="nav-foot">
+        <button type="button" class="nav-close-btn" (click)="navigatorOpen.set(false)">Close</button>
+        <button type="button" class="nav-return-btn" (click)="navigatorOpen.set(false)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6" /></svg>
+          Return to Question {{ currentIndex() + 1 }}
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- ============ Submit confirm ============ -->
+  @if (confirmOpen()) {
+    <div class="ov-backdrop" (click)="closeConfirm()"></div>
+    <div class="confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+      <div class="confirm-head">
+        <span class="confirm-head-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>
+        </span>
+        <div class="confirm-head-text">
+          <h3 class="confirm-title" id="confirm-title">Submit your quiz?</h3>
+          <p class="confirm-sub">Review the summary before you submit.</p>
+        </div>
+        <button type="button" class="confirm-close" (click)="closeConfirm()" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+        </button>
+      </div>
+
+      <div class="submit-summary">
+        <div class="submit-summary-row submit-summary-row--good">
+          <span class="submit-summary-ico submit-summary-ico--good" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12" /></svg>
+          </span>
+          <span class="submit-summary-label">Answered</span>
+          <span class="submit-summary-count">{{ answeredCount() }} of {{ total() }}</span>
+        </div>
+        @if (unansweredCount() > 0) {
+          <div class="submit-summary-row submit-summary-row--warn">
+            <span class="submit-summary-ico submit-summary-ico--warn" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></svg>
+            </span>
+            <span class="submit-summary-label">Unanswered</span>
+            <span class="submit-summary-count">{{ unansweredCount() }}</span>
+          </div>
+        }
+        @if (flaggedCount() > 0) {
+          <div class="submit-summary-row submit-summary-row--warn">
+            <span class="submit-summary-ico submit-summary-ico--warn" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /><line x1="4" y1="22" x2="4" y2="15" /></svg>
+            </span>
+            <span class="submit-summary-label">Marked for review</span>
+            <span class="submit-summary-count">{{ flaggedCount() }}</span>
+          </div>
+        }
+      </div>
+
+      <p class="submit-note">
+        <strong>Once you submit, this attempt is locked.</strong>
+        You won't be able to change your answers on Attempt {{ attempt()?.attempt_number }}.
+        @if (attemptsRemaining() != null && attemptsRemaining()! > 0) {
+          You still have {{ attemptsRemaining() }} retake attempt{{ attemptsRemaining() === 1 ? '' : 's' }} remaining if you want to try again with fresh questions.
+        }
+      </p>
+
+      <div class="confirm-actions">
+        <button type="button" class="confirm-cancel" (click)="closeConfirm()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6" /></svg>
+          Go back to review
+        </button>
+        <button type="button" class="confirm-ok" (click)="submit()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12" /></svg>
+          Submit quiz
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- ============ Time expired interstitial (P1) ============ -->
+  @if (expiredOpen()) {
+    <div class="ov-backdrop ov-backdrop--strong"></div>
+    @if (isMobile()) {
+      <div class="exp-card" role="alertdialog" aria-modal="true" aria-labelledby="exp-title">
+        <div class="exp-card-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 8 14" /></svg>
+        </div>
+        <span class="exp-card-eyebrow">Timer expired</span>
+        <h3 class="exp-card-title" id="exp-title">Time is up</h3>
+        <p class="exp-card-desc">Your answers have been submitted automatically. Any unanswered questions were marked as incorrect.</p>
+        <div class="exp-card-stat">
+          <span>Answered</span>
+          <b>{{ answeredCount() }} of {{ total() }}</b>
+        </div>
+        <button type="button" class="exp-card-cta" (click)="dismissExpired()">
+          See results
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6" /></svg>
+        </button>
+      </div>
+    } @else {
+      <div class="exp-modal" role="alertdialog" aria-modal="true" aria-labelledby="exp-title">
+        <div class="exp-modal-head">
+          <span class="exp-modal-head-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
+          </span>
+          <div>
+            <strong id="exp-title">Time is up</strong>
+            <span>Your answers have been auto-submitted.</span>
+          </div>
+        </div>
+        <div class="exp-modal-body">
+          <div class="exp-hero-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
+          </div>
+          <h3 class="exp-hero-title">
+            @if (attempt()?.time_limit_minutes != null) {
+              The {{ attempt()!.time_limit_minutes }} minute time limit has ended
+            } @else {
+              The time limit has ended
+            }
+          </h3>
+          <p class="exp-hero-desc">We locked in whatever you had answered so far. This attempt is complete, and your result is ready to view.</p>
+          <div class="exp-hero-stat">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>
+            {{ answeredCount() }} answered, {{ unansweredCount() }} unanswered at auto-submission
+          </div>
+        </div>
+        <div class="exp-modal-foot">
+          <button type="button" class="exp-modal-cta" (click)="dismissExpired()">
+            See your result
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6" /></svg>
+          </button>
+        </div>
+      </div>
+    }
+  }
+
+  <!-- ============ Re-attempt confirm (P4) ============ -->
+  @if (retakeConfirmOpen()) {
+    <div class="ov-backdrop" (click)="closeRetakeConfirm()"></div>
+    @if (isMobile()) {
+      <div class="retake-sheet" role="alertdialog" aria-modal="true" aria-labelledby="retake-title">
+        <div class="retake-sheet-handle"><span></span></div>
+        <div class="retake-sheet-body">
+          <div class="retake-sheet-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" /></svg>
+          </div>
+          <h3 class="retake-sheet-title" id="retake-title">Retake this quiz?</h3>
+          <p class="retake-sheet-desc">
+            @if (retryAttemptsRemaining() != null) {
+              You have {{ retryAttemptsRemaining() }} attempt{{ retryAttemptsRemaining() === 1 ? '' : 's' }} remaining.
+            }
+            Try again to move past the {{ resultPassMark() }}% threshold. Your best score across attempts is what stays on record.
+          </p>
+          <div class="retake-rules">
+            <div class="retake-rule">
+              <span class="retake-rule-ico retake-rule-ico--amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg></span>
+              <div>
+                <strong>@if (attempt()?.time_limit_minutes != null) { Timer resets to {{ attempt()!.time_limit_minutes }} min } @else { Timer resets }</strong>
+                <span>Clock starts fresh from question one</span>
+              </div>
+            </div>
+            <div class="retake-rule">
+              <span class="retake-rule-ico retake-rule-ico--slate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="16 3 21 3 21 8" /><line x1="4" y1="20" x2="21" y2="3" /><polyline points="21 16 21 21 16 21" /><line x1="15" y1="15" x2="21" y2="21" /><line x1="4" y1="4" x2="9" y2="9" /></svg></span>
+              <div>
+                <strong>Questions may be different</strong>
+                <span>Drawn from a shared bank and shuffled</span>
+              </div>
+            </div>
+            <div class="retake-rule">
+              <span class="retake-rule-ico retake-rule-ico--emerald"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="12 2 15 8 22 9 17 14 18 21 12 18 6 21 7 14 2 9 9 8 12 2" /></svg></span>
+              <div>
+                <strong>Current best: {{ priorBestPercent() }}%</strong>
+                <span>A lower retake will not replace this</span>
+              </div>
+            </div>
+          </div>
+          <div class="retake-sheet-ctas">
+            <button type="button" class="retake-sheet-cta retake-sheet-cta--primary" (click)="confirmRetake()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" /></svg>
+              Yes, retake quiz
+            </button>
+            <button type="button" class="retake-sheet-cta retake-sheet-cta--secondary" (click)="closeRetakeConfirm()">Cancel</button>
+          </div>
+        </div>
+      </div>
+    } @else {
+      <div class="retake-modal" role="alertdialog" aria-modal="true" aria-labelledby="retake-title">
+        <div class="retake-modal-head">
+          <span class="retake-modal-head-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" /></svg>
+          </span>
+          <div class="retake-modal-head-text">
+            <h3 class="retake-modal-title" id="retake-title">Start attempt {{ nextAttemptNumber() }}?</h3>
+            <p class="retake-modal-sub">
+              Attempt {{ nextAttemptNumber() }}@if (quizMaxAttempts() != null) { of {{ quizMaxAttempts() }} }@if (attemptsLeftAfter() != null) { · {{ attemptsLeftAfter() }} attempt{{ attemptsLeftAfter() === 1 ? '' : 's' }} left after this }
+            </p>
+          </div>
+          <button type="button" class="retake-modal-close" (click)="closeRetakeConfirm()" aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+          </button>
+        </div>
+        <div class="retake-modal-body">
+          @if (result(); as r) {
+            <div class="prior-attempt">
+              <span class="prior-attempt-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" /></svg></span>
+              <div class="prior-attempt-body">
+                <span class="prior-attempt-label">Your last attempt</span>
+                <span class="prior-attempt-text">{{ shortDate(r.attempt.submitted_at) }} · {{ r.attempt.passed ? 'Passed' : 'Not passed' }}. Threshold to pass is {{ r.attempt.pass_mark_percent }}%.</span>
+              </div>
+              <span class="prior-attempt-score">{{ r.attempt.score_percent }}%</span>
+            </div>
+          }
+          <p class="whs-label">What happens when you start</p>
+          <ul class="whs-list">
+            <li class="whs-item">
+              <span class="whs-item-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg></span>
+              <span class="whs-item-text">The <strong>@if (attempt()?.time_limit_minutes != null) { {{ attempt()!.time_limit_minutes }} minute timer } @else { timer } resets and starts fresh</strong> from the first question. You cannot pause it once it starts.</span>
+            </li>
+            <li class="whs-item">
+              <span class="whs-item-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="16 3 21 3 21 8" /><line x1="4" y1="20" x2="21" y2="3" /><polyline points="21 16 21 21 16 21" /><line x1="15" y1="15" x2="21" y2="21" /><line x1="4" y1="4" x2="9" y2="9" /></svg></span>
+              <span class="whs-item-text">Questions are <strong>drawn from a shared bank and shuffled</strong>. Expect a different mix from last time.</span>
+            </li>
+            <li class="whs-item">
+              <span class="whs-item-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 15 8 22 9 17 14 18 21 12 18 6 21 7 14 2 9 9 8 12 2" /></svg></span>
+              <span class="whs-item-text">Your <strong>best score across attempts</strong> is what counts. This attempt only replaces {{ priorBestPercent() }}% if it scores higher.</span>
+            </li>
+          </ul>
+        </div>
+        <div class="retake-modal-foot">
+          <button type="button" class="retake-modal-btn retake-modal-btn--secondary" (click)="closeRetakeConfirm()">Cancel</button>
+          <span class="retake-modal-foot-spacer"></span>
+          <button type="button" class="retake-modal-btn retake-modal-btn--primary" (click)="confirmRetake()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" /></svg>
+            Start attempt {{ nextAttemptNumber() }}
+          </button>
+        </div>
+      </div>
+    }
+  }
+}

@@ -1,0 +1,190 @@
+// src/app/features/learn/library/library.component.ts
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { differenceInCalendarDays } from 'date-fns';
+import { MessageService } from 'primeng/api';
+import { AuthService } from '../../../core/auth/auth.service';
+import { LearnerApiClient } from '../data/learner-api.client';
+import type {
+  ContinueLearningItem,
+  DueSoonItem,
+  LearnerHomeResponse,
+  MyCoursesItem,
+} from '../models/learner.models';
+import { ContentPillComponent } from '../shared/components/content-pill.component';
+import { SkeletonComponent } from '../shared/components/skeleton.component';
+import { DurationPipe } from '../shared/pipes/duration.pipe';
+import { RelativeTimePipe } from '../shared/pipes/relative-time.pipe';
+
+/**
+ * My Learning home (L01 / M01). Renders inside the app shell. One `/learner/home`
+ * call powers the four collections (continue-learning, due-soon, recently-
+ * enrolled, completed); `/learner/my-courses` backs the stat counts. Desktop
+ * shows a 4-stat row + 3-up grids; mobile promotes the top continue-learning
+ * item to a hero + horizontal carousels (responsive CSS).
+ *
+ * NOTE (deferred): the mockup's weekly-minutes chart, learning streak, and
+ * "time invested" stat have NO M4 endpoint — see the deferred-items log. We show
+ * only server-backed values; the time-invested card is a duration-based proxy.
+ */
+@Component({
+  selector: 'app-library',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [DatePipe, RouterLink, ContentPillComponent, SkeletonComponent, DurationPipe, RelativeTimePipe],
+  templateUrl: './library.component.html',
+  styleUrl: './library.component.scss',
+})
+export class LibraryComponent {
+  private readonly api = inject(LearnerApiClient);
+  private readonly auth = inject(AuthService);
+  private readonly toast = inject(MessageService);
+
+  protected readonly home = signal<LearnerHomeResponse | null>(null);
+  protected readonly myCourses = signal<MyCoursesItem[]>([]);
+  protected readonly loading = signal(true);
+  protected readonly error = signal(false);
+
+  protected readonly firstName = computed(
+    () => this.auth.currentUser()?.name?.trim().split(/\s+/)[0] ?? 'there',
+  );
+  protected readonly greeting = computed(() => {
+    const h = new Date().getHours();
+    return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  });
+
+  /** enrolment_id → my-courses item, to enrich home cards (category, exact lesson counts). */
+  private readonly mcMap = computed(
+    () => new Map(this.myCourses().map((c) => [c.enrolment_id, c])),
+  );
+  protected mc(enrolmentId: string): MyCoursesItem | undefined {
+    return this.mcMap().get(enrolmentId);
+  }
+  /** Exact lessons-completed for a continue-learning card; derived if not in my-courses page. */
+  protected lessonsDone(c: ContinueLearningItem): number {
+    const m = this.mc(c.enrolment_id);
+    if (m) return m.lessons_completed_count;
+    return Math.round((c.progress_percent / 100) * c.course.lesson_count);
+  }
+
+  protected readonly continueLearning = computed(() => this.home()?.continue_learning ?? []);
+  protected readonly dueSoon = computed(() => this.home()?.due_soon ?? []);
+  protected readonly recentlyEnrolled = computed(() => this.home()?.recently_enrolled ?? []);
+  protected readonly completed = computed(() => this.home()?.completed ?? []);
+
+  /** Top continue-learning item, promoted to the mobile hero. */
+  protected readonly hero = computed<ContinueLearningItem | null>(
+    () => this.continueLearning()[0] ?? null,
+  );
+
+  // ---- Stat cards (derived; see class note) ---------------------------------
+  protected readonly activeCount = computed(
+    () => this.myCourses().filter((c) => c.status === 'active').length,
+  );
+  protected readonly completedCount = computed(
+    () => this.myCourses().filter((c) => c.status === 'completed').length,
+  );
+  protected readonly dueThisWeekCount = computed(
+    () => this.dueSoon().filter((d) => d.days_until_due <= 7).length,
+  );
+  protected readonly overdueCount = computed(() => this.dueSoon().filter((d) => d.is_overdue).length);
+  /** Deferred proxy: hours of completed content (no real time-tracking endpoint). */
+  protected readonly timeInvestedHours = computed(() =>
+    Math.round(
+      this.myCourses()
+        .filter((c) => c.status === 'completed')
+        .reduce((s, c) => s + (c.course.duration_estimate_minutes ?? 0), 0) / 60,
+    ),
+  );
+
+  protected readonly isEmpty = computed(
+    () =>
+      !this.loading() &&
+      this.continueLearning().length === 0 &&
+      this.dueSoon().length === 0 &&
+      this.recentlyEnrolled().length === 0 &&
+      this.completed().length === 0,
+  );
+
+  /** Skeleton placeholder rows. */
+  protected readonly skeletons = [0, 1, 2];
+
+  constructor() {
+    void this.load();
+    // One-time welcome toast after accept-invite auto-login (read-then-clear).
+    const welcome = sessionStorage.getItem('welcomeToast');
+    if (welcome) {
+      sessionStorage.removeItem('welcomeToast');
+      this.toast.add({ severity: 'success', summary: welcome, life: 5000 });
+    }
+  }
+
+  protected async load(): Promise<void> {
+    this.loading.set(true);
+    this.error.set(false);
+    try {
+      const [home, mc] = await Promise.all([this.api.getHome(), this.api.getMyCourses()]);
+      this.home.set(home);
+      this.myCourses.set(mc.data);
+    } catch {
+      this.error.set(true);
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  // ---- Template helpers -----------------------------------------------------
+  /** Stable 0–5 gradient index from a course id (mockup's colourful headers). */
+  protected gradient(id: string): number {
+    let h = 0;
+    for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+    return h % 6;
+  }
+
+  protected initials(title: string): string {
+    const words = title.trim().split(/\s+/).filter(Boolean);
+    const a = words[0]?.[0] ?? '';
+    const b = words.length > 1 ? (words[words.length - 1]?.[0] ?? '') : (words[0]?.[1] ?? '');
+    return (a + b).toUpperCase() || '?';
+  }
+
+  /** "Due in 13 days" / "Due tomorrow" / "3 days overdue" / "Due today". */
+  private relativeDueLabel(daysUntilDue: number, isOverdue: boolean): string {
+    if (isOverdue) {
+      const n = Math.abs(daysUntilDue);
+      return `${n} ${n === 1 ? 'day' : 'days'} overdue`;
+    }
+    if (daysUntilDue === 0) return 'Due today';
+    if (daysUntilDue === 1) return 'Due tomorrow';
+    return `Due in ${daysUntilDue} days`;
+  }
+
+  /** Due-soon chip label (server provides days_until_due + is_overdue). */
+  protected dueLabel(d: DueSoonItem): string {
+    return this.relativeDueLabel(d.days_until_due, d.is_overdue);
+  }
+
+  /**
+   * Hero due label from a raw date — continue-learning items carry only
+   * `due_date`, not `days_until_due`, so we derive the calendar-day delta and
+   * reuse the same phrasing as the due-soon chips.
+   */
+  protected heroDueLabel(iso: string): string {
+    const n = differenceInCalendarDays(new Date(iso), new Date());
+    return this.relativeDueLabel(n, n < 0);
+  }
+
+  /**
+   * Mobile mini-card due-chip urgency (amber when due within a week or overdue).
+   * Continue-learning items carry only `due_date`, so we derive the calendar-day
+   * delta here — same basis as `heroDueLabel` — rather than a `days_until_due`.
+   */
+  protected miniDueSoon(iso: string): boolean {
+    return differenceInCalendarDays(new Date(iso), new Date()) <= 7;
+  }
+
+  protected dueTone(d: DueSoonItem): 'overdue' | 'soon' | 'later' {
+    if (d.is_overdue) return 'overdue';
+    return d.days_until_due <= 7 ? 'soon' : 'later';
+  }
+}

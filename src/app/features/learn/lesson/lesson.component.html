@@ -1,0 +1,351 @@
+@if (loading()) {
+  <div class="ls-load">
+    <app-skeleton width="100%" height="64px" />
+    <app-skeleton width="100%" height="420px" radius="14px" />
+  </div>
+} @else if (error()) {
+  <div class="ls-errbox">
+    <p>We couldn't load this lesson.</p>
+    <a class="ls-back-link" [routerLink]="['/courses', enrolmentId()]">Back to course</a>
+  </div>
+} @else if (meta(); as m) {
+  <!-- ======= Shared content stage (rendered once, per active layout) ======= -->
+  <ng-template #unavailable>
+    <div class="ls-unavailable">
+      <div class="ls-unavail-tile" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9" /><polyline points="12 8 12 12 14.5 13.5" /></svg>
+      </div>
+      <p>This lesson's content isn't available yet.</p>
+      <span>Check back once your administrator finishes setting it up.</span>
+    </div>
+  </ng-template>
+
+  <ng-template #stage>
+    @if (isLocked()) {
+      <app-locked-viewer [data]="lessonData()!" [enrolmentId]="enrolmentId()" />
+    } @else {
+      @switch (contentType()) {
+        @case ('video') {
+          @if (videoContent(); as x) {
+            <app-video-viewer [content]="x" [progress]="unlocked()!.progress" [completed]="completed()" [immersive]="isMobile()" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
+          } @else { <ng-container [ngTemplateOutlet]="unavailable" /> }
+        }
+        @case ('audio') {
+          @if (audioContent(); as x) {
+            <app-audio-viewer [content]="x" [progress]="unlocked()!.progress" [title]="m.title" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
+          } @else { <ng-container [ngTemplateOutlet]="unavailable" /> }
+        }
+        @case ('pdf') {
+          @if (pdfContent(); as x) {
+            <app-pdf-viewer [content]="x" [progress]="unlocked()!.progress" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
+          } @else { <ng-container [ngTemplateOutlet]="unavailable" /> }
+        }
+        @case ('text') {
+          @if (textContent(); as x) {
+            <app-text-viewer [content]="x" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
+          } @else { <ng-container [ngTemplateOutlet]="unavailable" /> }
+        }
+        @case ('gallery') {
+          @if (galleryContent(); as x) {
+            <app-gallery-viewer [content]="x" [progress]="unlocked()!.progress" [immersive]="isMobile()" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
+          } @else { <ng-container [ngTemplateOutlet]="unavailable" /> }
+        }
+        @case ('youtube') {
+          @if (youtubeContent(); as x) {
+            <app-youtube-viewer [content]="x" [progress]="unlocked()!.progress" [immersive]="isMobile()" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
+          } @else { <ng-container [ngTemplateOutlet]="unavailable" /> }
+        }
+        @case ('external_link') {
+          @if (externalContent(); as x) {
+            <app-external-link-viewer [content]="x" [progress]="unlocked()!.progress" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
+          } @else { <ng-container [ngTemplateOutlet]="unavailable" /> }
+        }
+        @case ('quiz') {
+          @if (quizContent(); as x) {
+            <app-quiz-intro-viewer [content]="x" [enrolmentId]="enrolmentId()" [lessonId]="lessonId()" />
+          } @else { <ng-container [ngTemplateOutlet]="unavailable" /> }
+        }
+      }
+    }
+  </ng-template>
+
+  @if (isMobile()) {
+    <!-- ================= MOBILE (immersive) ================= -->
+    <div class="ls-mobile">
+      <header class="lm-top">
+        <a class="lm-icon" [routerLink]="['/courses', enrolmentId()]" aria-label="Back to course">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6" /></svg>
+        </a>
+        <span class="lm-title">{{ courseTitle() }}</span>
+        <button type="button" class="lm-icon" (click)="openDrawer()" aria-label="Open curriculum">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" /></svg>
+        </button>
+      </header>
+
+      <div class="lm-stage" [class.lm-stage--pad]="isPaddedStage()" [class.lm-stage--gallery]="isGalleryStage()">
+        <ng-container [ngTemplateOutlet]="stage" />
+      </div>
+
+      @if (!isLocked() && !isQuiz()) {
+        @if (contentAvailable()) {
+        <div class="lm-info">
+          <div class="lm-info-row">
+            <span class="lm-info-title">{{ m.title }}</span>
+            <span class="lm-eng" [class.lm-eng--done]="completed()">{{ completed() ? 'Done' : engagementPercent() + '%' }}</span>
+            <button type="button" class="lm-info-btn" (click)="openInfo()" aria-label="Lesson info">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
+            </button>
+          </div>
+          <div class="lm-bar"><span [style.width.%]="completed() ? 100 : engagementPercent()"></span></div>
+          <div class="lm-meta">
+            <app-content-pill [type]="contentType()!" />
+            <span>Module {{ modulePos() }} · Lesson {{ lessonPlace().index }}</span>
+          </div>
+        </div>
+        }
+
+        <div class="lm-actions">
+          <button type="button" class="act-side" [disabled]="!prevId()" (click)="goTo(prevId())">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6" /></svg>Prev
+          </button>
+          <app-mark-complete-button class="act-mark" [state]="markState()" [engagementPercent]="engagementPercent()" (clicked)="markComplete()" />
+          <button type="button" class="act-side act-next" [class.act-side--locked]="nextLesson()?.locked" [disabled]="!nextLesson() || nextLesson()!.locked" (click)="goTo(nextId())">
+            Next
+            @if (nextLesson()?.locked) {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+            } @else {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6" /></svg>
+            }
+          </button>
+        </div>
+      }
+    </div>
+  } @else {
+    <!-- ================= DESKTOP (pane + main) ================= -->
+    <div class="ls-desktop">
+      <aside class="ls-pane">
+        <a class="ls-pane-back" [routerLink]="['/courses', enrolmentId()]">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6" /></svg>Back to my courses
+        </a>
+        <h2 class="ls-pane-title">{{ courseTitle() }}</h2>
+        <div class="ls-pane-meta">{{ modules().length }} module{{ modules().length === 1 ? '' : 's' }} · {{ totalLessons() }} lesson{{ totalLessons() === 1 ? '' : 's' }} · {{ courseDurationLabel() }}</div>
+        <div class="ls-pane-prog">
+          <span class="ls-pane-prog-label">Your progress</span>
+          <span class="ls-pane-prog-frac">{{ completedLessons() }} of {{ totalLessons() }}</span>
+        </div>
+        <div class="ls-bar"><span [style.width.%]="progressPercent()"></span></div>
+        <app-curriculum-tree [modules]="modules()" [enrolmentId]="enrolmentId()" [currentLessonId]="lessonId()" />
+      </aside>
+
+      <main class="ls-main">
+        <div class="ls-scroll">
+        <nav class="ls-crumbs" aria-label="Breadcrumb">
+          <a routerLink="/courses">Courses</a><span>/</span>
+          <a [routerLink]="['/courses', enrolmentId()]">{{ courseTitle() }}</a><span>/</span>
+          <span>Module {{ modulePos() }}</span><span>/</span>
+          <span class="crumb-current">{{ m.title }}</span>
+        </nav>
+
+        <div class="ls-head">
+          <span class="ls-pill"><app-content-pill [type]="contentType()!" /></span>
+          <h1 class="ls-title">{{ m.title }}</h1>
+          <div class="ls-submeta">
+            @if (durationLabel()) {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" /></svg>
+              {{ durationLabel() }} ·
+            }
+            Module {{ modulePos() }}, Lesson {{ lessonPlace().index }}@if (lessonPlace().count) { of {{ lessonPlace().count }} }
+          </div>
+        </div>
+
+        <div class="ls-stage" [class.ls-stage--flush]="isLocked() || isQuiz()">
+          <ng-container [ngTemplateOutlet]="stage" />
+        </div>
+
+        @if (!isLocked() && !isQuiz()) {
+          @if (contentAvailable()) {
+          <div class="ls-eng">
+            <div class="ls-eng-row">
+              <span class="ls-eng-lead"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 3 14h7l-1 8 10-12h-7z" /></svg> {{ engLead() }}</span>
+              <span class="ls-eng-hint">{{ engHint() }}</span>
+            </div>
+            <div class="ls-eng-bar"><span [style.width.%]="completed() ? 100 : engagementPercent()"></span></div>
+          </div>
+          }
+
+          <nav class="ls-tabs" aria-label="Lesson tabs">
+            <span class="ls-tab ls-tab--active">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
+              Overview
+            </span>
+          </nav>
+
+          <section class="ls-overview">
+            @if (m.description) {
+              <div class="ls-ov-sect">
+                <h3 class="ls-ov-head">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
+                  About this lesson
+                </h3>
+                <p class="ls-ov-body">{{ m.description }}</p>
+              </div>
+            }
+
+            <div class="ls-ov-sect">
+              <h3 class="ls-ov-head">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" /><line x1="3" y1="6" x2="3.01" y2="6" /><line x1="3" y1="12" x2="3.01" y2="12" /><line x1="3" y1="18" x2="3.01" y2="18" /></svg>
+                Lesson details
+              </h3>
+              <div class="ls-meta-grid">
+                <div class="ls-meta-cell"><span class="ls-meta-label">Type</span><span class="ls-meta-value">{{ typeLabel() }}</span></div>
+                <div class="ls-meta-cell"><span class="ls-meta-label">Duration</span><span class="ls-meta-value">{{ durationLabel() || '—' }}</span></div>
+                <div class="ls-meta-cell"><span class="ls-meta-label">Module</span><span class="ls-meta-value">Module {{ modulePos() }}</span></div>
+                <div class="ls-meta-cell"><span class="ls-meta-label">Position</span><span class="ls-meta-value">Lesson {{ lessonPlace().index }}@if (lessonPlace().count) { of {{ lessonPlace().count }} }</span></div>
+              </div>
+            </div>
+
+            @if (upNext(); as u) {
+              <div class="ls-ov-sect">
+                <h3 class="ls-ov-head">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
+                  Up next
+                </h3>
+                <button type="button" class="ls-up" [class.ls-up--locked]="u.locked" [disabled]="u.locked" (click)="goTo(u.id)">
+                  <span class="ls-up-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
+                  </span>
+                  <span class="ls-up-body">
+                    <app-content-pill [type]="u.contentType" />
+                    <span class="ls-up-title">{{ u.title }}</span>
+                    @if (u.locked) {
+                      <span class="ls-up-hint">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+                        Unlocks after you complete this lesson
+                      </span>
+                    }
+                  </span>
+                  <span class="ls-up-chev">
+                    @if (u.locked) {
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+                    } @else {
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
+                    }
+                  </span>
+                </button>
+              </div>
+            }
+          </section>
+          }
+        </div>
+
+        @if (!isLocked() && !isQuiz()) {
+          <div class="ls-actionrow">
+            @if (prevLesson(); as p) {
+              <button type="button" class="ls-navcard" [class.ls-navcard--locked]="p.locked" [disabled]="p.locked" (click)="goTo(p.id)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg>
+                <span class="ls-navcard-text">
+                  <span class="ls-navcard-label">Previous</span>
+                  <span class="ls-navcard-title">{{ p.title }}</span>
+                </span>
+              </button>
+            } @else {
+              <span class="ls-navcard ls-navcard--empty" aria-hidden="true"></span>
+            }
+
+            <div class="ls-mark-wrap">
+              <app-mark-complete-button [state]="markState()" [engagementPercent]="engagementPercent()" (clicked)="markComplete()" />
+              @if (celebrating()) { <span class="ls-celebrate" aria-hidden="true">🎉</span> }
+            </div>
+
+            @if (nextLesson(); as n) {
+              <button type="button" class="ls-navcard ls-navcard--next" [class.ls-navcard--locked]="n.locked" [disabled]="n.locked" (click)="goTo(n.id)">
+                <span class="ls-navcard-text ls-navcard-text--right">
+                  <span class="ls-navcard-label">Next</span>
+                  <span class="ls-navcard-title">{{ n.title }}</span>
+                </span>
+                @if (n.locked) {
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+                } @else {
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
+                }
+              </button>
+            } @else {
+              <span class="ls-navcard ls-navcard--next ls-navcard--empty" aria-hidden="true"></span>
+            }
+          </div>
+        }
+      </main>
+    </div>
+  }
+
+  <!-- ================= Overlays (mobile) ================= -->
+  @if (drawerOpen()) {
+    <div class="ov-backdrop" (click)="closeDrawer()"></div>
+    <div class="ov-drawer" role="dialog" aria-label="Course curriculum">
+      <div class="ov-drawer-head">
+        <span class="ov-drawer-title">{{ courseTitle() }}</span>
+        <button type="button" class="ov-close" (click)="closeDrawer()" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+        </button>
+      </div>
+      <div class="ov-drawer-prog"><span [style.width.%]="progressPercent()"></span></div>
+      <div class="ov-drawer-body" (click)="closeDrawer()">
+        <app-curriculum-tree [modules]="modules()" [enrolmentId]="enrolmentId()" [currentLessonId]="lessonId()" />
+      </div>
+    </div>
+  }
+
+  @if (infoOpen()) {
+    <div class="ov-backdrop" (click)="closeInfo()"></div>
+    <div class="ov-sheet" role="dialog" aria-label="Lesson details">
+      <div class="ov-sheet-grip"></div>
+      <div class="ov-sheet-head">
+        <app-content-pill [type]="contentType()!" />
+        <button type="button" class="ov-close" (click)="closeInfo()" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+        </button>
+      </div>
+      <h3 class="ov-sheet-title">{{ m.title }}</h3>
+      <div class="ov-sheet-meta">{{ durationLabel() }} · Module {{ modulePos() }} · Lesson {{ lessonPlace().index }}</div>
+      @if (m.description) { <p class="ov-sheet-body">{{ m.description }}</p> }
+
+      <div class="ov-sheet-sect">
+        <h4 class="ov-sheet-h">Lesson details</h4>
+        <div class="ls-meta-grid ls-meta-grid--sheet">
+          <div class="ls-meta-cell"><span class="ls-meta-label">Type</span><span class="ls-meta-value">{{ typeLabel() }}</span></div>
+          <div class="ls-meta-cell"><span class="ls-meta-label">Duration</span><span class="ls-meta-value">{{ durationLabel() || '—' }}</span></div>
+          <div class="ls-meta-cell"><span class="ls-meta-label">Module</span><span class="ls-meta-value">Module {{ modulePos() }}</span></div>
+          <div class="ls-meta-cell"><span class="ls-meta-label">Position</span><span class="ls-meta-value">Lesson {{ lessonPlace().index }}@if (lessonPlace().count) { of {{ lessonPlace().count }} }</span></div>
+        </div>
+      </div>
+
+      @if (upNext(); as u) {
+        <div class="ov-sheet-sect">
+          <h4 class="ov-sheet-h">Up next</h4>
+          <button type="button" class="ls-up" [class.ls-up--locked]="u.locked" [disabled]="u.locked" (click)="goTo(u.id); closeInfo()">
+            <span class="ls-up-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
+            </span>
+            <span class="ls-up-body">
+              <app-content-pill [type]="u.contentType" />
+              <span class="ls-up-title">{{ u.title }}</span>
+              @if (u.locked) {
+                <span class="ls-up-hint">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+                  Unlocks after this lesson
+                </span>
+              }
+            </span>
+            <span class="ls-up-chev">
+              @if (u.locked) {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+              } @else {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
+              }
+            </span>
+          </button>
+        </div>
+      }
+    </div>
+  }
+}

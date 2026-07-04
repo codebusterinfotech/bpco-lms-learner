@@ -1,0 +1,64 @@
+// Module 4 learner tokens — lesson runtime chrome (see learner-ui-packet/design-tokens.md §5)
+:root {
+  /* §5.1 Sticky lesson info (~86 px, 3 rows) */
+  --lesson-info-bg:           #FEF7EF;
+  --lesson-info-height:       86px;    /* 3 rows: title, engagement bar, pill+meta */
+  --lesson-info-height-2row:  60px;    /* 2 rows: quiz intro (no progress bar) */
+
+  /* Row 1: title + info button */
+  --lesson-info-title-color:  #0F172A;
+  --lesson-info-title-size:   14px;
+  --lesson-info-title-weight: 700;
+
+  /* Row 2: engagement bar (only on content lessons with progress metric) */
+  --lesson-info-bar-height:   3px;
+  --lesson-info-bar-bg:       #E2E8F0;
+  --lesson-info-bar-fill:     #10B981;      /* emerald */
+  --lesson-info-bar-marker:   #10B981;      /* dashed marker at threshold */
+  --lesson-info-bar-marker-style: dashed;
+  --lesson-info-bar-marker-width: 1px;
+
+  /* Row 3: pill + module.lesson meta */
+  --lesson-info-meta-color:   #64748B;
+  --lesson-info-meta-size:    11px;
+
+  /* §5.2 Action bar (~72 px) */
+  --action-bar-bg:            #FFFFFF;
+  --action-bar-height:        72px;
+  --action-bar-border:        var(--border);
+  --action-bar-padding:       12px 16px;
+  --action-bar-gap:           8px;
+
+  /* Locked Next state */
+  --action-next-locked-bg:    #F1F5F9;
+  --action-next-locked-fg:    #94A3B8;
+  --action-next-locked-cursor: not-allowed;
+
+  /* §5.3 Curriculum drawer (bottom sheet, 88 vh) */
+  --drawer-max-height:        88vh;
+  --drawer-bg:                #FFFFFF;
+  --drawer-radius:            20px 20px 0 0;
+  --drawer-backdrop:          rgba(11,18,32,0.55);
+  --drawer-handle-bar-bg:     #CBD5E1;
+  --drawer-handle-bar-width:  40px;
+  --drawer-handle-bar-height: 4px;
+
+  /* Module accordion row */
+  --module-row-bg:            #FEF7EF;
+  --module-row-active-bg:     var(--brand-bg);      /* current module */
+  --module-row-border:        var(--border);
+
+  /* Lesson row inside module */
+  --lesson-row-bg:            transparent;
+  --lesson-row-hover-bg:      #F5F0E4;
+  --lesson-row-active-bg:     var(--brand-bg);      /* current lesson: subtle brand tint */
+  --lesson-row-active-marker: var(--brand); /* left orange bar 3 px wide */
+  --lesson-row-done-fg:       #047857;      /* emerald check + text tint */
+  --lesson-row-locked-fg:     #94A3B8;      /* slate padlock + text tint */
+
+  /* §5.4 Info modal (bottom sheet, 85 vh) */
+  --info-modal-max-height:    85vh;
+  --info-modal-section-gap:   16px;
+  --info-modal-section-h-color: #64748B;
+  --info-modal-section-h-size:  11px;
+}

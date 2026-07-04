@@ -1,0 +1,229 @@
+<div class="lib">
+  <!-- ===== Greeting ========================================================= -->
+  <header class="greet">
+    <h1>{{ greeting() }}, {{ firstName() }} <span class="wave" aria-hidden="true">👋</span></h1>
+    @if (!loading() && !error()) {
+      @if (dueThisWeekCount() > 0) {
+        <p class="sub">You have {{ dueThisWeekCount() }} {{ dueThisWeekCount() === 1 ? 'course' : 'courses' }} due this week. Let's keep the streak going.</p>
+      } @else {
+        <p class="sub">You're all caught up. Keep the momentum going.</p>
+      }
+    }
+  </header>
+
+  @if (loading()) {
+    <!-- ===== Loading skeletons ============================================== -->
+    <div class="stat-row">
+      @for (s of skeletons; track s) { <app-skeleton height="88px" radius="14px" /> }
+    </div>
+    <div class="sec">
+      <app-skeleton width="180px" height="20px" />
+      <div class="cards continue">
+        @for (s of skeletons; track s) { <app-skeleton height="230px" radius="16px" /> }
+      </div>
+    </div>
+  } @else if (error()) {
+    <!-- ===== Error ========================================================== -->
+    <div class="state-box">
+      <p>We couldn't load your learning right now.</p>
+      <button type="button" class="retry" (click)="load()">Try again</button>
+    </div>
+  } @else if (isEmpty()) {
+    <!-- ===== Global empty state ============================================= -->
+    <div class="empty">
+      <span class="empty-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg>
+      </span>
+      <h2>Nothing here yet</h2>
+      <p>Once you're enrolled in a course, it will appear here. Your admin manages course assignments.</p>
+    </div>
+  } @else {
+    <!-- ===== Summary strip (desktop, single unified card) =================== -->
+    <div class="summary-strip">
+      <div class="sum-cell">
+        <span class="sum-cell__icon sum-cell__icon--orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" /></svg></span>
+        <div><div class="sum-cell__num">{{ activeCount() }}</div><div class="sum-cell__lbl">Active courses</div></div>
+      </div>
+      <div class="sum-cell">
+        <span class="sum-cell__icon sum-cell__icon--amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg></span>
+        <div><div class="sum-cell__num">{{ dueThisWeekCount() }}</div><div class="sum-cell__lbl">Due this week</div></div>
+      </div>
+      <div class="sum-cell">
+        <span class="sum-cell__icon sum-cell__icon--green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12" /></svg></span>
+        <div><div class="sum-cell__num">{{ completedCount() }}</div><div class="sum-cell__lbl">Completed</div></div>
+      </div>
+      <div class="sum-cell">
+        <span class="sum-cell__icon sum-cell__icon--blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg></span>
+        <div><div class="sum-cell__num">{{ timeInvestedHours() }}h</div><div class="sum-cell__lbl">Time invested</div></div>
+      </div>
+    </div>
+
+    <!-- ===== Mobile hero (top continue item) =============================== -->
+    @if (hero(); as h) {
+      <a class="hero" [class]="'grad-' + gradient(h.course.id)" [routerLink]="['/courses', h.enrolment_id, 'lessons', h.current_lesson.id]">
+        <div class="hero-top">
+          <span class="hero-eyebrow">▸ Pick up where you left off</span>
+          <span class="hero-pct">{{ h.progress_percent }}%</span>
+        </div>
+        <h2 class="hero-title">{{ h.course.title }}</h2>
+        <div class="hero-lesson">
+          <app-content-pill [type]="h.current_lesson.content_type" [showLabel]="false" />
+          <span>{{ h.current_lesson.module_title }} · {{ h.current_lesson.title }}</span>
+        </div>
+        <div class="hero-bar"><span [style.width.%]="h.progress_percent"></span></div>
+        <div class="hero-foot">
+          @if (h.due_date) {
+            <span class="hero-due" title="Due {{ h.due_date | date: 'mediumDate' }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>{{ heroDueLabel(h.due_date) }}</span>
+          } @else { <span></span> }
+          <span class="hero-btn">Resume ›</span>
+        </div>
+      </a>
+    }
+
+    <!-- ===== Mobile alert chips ============================================= -->
+    @if (overdueCount() > 0 || dueThisWeekCount() > 0) {
+      <div class="chips">
+        @if (overdueCount() > 0) {
+          <span class="chip chip--overdue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>{{ overdueCount() }} overdue</span>
+        }
+        @if (dueThisWeekCount() > 0) {
+          <span class="chip chip--soon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" /></svg>{{ dueThisWeekCount() }} due this week</span>
+        }
+      </div>
+    }
+
+    <!-- ===== Continue learning ============================================= -->
+    @if (continueLearning().length) {
+      <section class="sec">
+        <div class="sec-head">
+          <h2>Continue learning <span class="sec-count">{{ continueLearning().length }} in progress</span></h2>
+          <a class="see-all" routerLink="/courses">See all →</a>
+        </div>
+        <div class="cards continue">
+          @for (c of continueLearning(); track c.enrolment_id) {
+            <a class="cl-card" [routerLink]="['/courses', c.enrolment_id, 'lessons', c.current_lesson.id]">
+              <div class="cl-head" [class]="'grad-' + gradient(c.course.id)">
+                @if (mc(c.enrolment_id)?.course?.category; as cat) {
+                  <span class="cat-pill">{{ cat.name }}</span>
+                }
+                <div class="cl-headfoot">
+                  <span class="cl-pct">{{ c.progress_percent }}%</span>
+                  <span class="cl-lessons">{{ lessonsDone(c) }} of {{ c.course.lesson_count }} lessons</span>
+                </div>
+              </div>
+              <div class="cl-body">
+                <h3>{{ c.course.title }}</h3>
+                <div class="bar"><span [style.width.%]="c.progress_percent"></span></div>
+                <div class="upnext">
+                  <app-content-pill [type]="c.current_lesson.content_type" [showLabel]="false" />
+                  <div class="upnext-txt">
+                    <span class="up-eyebrow">Up next · {{ c.current_lesson.module_title }}</span>
+                    <span class="up-title">{{ c.current_lesson.title }}</span>
+                  </div>
+                </div>
+                <div class="cl-foot">
+                  @if (c.due_date) {
+                    <span class="due"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" /></svg>Due {{ c.due_date | date: 'mediumDate' }}</span>
+                  } @else { <span class="due"></span> }
+                  <span class="cl-btn">{{ c.progress_percent >= 90 ? 'Finish' : 'Resume' }} ›</span>
+                </div>
+              </div>
+            </a>
+          }
+        </div>
+        <!-- Mobile-only compact mini-card carousel (M01). Desktop keeps `.cards.continue`. -->
+        <div class="mini-cards">
+          @for (c of continueLearning(); track c.enrolment_id) {
+            <a class="mini-card" [routerLink]="['/courses', c.enrolment_id, 'lessons', c.current_lesson.id]">
+              <div class="mini-card__cover" [class]="'grad-' + gradient(c.course.id)">
+                @if (mc(c.enrolment_id)?.course?.category; as cat) {
+                  <span class="mini-card__cat">{{ cat.name }}</span>
+                }
+                <span class="mini-card__pct-badge">{{ c.progress_percent }}%</span>
+              </div>
+              <div class="mini-card__body">
+                <h3 class="mini-card__title">{{ c.course.title }}</h3>
+                <div class="mini-card__progbar"><span [style.width.%]="c.progress_percent"></span></div>
+                @if (c.due_date) {
+                  <span class="mini-card__due" [class.mini-card__due--soon]="miniDueSoon(c.due_date)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" /></svg>{{ heroDueLabel(c.due_date) }}</span>
+                }
+              </div>
+            </a>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- ===== Due soon ====================================================== -->
+    @if (dueSoon().length) {
+      <section class="sec">
+        <div class="sec-head">
+          <h2>Due soon <span class="sec-count">{{ dueSoon().length }} {{ dueSoon().length === 1 ? 'course' : 'courses' }}</span></h2>
+          <a class="see-all" routerLink="/courses">See all →</a>
+        </div>
+        <div class="due-grid">
+          @for (d of dueSoon(); track d.enrolment_id) {
+            <a class="due-row" [class.due-row--overdue]="d.is_overdue" [routerLink]="['/courses', d.enrolment_id]">
+              <span class="tile" [class]="'grad-' + gradient(d.course.id)">{{ initials(d.course.title) }}</span>
+              <div class="due-main">
+                <span class="due-title">{{ d.course.title }}</span>
+                <div class="due-prog">
+                  <span class="due-pct">{{ d.progress_percent }}%</span>
+                  <span class="mini-bar"><span [style.width.%]="d.progress_percent"></span></span>
+                </div>
+              </div>
+              <span class="due-chip" [class]="'due-chip--' + dueTone(d)">{{ dueLabel(d) }}</span>
+            </a>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- ===== Recently enrolled ============================================= -->
+    @if (recentlyEnrolled().length) {
+      <section class="sec">
+        <div class="sec-head">
+          <h2>Recently enrolled <span class="sec-count">{{ recentlyEnrolled().length }} new</span></h2>
+          <a class="see-all" routerLink="/courses">See all →</a>
+        </div>
+        <div class="cards enrolled">
+          @for (r of recentlyEnrolled(); track r.enrolment_id) {
+            <a class="en-card" [routerLink]="['/courses', r.enrolment_id]">
+              <span class="tile" [class]="'grad-' + gradient(r.course.id)">{{ initials(r.course.title) }}</span>
+              <div class="en-main">
+                @if (mc(r.enrolment_id)?.course?.category; as cat) {
+                  <span class="en-cat">{{ cat.name }}</span>
+                }
+                <span class="en-title">{{ r.course.title }}</span>
+                <span class="en-meta">Enrolled {{ r.enrolled_at | relativeTime }} · {{ r.course.duration_estimate_minutes | learnerDuration }}</span>
+                <span class="en-cta">Start course →</span>
+              </div>
+            </a>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- ===== Recently completed =========================================== -->
+    @if (completed().length) {
+      <section class="sec">
+        <div class="sec-head">
+          <h2>Recently completed <span class="sec-count">{{ completedCount() }} total</span></h2>
+          <a class="see-all" routerLink="/courses">See all →</a>
+        </div>
+        <div class="done-grid">
+          @for (d of completed(); track d.enrolment_id) {
+            <div class="done-row">
+              <span class="done-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12" /></svg></span>
+              <div class="done-main">
+                <span class="done-title">{{ d.course.title }}</span>
+                <span class="done-meta">Completed {{ d.completed_at | relativeTime }}</span>
+              </div>
+              <a class="review-btn" [routerLink]="['/courses', d.enrolment_id]">Review</a>
+            </div>
+          }
+        </div>
+      </section>
+    }
+  }
+</div>

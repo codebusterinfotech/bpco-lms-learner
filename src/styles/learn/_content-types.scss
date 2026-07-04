@@ -1,0 +1,92 @@
+// Module 4 learner tokens — content type identity palette (see learner-ui-packet/design-tokens.md §3)
+:root {
+  /* §3.1 Content pills */
+  /* Video (blue) */
+  --pill-video-bg:      #DBEAFE;
+  --pill-video-fg:      #1E40AF;
+
+  /* PDF (red) */
+  --pill-pdf-bg:        #FEE2E2;
+  --pill-pdf-fg:        #B91C1C;
+
+  /* Text (amber) */
+  --pill-text-bg:       #FEF3C7;
+  --pill-text-fg:       #92400E;
+
+  /* Audio (purple) */
+  --pill-audio-bg:      #F3E8FF;
+  --pill-audio-fg:      #6B21A8;
+
+  /* Gallery (pink) */
+  --pill-gallery-bg:    #FCE7F3;
+  --pill-gallery-fg:    #9F1239;
+
+  /* YouTube (red-tint, differentiated from PDF via icon) */
+  --pill-youtube-bg:    #FEF2F2;
+  --pill-youtube-fg:    #DC2626;
+
+  /* External link (slate) */
+  --pill-external-bg:   #F1F5F9;
+  --pill-external-fg:   #334155;
+
+  /* Quiz (emerald) */
+  --pill-quiz-bg:       #D1FAE5;
+  --pill-quiz-fg:       #047857;
+
+  /* §3.2 Content viewer backgrounds */
+  /* Video (deep near-black, cinema mode) */
+  --viewer-video-bg:              #0B1220;
+
+  /* PDF (paper cream, low glare) */
+  --viewer-pdf-bg:                #ECE7DD;
+
+  /* Text (warm article cream) */
+  --viewer-text-bg:               #FEFAF5;
+
+  /* Audio (purple gradient) */
+  --viewer-audio-bg-top:          #7C3AED;
+  --viewer-audio-bg-bottom:       #4C1D95;
+
+  /* Gallery (pink gradient) */
+  --viewer-gallery-bg-top:        #F472B6;
+  --viewer-gallery-bg-bottom:     #BE185D;
+
+  /* YouTube (matches video near-black; India label overlay) */
+  --viewer-youtube-bg:            #0B1220;
+
+  /* External link (slate gradient) */
+  --viewer-external-bg-top:       #64748B;
+  --viewer-external-bg-middle:    #475569;
+  --viewer-external-bg-bottom:    #334155;
+
+  /* Quiz intro (deep emerald, exam-like gravitas) */
+  --viewer-quiz-intro-top:        #6EE7B7;
+  --viewer-quiz-intro-middle:     #10B981;
+  --viewer-quiz-intro-bottom:     #047857;
+
+  /* Quiz active (light emerald, easier to read) */
+  --viewer-quiz-active-bg:        #F0FDF4;
+
+  /* Quiz result celebration (passed) */
+  --viewer-quiz-pass-top:         #D1FAE5;
+  --viewer-quiz-pass-middle:      #6EE7B7;
+  --viewer-quiz-pass-bottom:      #10B981;
+
+  /* Quiz result soft slate (failed, non-alarming) */
+  --viewer-quiz-fail-top:         #F8FAFC;
+  --viewer-quiz-fail-middle:      #E2E8F0;
+  --viewer-quiz-fail-bottom:      #CBD5E1;
+
+  /* Locked lesson (soft slate, neutral) */
+  --viewer-locked-top:            #F8FAFC;
+  --viewer-locked-middle:         #E2E8F0;
+  --viewer-locked-bottom:         #CBD5E1;
+
+  /* Course completion (celebration emerald) */
+  --viewer-completion-top:        #D1FAE5;
+  --viewer-completion-middle:     #6EE7B7;
+  --viewer-completion-bottom:     #10B981;
+
+  --viewer-vignette:  radial-gradient(circle at 50% 20%, rgba(255,255,255,0.10), transparent 55%),
+                      radial-gradient(circle at 50% 100%, rgba(0,0,0,0.16), transparent 60%);
+}

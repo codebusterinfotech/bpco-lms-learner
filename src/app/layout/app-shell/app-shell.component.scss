@@ -99,6 +99,10 @@
   color: var(--color-text);
 }
 .side-link.is-active {
+  /* Active nav = --color-tenant-brand per the mockups' locked "BRAND TOKEN MODEL"
+     (M3 lock): active nav / CTAs / progress adopt the tenant's brand colour (default
+     #EA580C orange, overridable per tenant). design-tokens §1's "orange active-state
+     indicator throughout" describes the default, untenanted appearance. */
   background: var(--color-tenant-brand-soft);
   border-left-color: var(--color-tenant-brand);
   color: var(--color-tenant-brand-hover);
@@ -115,6 +119,49 @@
   gap: 0;
 }
 .is-collapsed .side-label {
+  display: none;
+}
+
+/* ===== Help card (sidebar foot) ========================================== */
+/* Subtle surface card pinned to the bottom of the flex column via margin-top:
+   auto; directs learners to their admin. Hidden when the sidebar collapses. */
+.help-card {
+  margin-top: auto;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+.help-card-title {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  color: var(--color-text);
+}
+.help-card-sub {
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  color: var(--color-text-muted);
+}
+.help-card-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  /* Tenant-brand help accent (default orange, tenant-overridable) — M3 lock. */
+  color: var(--color-tenant-brand);
+  transition: color var(--transition-base);
+}
+.help-card-link:hover {
+  color: var(--color-tenant-brand-hover);
+}
+.help-card-link svg {
+  width: 12px;
+  height: 12px;
+}
+.is-collapsed .help-card {
   display: none;
 }
 
@@ -383,6 +430,13 @@
   min-width: 0;
 }
 
+/* ===== Immersive routes (lesson runtime / quiz) ========================== */
+/* Hide the shared topbar so the routed page owns its top area (breadcrumb bar
+   on desktop, back/title/drawer on mobile). Desktop sidebar stays. */
+.shell--immersive .topbar {
+  display: none;
+}
+
 /* ===== Bottom nav (mobile) =============================================== */
 .bottom-nav {
   display: none;
@@ -402,6 +456,15 @@
   }
   .content {
     padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Immersive lesson/quiz on mobile: full-height page, no bottom nav. */
+  .shell--immersive .content {
+    padding-bottom: 0;
+    height: 100dvh;
+  }
+  .shell--immersive .bottom-nav {
+    display: none;
   }
 
   .bottom-nav {
@@ -439,6 +502,7 @@
     font-weight: var(--weight-medium);
   }
   .tab.is-active {
+    /* Tenant-brand active-state indicator (default orange, tenant-overridable) — M3 lock. */
     color: var(--color-tenant-brand);
   }
 }

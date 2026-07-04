@@ -1,0 +1,374 @@
+// src/app/features/learn/quiz/quiz.component.ts
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { CurriculumTreeComponent } from '../course/curriculum-tree.component';
+import { LearnerApiClient } from '../data/learner-api.client';
+import type {
+  AttemptCore,
+  CourseDetailResponse,
+  ModuleNode,
+  QuestionForAttempt,
+  QuestionOption,
+  SubmitResponse,
+} from '../models/learner.models';
+import { ScoreRingComponent } from '../shared/components/score-ring.component';
+import { SkeletonComponent } from '../shared/components/skeleton.component';
+import { formatDurationMinutes } from '../tokens/content-types';
+
+type Phase = 'loading' | 'active' | 'submitting' | 'result' | 'error';
+
+/**
+ * Quiz runtime (L10–L12 / M10–M12). Starts an attempt, runs the active question
+ * flow (single / multiple / true-false, mark-for-review, navigator, countdown
+ * timer with auto-submit on expiry), a submit confirmation, then the scored
+ * result (score ring + per-question right/wrong review + retake). Reuses the
+ * lesson shell (desktop pane + main, mobile immersive).
+ */
+@Component({
+  selector: 'app-quiz',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [NgTemplateOutlet, RouterLink, SkeletonComponent, ScoreRingComponent, CurriculumTreeComponent],
+  templateUrl: './quiz.component.html',
+  styleUrl: './quiz.component.scss',
+})
+export class QuizComponent {
+  private readonly api = inject(LearnerApiClient);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+
+  private readonly params = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
+  protected readonly enrolmentId = computed(() => this.params().get('enrolmentId') ?? '');
+  protected readonly lessonId = computed(() => this.params().get('lessonId') ?? '');
+
+  protected readonly phase = signal<Phase>('loading');
+  protected readonly course = signal<CourseDetailResponse | null>(null);
+  protected readonly attempt = signal<AttemptCore | null>(null);
+  protected readonly questions = signal<QuestionForAttempt[]>([]);
+  protected readonly answers = signal<Record<string, string[]>>({});
+  protected readonly flagged = signal<Set<string>>(new Set());
+  protected readonly currentIndex = signal(0);
+  protected readonly result = signal<SubmitResponse | null>(null);
+  protected readonly quizTitle = signal('Quiz');
+  protected readonly quizMaxAttempts = signal<number | null>(null); // null = unlimited / unknown
+
+  protected readonly navigatorOpen = signal(false);
+  protected readonly confirmOpen = signal(false);
+  protected readonly expiredOpen = signal(false); // time-expired interstitial (P1)
+  protected readonly retakeConfirmOpen = signal(false); // re-attempt confirm (P4)
+  protected readonly bestScorePercent = signal<number | null>(null); // from attempt history (P2)
+  protected readonly isMobile = signal(false);
+
+  // ---- timer ----------------------------------------------------------------
+  protected readonly timeLeft = signal<number | null>(null); // seconds; null = untimed
+  private timer: ReturnType<typeof setInterval> | null = null;
+
+  // ---- derived --------------------------------------------------------------
+  protected readonly modules = computed<ModuleNode[]>(() => this.course()?.modules ?? []);
+  protected readonly courseTitle = computed(() => this.course()?.course.title ?? '');
+  protected readonly progressPercent = computed(() => this.course()?.enrolment.progress_percent ?? 0);
+  protected readonly totalLessons = computed(() => this.modules().reduce((n, m) => n + m.lessons.length, 0));
+  protected readonly completedLessons = computed(() =>
+    this.modules().reduce((n, m) => n + m.lessons.filter((l) => l.status === 'completed').length, 0),
+  );
+  protected readonly courseDurationLabel = computed(() =>
+    formatDurationMinutes(this.course()?.course.duration_estimate_minutes ?? 0),
+  );
+
+  protected readonly total = computed(() => this.questions().length);
+  protected readonly current = computed(() => this.questions()[this.currentIndex()] ?? null);
+  protected readonly isLast = computed(() => this.currentIndex() >= this.total() - 1);
+  protected readonly answeredCount = computed(() => {
+    const a = this.answers();
+    return this.questions().filter((q) => (a[q.id]?.length ?? 0) > 0).length;
+  });
+  protected readonly unansweredCount = computed(() => this.total() - this.answeredCount());
+  protected readonly flaggedCount = computed(() => this.flagged().size);
+  // Retakes left after this attempt is submitted (null = unlimited / not known yet).
+  protected readonly attemptsRemaining = computed(() => {
+    const max = this.quizMaxAttempts();
+    const n = this.attempt()?.attempt_number;
+    return max == null || n == null ? null : Math.max(0, max - n);
+  });
+  // Two-tier timer thresholds (P3): amber WARN <=2min, red CRITICAL <=1min.
+  protected readonly timerCritical = computed(() => {
+    const t = this.timeLeft();
+    return t != null && t <= 60;
+  });
+  protected readonly timerWarn = computed(() => {
+    const t = this.timeLeft();
+    return t != null && t <= 120;
+  });
+  protected readonly showTimerBanner = computed(() => {
+    const t = this.timeLeft();
+    return t != null && t > 0 && t <= 120;
+  });
+  protected readonly minutesLeft = computed(() => {
+    const t = this.timeLeft();
+    return t == null ? 0 : Math.ceil(t / 60);
+  });
+
+  // Next attempt after a retake, and how many are left once it starts (P4).
+  protected readonly nextAttemptNumber = computed(() => (this.attempt()?.attempt_number ?? 0) + 1);
+  protected readonly attemptsLeftAfter = computed(() => {
+    const r = this.result()?.retry_info.attempts_remaining;
+    return r == null ? null : Math.max(0, r - 1);
+  });
+
+  // Result head meta (P2): "Attempt N of M · Passed/Not passed on DATE · Best score Z%".
+  protected readonly resultHeadMeta = computed(() => {
+    const r = this.result();
+    if (!r) return '';
+    const n = this.attempt()?.attempt_number;
+    const m = this.quizMaxAttempts();
+    const parts: string[] = [];
+    if (n != null) parts.push(m != null ? `Attempt ${n} of ${m}` : `Attempt ${n}`);
+    const date = this.shortDate(r.attempt.submitted_at);
+    parts.push(`${r.attempt.passed ? 'Passed' : 'Not passed'}${date ? ' on ' + date : ''}`);
+    const best = this.bestScorePercent();
+    if (best != null) parts.push(`Best score ${Math.round(best)}%`);
+    return parts.join(' · ');
+  });
+  // Pass mark of the just-submitted attempt, and the best score to preserve on retake (P4).
+  protected readonly resultPassMark = computed(() => this.result()?.attempt.pass_mark_percent ?? null);
+  protected readonly priorBestPercent = computed(
+    () => this.bestScorePercent() ?? this.result()?.attempt.score_percent ?? null,
+  );
+  protected readonly retryAttemptsRemaining = computed(() => this.result()?.retry_info.attempts_remaining ?? null);
+
+  // ---- result stats ---------------------------------------------------------
+  protected readonly correctCount = computed(() => this.result()?.results.filter((r) => r.is_correct).length ?? 0);
+  protected readonly incorrectCount = computed(
+    () => this.result()?.results.filter((r) => !r.is_correct && r.selected_option_ids.length > 0).length ?? 0,
+  );
+  protected readonly skippedCount = computed(
+    () => this.result()?.results.filter((r) => r.selected_option_ids.length === 0).length ?? 0,
+  );
+
+  constructor() {
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      const mq = window.matchMedia('(max-width: 767px)');
+      this.isMobile.set(mq.matches);
+      mq.addEventListener('change', (e) => this.isMobile.set(e.matches));
+    }
+    effect(() => {
+      const eid = this.enrolmentId();
+      const lid = this.lessonId();
+      if (eid && lid) void this.init(eid, lid);
+    });
+    this.destroyRef.onDestroy(() => this.clearTimer());
+  }
+
+  private async init(eid: string, lid: string): Promise<void> {
+    this.phase.set('loading');
+    try {
+      const [course, lesson] = await Promise.all([this.api.getCourse(eid), this.api.getLesson(eid, lid)]);
+      this.course.set(course);
+      if (lesson.locked || !('quiz' in lesson.content)) {
+        this.phase.set('error');
+        return;
+      }
+      this.quizTitle.set(lesson.content.quiz.title);
+      this.quizMaxAttempts.set(lesson.content.quiz.max_attempts);
+      await this.startFresh(lesson.content.quiz.id);
+    } catch {
+      this.phase.set('error');
+    }
+  }
+
+  private async startFresh(quizId: string): Promise<void> {
+    const res = await this.api.startAttempt(quizId);
+    this.attempt.set(res.attempt);
+    this.questions.set(res.questions);
+    this.answers.set({});
+    this.flagged.set(new Set());
+    this.currentIndex.set(0);
+    this.result.set(null);
+    this.expiredOpen.set(false);
+    this.retakeConfirmOpen.set(false);
+    this.bestScorePercent.set(null);
+    this.startTimer(res.attempt);
+    this.phase.set('active');
+  }
+
+  // ---- timer ----------------------------------------------------------------
+  private startTimer(attempt: AttemptCore): void {
+    this.clearTimer();
+    if (!attempt.time_limit_expires_at) { this.timeLeft.set(null); return; }
+    const expires = new Date(attempt.time_limit_expires_at).getTime();
+    const tick = () => {
+      const left = Math.max(0, Math.round((expires - Date.now()) / 1000));
+      this.timeLeft.set(left);
+      if (left <= 0) this.onTimeExpired();
+    };
+    tick();
+    this.timer = setInterval(tick, 1000);
+  }
+  private clearTimer(): void {
+    if (this.timer) { clearInterval(this.timer); this.timer = null; }
+  }
+  /** Timer hit zero: gate the result behind an expired interstitial, then auto-submit (P1). */
+  private onTimeExpired(): void {
+    if (this.expiredOpen()) return;
+    this.clearTimer();
+    this.expiredOpen.set(true);
+    void this.submit(true);
+  }
+  protected dismissExpired(): void {
+    this.expiredOpen.set(false);
+  }
+  protected clock(s: number | null): string {
+    if (s == null) return '';
+    const m = Math.floor(s / 60);
+    return `${m}:${(s % 60).toString().padStart(2, '0')}`;
+  }
+  /** "30 Jun" style short date; empty string when unavailable. */
+  protected shortDate(iso: string | null): string {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime())
+      ? ''
+      : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  }
+
+  // ---- answering ------------------------------------------------------------
+  protected isSelected(qid: string, oid: string): boolean {
+    return this.answers()[qid]?.includes(oid) ?? false;
+  }
+  protected select(q: QuestionForAttempt, oid: string): void {
+    this.answers.update((map) => {
+      const next = { ...map };
+      if (q.question_type === 'multiple_choice') {
+        const cur = new Set(next[q.id] ?? []);
+        cur.has(oid) ? cur.delete(oid) : cur.add(oid);
+        next[q.id] = [...cur];
+      } else {
+        next[q.id] = [oid];
+      }
+      return next;
+    });
+    this.persist(q.id);
+  }
+  private persist(qid: string): void {
+    const a = this.attempt();
+    if (!a) return;
+    void this.api.saveAnswers(a.id, { answers: [{ question_id: qid, selected_option_ids: this.answers()[qid] ?? [] }] }).catch(() => {});
+  }
+
+  protected isFlagged(qid: string): boolean {
+    return this.flagged().has(qid);
+  }
+  protected toggleFlag(qid: string): void {
+    const flag = !this.flagged().has(qid);
+    this.flagged.update((s) => { const n = new Set(s); flag ? n.add(qid) : n.delete(qid); return n; });
+    const a = this.attempt();
+    if (a) void this.api.toggleFlag(a.id, { question_id: qid, flagged: flag }).catch(() => {});
+  }
+
+  // ---- navigation -----------------------------------------------------------
+  protected go(delta: number): void {
+    this.currentIndex.update((i) => Math.max(0, Math.min(this.total() - 1, i + delta)));
+  }
+  protected jump(i: number): void {
+    this.currentIndex.set(Math.max(0, Math.min(this.total() - 1, i)));
+    this.navigatorOpen.set(false);
+  }
+  protected navStatus(i: number): 'current' | 'answered' | 'flagged' | 'empty' {
+    const q = this.questions()[i];
+    if (i === this.currentIndex()) return 'current';
+    if (q && this.flagged().has(q.id)) return 'flagged';
+    if (q && (this.answers()[q.id]?.length ?? 0) > 0) return 'answered';
+    return 'empty';
+  }
+  protected navStatusLabel(i: number): string {
+    switch (this.navStatus(i)) {
+      case 'current': return 'Current';
+      case 'answered': return 'Answered';
+      case 'flagged': return 'Flagged';
+      default: return 'Not seen';
+    }
+  }
+
+  // ---- submit ---------------------------------------------------------------
+  protected openConfirm(): void { this.confirmOpen.set(true); }
+  protected closeConfirm(): void { this.confirmOpen.set(false); }
+
+  protected async submit(timedOut = false): Promise<void> {
+    const a = this.attempt();
+    if (!a || this.phase() === 'submitting') return;
+    this.confirmOpen.set(false);
+    this.clearTimer();
+    this.phase.set('submitting');
+    try {
+      const res = await this.api.submitAttempt(a.id, `submit-${a.id}`);
+      this.result.set(res);
+      this.phase.set('result');
+      // Pull attempt history for the best-score + pass-date head meta (P2). Degrades
+      // silently to "Attempt N" if the endpoint is unavailable.
+      void this.api
+        .getAttemptHistory(a.quiz_id)
+        .then((h) => this.bestScorePercent.set(h.summary.best_score_percent))
+        .catch(() => {});
+      // A pass completes this lesson — refresh the curriculum sidebar so it shows
+      // the quiz checkmark + updated progress without waiting for navigation.
+      if (res.quiz_completion?.lesson_completed) {
+        void this.api.getCourse(this.enrolmentId()).then((c) => this.course.set(c)).catch(() => {});
+      }
+    } catch {
+      this.phase.set(timedOut ? 'result' : 'active');
+    }
+  }
+
+  // Retake is gated behind a non-destructive confirm modal (P4) that reassures the
+  // learner their best score is preserved before the timer resets.
+  protected openRetakeConfirm(): void {
+    if (!(this.result()?.retry_info.can_retry ?? false)) return;
+    this.retakeConfirmOpen.set(true);
+  }
+  protected closeRetakeConfirm(): void {
+    this.retakeConfirmOpen.set(false);
+  }
+  protected async confirmRetake(): Promise<void> {
+    this.retakeConfirmOpen.set(false);
+    await this.retake();
+  }
+
+  protected async retake(): Promise<void> {
+    const q = this.result();
+    const quizId = this.attempt()?.quiz_id;
+    if (!quizId || !(q?.retry_info.can_retry ?? false)) return;
+    this.phase.set('loading');
+    try {
+      await this.startFresh(quizId);
+    } catch {
+      this.phase.set('error');
+    }
+  }
+
+  protected goToNext(): void {
+    const nextId = this.result()?.quiz_completion.next_lesson_id;
+    if (this.result()?.quiz_completion.course_completed) {
+      void this.router.navigate(['/courses', this.enrolmentId(), 'complete']);
+    } else if (nextId) {
+      void this.router.navigate(['/courses', this.enrolmentId(), 'lessons', nextId]);
+    } else {
+      void this.router.navigate(['/courses', this.enrolmentId()]);
+    }
+  }
+
+  protected typeLabel(t: string): string {
+    return t === 'multiple_choice' ? 'Select all that apply' : t === 'true_false' ? 'True or false' : 'Single select';
+  }
+  protected optionLetter(i: number): string {
+    return String.fromCharCode(65 + i);
+  }
+  /** Single circular option marker: T/F for true-false, else A/B/C/D. */
+  protected optionMarker(q: QuestionForAttempt, opt: QuestionOption, i: number): string {
+    if (q.question_type === 'true_false') {
+      return opt.option_text.trim().charAt(0).toUpperCase() || this.optionLetter(i);
+    }
+    return this.optionLetter(i);
+  }
+}

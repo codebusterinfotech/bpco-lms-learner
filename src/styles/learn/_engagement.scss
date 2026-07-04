@@ -1,0 +1,26 @@
+// Module 4 learner tokens — engagement gating / Mark Complete button (see learner-ui-packet/design-tokens.md §4)
+:root {
+  /* §4.2 Mark Complete button (3 states) */
+  /* LOCKED (engagement below threshold) */
+  --mark-locked-bg:           #F1F5F9;
+  --mark-locked-fg:           #94A3B8;
+  --mark-locked-border:       #E2E8F0;
+  --mark-locked-cursor:       not-allowed;
+
+  /* READY (threshold met, ready to tap) */
+  --mark-ready-bg:            var(--brand);
+  --mark-ready-fg:            #FFFFFF;
+  --mark-ready-border:        transparent;
+  --mark-ready-shadow:        0 4px 14px color-mix(in srgb, var(--color-tenant-brand, #EA580C) 28%, transparent);
+
+  /* DONE (already completed) */
+  --mark-done-bg:             #D1FAE5;
+  --mark-done-fg:             #047857;
+  --mark-done-border:         #6EE7B7;
+
+  /* Ring stroke calculation for LOCKED progress */
+  --ring-stroke-locked:       #10B981;
+  --ring-stroke-bg-locked:    #E2E8F0;
+  --ring-width:               3px;
+  --ring-radius:              20px;
+}

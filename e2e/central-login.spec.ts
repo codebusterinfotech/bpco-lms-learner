@@ -8,6 +8,7 @@ import {
   passwordInput,
   signInButton,
   fillAndSubmitLogin,
+  expectLibraryHome,
 } from './helpers';
 
 test.describe('Central login', () => {
@@ -42,8 +43,8 @@ test.describe('Central login', () => {
     // Brief "Taking you to …" state, then a cross-origin hop to the tenant callback,
     // which exchanges the token and lands on the authenticated home.
     await expect(page).toHaveURL(`${TENANT}/`, { timeout: 15_000 });
-    await expect(page.getByRole('heading', { name: "You're signed in" })).toBeVisible();
-    await expect(page.getByText(ACCOUNTS.single.email)).toBeVisible();
+    await expectLibraryHome(page);
+    // See tenant-login: the M4 library home no longer shows the raw email inline.
   });
 
   test('multi-tenant login routes to the workspace picker', async ({ page }) => {

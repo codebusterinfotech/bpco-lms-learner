@@ -10,10 +10,10 @@ test.describe('Authenticated shell', () => {
     await expect(page.locator('.sidebar .brand-name')).toHaveText('Elevity Hub');
     // …while the TENANT name lives in the topbar workspace pill.
     await expect(page.locator('.workspace-name')).toHaveText('Acme Corp');
-    // alice has 1 unread → badge + descriptive aria-label.
-    const bell = page.getByRole('button', { name: 'Notifications, 1 unread' });
+    // alice has 3 unread (notification fixtures ntf-1/2/3) → badge + aria-label.
+    const bell = page.getByRole('button', { name: 'Notifications, 3 unread' });
     await expect(bell).toBeVisible();
-    await expect(bell.locator('.badge')).toHaveText('1');
+    await expect(bell.locator('.badge')).toHaveText('3');
   });
 
   test('shows no badge for a user with zero unread', async ({ page }) => {

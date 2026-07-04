@@ -1,0 +1,170 @@
+// src/app/features/learn/course/course-shell.component.ts
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { LearnerApiClient } from '../data/learner-api.client';
+import type { CourseDetailResponse, DripMode, LessonNode, ModuleNode } from '../models/learner.models';
+import { SkeletonComponent } from '../shared/components/skeleton.component';
+import { DurationPipe } from '../shared/pipes/duration.pipe';
+import { CurriculumTreeComponent } from './curriculum-tree.component';
+
+interface CurrentLessonRef {
+  lessonId: string;
+  lessonTitle: string;
+  moduleTitle: string;
+  modulePosition: number;
+  indexInModule: number;
+  moduleLessonCount: number;
+}
+
+/**
+ * Course shell (L02 desktop two-pane / M02 mobile single column). Desktop: a
+ * sticky curriculum pane beside the hero + meta strip + module overview grid.
+ * Mobile: hero card + meta tiles + expandable About + curriculum accordion + a
+ * sticky Resume bar. Both consume one GET /learner/courses/{enrolmentId}.
+ */
+@Component({
+  selector: 'app-course-shell',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [DatePipe, RouterLink, SkeletonComponent, DurationPipe, CurriculumTreeComponent],
+  templateUrl: './course-shell.component.html',
+  styleUrl: './course-shell.component.scss',
+})
+export class CourseShellComponent {
+  private readonly api = inject(LearnerApiClient);
+  private readonly route = inject(ActivatedRoute);
+
+  protected readonly enrolmentId = signal<string>(this.route.snapshot.paramMap.get('enrolmentId') ?? '');
+  protected readonly data = signal<CourseDetailResponse | null>(null);
+  protected readonly loading = signal(true);
+  protected readonly error = signal(false);
+  protected readonly aboutExpanded = signal(false);
+  protected readonly search = signal('');
+
+  protected readonly course = computed(() => this.data()?.course ?? null);
+  protected readonly enrolment = computed(() => this.data()?.enrolment ?? null);
+  protected readonly modules = computed<ModuleNode[]>(() => this.data()?.modules ?? []);
+
+  /** Desktop pane search: filter lessons by title; drop modules with no matches. */
+  protected readonly filteredModules = computed<ModuleNode[]>(() => {
+    const q = this.search().trim().toLowerCase();
+    if (!q) return this.modules();
+    return this.modules()
+      .map((m) => ({ ...m, lessons: m.lessons.filter((l) => l.title.toLowerCase().includes(q)) }))
+      .filter((m) => m.lessons.length > 0);
+  });
+
+  protected onSearch(e: Event): void {
+    this.search.set((e.target as HTMLInputElement).value);
+  }
+
+  protected readonly allLessons = computed<LessonNode[]>(() =>
+    this.modules().flatMap((m) => m.lessons),
+  );
+  protected readonly totalLessons = computed(() => this.allLessons().length);
+  protected readonly completedLessons = computed(
+    () => this.allLessons().filter((l) => l.status === 'completed').length,
+  );
+  protected readonly progressPercent = computed(() => this.enrolment()?.progress_percent ?? 0);
+
+  /** Resolve the current lesson (enrolment.current_lesson_id) for the resume CTA. */
+  protected readonly current = computed<CurrentLessonRef | null>(() => {
+    const id = this.enrolment()?.current_lesson_id;
+    const mods = this.modules();
+    for (const m of mods) {
+      const idx = m.lessons.findIndex((l) => l.id === id);
+      if (idx >= 0) {
+        const l = m.lessons[idx];
+        return {
+          lessonId: l.id,
+          lessonTitle: l.title,
+          moduleTitle: m.title,
+          modulePosition: m.position,
+          indexInModule: idx,
+          moduleLessonCount: m.lessons.length,
+        };
+      }
+    }
+    // Fallback: first non-completed unlocked lesson.
+    for (const m of mods) {
+      const idx = m.lessons.findIndex((l) => l.status !== 'completed' && !l.locked);
+      if (idx >= 0) {
+        const l = m.lessons[idx];
+        return { lessonId: l.id, lessonTitle: l.title, moduleTitle: m.title, modulePosition: m.position, indexInModule: idx, moduleLessonCount: m.lessons.length };
+      }
+    }
+    return null;
+  });
+
+  protected readonly resumeLink = computed(() => {
+    const c = this.current();
+    return c ? ['/courses', this.enrolmentId(), 'lessons', c.lessonId] : ['/courses', this.enrolmentId()];
+  });
+
+  protected readonly dueDays = computed(() => {
+    const due = this.enrolment()?.due_date;
+    if (!due) return null;
+    const ms = new Date(due).getTime() - Date.now();
+    return Math.ceil(ms / 86_400_000);
+  });
+
+  constructor() {
+    void this.load();
+  }
+
+  protected async load(): Promise<void> {
+    this.loading.set(true);
+    this.error.set(false);
+    try {
+      this.data.set(await this.api.getCourse(this.enrolmentId()));
+    } catch {
+      this.error.set(true);
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  // ---- helpers --------------------------------------------------------------
+  protected gradient(id: string): number {
+    let h = 0;
+    for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+    return h % 6;
+  }
+  protected initials(title: string): string {
+    const w = title.trim().split(/\s+/).filter(Boolean);
+    return ((w[0]?.[0] ?? '') + (w.length > 1 ? (w[w.length - 1]?.[0] ?? '') : (w[0]?.[1] ?? ''))).toUpperCase() || '?';
+  }
+  /** Pluralize counts: "1 module" / "N modules", "1 lesson" / "N lessons". */
+  protected moduleLabel(n: number): string {
+    return `${n} ${n === 1 ? 'module' : 'modules'}`;
+  }
+  protected lessonLabel(n: number): string {
+    return `${n} ${n === 1 ? 'lesson' : 'lessons'}`;
+  }
+  protected dripLabel(d: DripMode): string {
+    switch (d) {
+      case 'free': return 'Free';
+      case 'sequential_lesson': return 'Sequential';
+      case 'sequential_module': return 'By module';
+      case 'scheduled': return 'Scheduled';
+      case 'scheduled_and_sequential': return 'Scheduled + seq.';
+    }
+  }
+  protected dueLabel(): string {
+    const d = this.dueDays();
+    if (d == null) return 'No due date';
+    if (d < 0) return `${Math.abs(d)}d overdue`;
+    if (d === 0) return 'Due today';
+    return `${d}d left`;
+  }
+  protected moduleLocked(m: ModuleNode): boolean {
+    return m.lessons.length > 0 && m.lessons.every((l) => l.locked);
+  }
+  protected ringDash(pct: number): number {
+    // circumference for r=20 → 125.66; offset for the small continue ring
+    return 125.66 * (1 - Math.min(pct, 100) / 100);
+  }
+  protected toggleAbout(): void {
+    this.aboutExpanded.update((v) => !v);
+  }
+}

@@ -20,6 +20,7 @@ import { inject } from '@angular/core';
 import { Observable, delay, mergeMap, of, throwError, timer } from 'rxjs';
 import { TenantContextService } from '../../tenant/tenant-context.service';
 import type { ApiErrorBody } from '../api-error';
+import { matchLearner } from './learner-mock';
 
 type LockReason = 'failed_logins' | 'admin_action';
 interface MockUser {
@@ -208,6 +209,13 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
   const body = (req.body ?? {}) as Record<string, string>;
   const sub = tenantCtx.subdomain;
   const tenant = tenantBySubdomain(sub);
+
+  // --- Module 4 learner runtime mock (/learner/*) --------------------------
+  // Dispatched BEFORE the auth routes; returns null for non-learner paths so the
+  // auth mock below still handles /auth/*, /me, /invites/*, etc.
+  const learnerQuery = url.includes('?') ? url.slice(url.indexOf('?') + 1) : '';
+  const learnerResult = matchLearner(path, req.method, req.body, new URLSearchParams(learnerQuery));
+  if (learnerResult) return learnerResult;
 
   // --- POST /auth/login (tenant subdomain) ---------------------------------
   if (path === '/auth/login' && req.method === 'POST') {

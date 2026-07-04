@@ -1,0 +1,540 @@
+// src/app/features/learn/models/learner.models.ts
+// -----------------------------------------------------------------------------
+// TypeScript contract for the Module 4 learner runtime (library, course shell,
+// lesson runtimes, quiz, completion). Mirrors learner-ui-packet/api-spec.md §1–§6
+// and the confirmed-live /learner/* shapes (snake_case wire format).
+//
+// One deliberate divergence from the packet's printed union: the quiz content
+// payload is `{ quiz: QuizMeta }` (single nesting), matching the LIVE API — the
+// spec's `{ quiz: { quiz: QuizMeta } }` is a doc typo. Live wins (user directive).
+// -----------------------------------------------------------------------------
+
+// ---- Shared enums -----------------------------------------------------------
+export type ContentType =
+  | 'video'
+  | 'pdf'
+  | 'text'
+  | 'audio'
+  | 'gallery'
+  | 'youtube'
+  | 'external_link'
+  | 'quiz';
+
+export type LockReason =
+  | 'prev_lesson_incomplete'
+  | 'prev_module_incomplete'
+  | 'unlocks_on_date'
+  | 'prev_lesson_and_date';
+
+export type LessonStatus = 'not_started' | 'in_progress' | 'completed';
+export type EnrolmentStatus = 'active' | 'completed' | 'expired' | 'cancelled';
+export type CompletionMethod = 'engagement' | 'override' | 'quiz_pass';
+export type DripMode =
+  | 'free'
+  | 'sequential_lesson'
+  | 'sequential_module'
+  | 'scheduled'
+  | 'scheduled_and_sequential';
+export type CompletionRule = 'all_required' | 'percent_of_required';
+export type CertificateTrigger = 'on_completion' | 'on_quiz_pass' | 'manual' | 'none';
+export type QuestionType = 'single_choice' | 'multiple_choice' | 'true_false';
+
+/** Standard error envelope: `{ error, message, details }`; UI switches on `error`. */
+export interface LearnerApiError {
+  error: string;
+  message: string;
+  details?: Record<string, unknown>;
+}
+
+/** List pagination envelope (my-courses, notifications). */
+export interface Pagination {
+  page: number;
+  page_size: number;
+  total: number;
+  total_pages: number;
+}
+
+/** Compact course card used across home + my-courses. */
+export interface CourseCompact {
+  id: string;
+  title: string;
+  slug: string;
+  cover_image_url: string | null;
+  duration_estimate_minutes: number;
+  lesson_count: number;
+}
+
+// ---- §1 Library + home ------------------------------------------------------
+export interface ContinueLearningItem {
+  enrolment_id: string;
+  course: CourseCompact;
+  progress_percent: number;
+  current_lesson: {
+    id: string;
+    title: string;
+    content_type: ContentType;
+    module_title: string;
+  };
+  due_date: string | null;
+  last_accessed_at: string;
+}
+
+export interface DueSoonItem {
+  enrolment_id: string;
+  course: CourseCompact;
+  progress_percent: number;
+  due_date: string;
+  days_until_due: number; // negative = overdue
+  is_overdue: boolean;
+}
+
+export interface RecentlyEnrolledItem {
+  enrolment_id: string;
+  course: CourseCompact;
+  enrolled_at: string;
+}
+
+export interface CompletedItem {
+  enrolment_id: string;
+  course: CourseCompact;
+  completed_at: string;
+  certificate_available: boolean; // always false in M4 (M6 ships certs)
+}
+
+export interface LearnerHomeResponse {
+  continue_learning: ContinueLearningItem[];
+  due_soon: DueSoonItem[];
+  recently_enrolled: RecentlyEnrolledItem[];
+  completed: CompletedItem[];
+}
+
+export interface MyCoursesItem {
+  enrolment_id: string;
+  course: CourseCompact & {
+    short_description: string;
+    category: { id: string; name: string };
+  };
+  status: EnrolmentStatus;
+  progress_percent: number;
+  lessons_completed_count: number;
+  total_required_lessons: number;
+  due_date: string | null;
+  is_overdue: boolean;
+  enrolled_at: string;
+  started_at: string | null;
+  completed_at: string | null;
+  last_accessed_at: string | null;
+}
+
+export interface MyCoursesResponse {
+  data: MyCoursesItem[];
+  pagination: Pagination;
+}
+
+export type MyCoursesSortBy =
+  | 'enrolled_at'
+  | 'last_accessed_at'
+  | 'due_date'
+  | 'progress_percent'
+  | 'title';
+
+export interface MyCoursesQuery {
+  status?: EnrolmentStatus[];
+  is_overdue?: boolean;
+  search?: string;
+  sort_by?: MyCoursesSortBy;
+  sort_dir?: 'asc' | 'desc';
+  page?: number;
+}
+
+// ---- §2 Course shell --------------------------------------------------------
+export interface CourseDetailResponse {
+  enrolment: {
+    id: string;
+    status: EnrolmentStatus;
+    enrolled_at: string;
+    started_at: string | null;
+    due_date: string | null;
+    is_overdue: boolean;
+    progress_percent: number;
+    current_lesson_id: string | null;
+  };
+  course: {
+    id: string;
+    title: string;
+    slug: string;
+    short_description: string;
+    full_description_html: string;
+    cover_image_url: string | null;
+    duration_estimate_minutes: number;
+    drip_mode: DripMode;
+    completion_rule: CompletionRule;
+    certificate_trigger: CertificateTrigger;
+    validity_period_days: number | null;
+    /** Optional — present on the live backend / my-courses; drives the category eyebrow. */
+    category?: { id: string; name: string };
+  };
+  modules: ModuleNode[];
+}
+
+export interface ModuleNode {
+  id: string;
+  title: string;
+  position: number;
+  description: string | null;
+  status: LessonStatus;
+  lessons_completed: number;
+  total_required_lessons: number;
+  completed_at: string | null;
+  lessons: LessonNode[];
+}
+
+export interface LessonNode {
+  id: string;
+  title: string;
+  content_type: ContentType;
+  is_required: boolean;
+  position: number;
+  duration_estimate_minutes: number | null;
+  description: string | null;
+  // Progress state
+  status: LessonStatus;
+  completion_method: CompletionMethod | null;
+  completed_at: string | null;
+  best_score_percent: number | null; // quiz only
+  // Drip state (computed at request time)
+  locked: boolean;
+  lock_reason: LockReason | null;
+  unlock_at: string | null;
+}
+
+// ---- §2 Lesson fetch --------------------------------------------------------
+/** Common lesson shell present on both unlocked + locked responses. */
+export interface LessonMeta {
+  id: string;
+  title: string;
+  content_type: ContentType;
+  is_required: boolean;
+  position: number;
+  duration_estimate_minutes: number | null;
+  description: string | null;
+  module: { id: string; title: string; position: number };
+}
+
+export interface GalleryImage {
+  id: string;
+  storage_url: string;
+  thumbnail_small_url: string;
+  thumbnail_medium_url: string;
+  thumbnail_large_url: string;
+  caption: string | null;
+  position: number;
+}
+
+export interface QuizMeta {
+  id: string;
+  title: string;
+  instructions: string | null;
+  pass_mark_percent: number;
+  max_attempts: number | null; // null = unlimited
+  cooldown_hours: number | null; // live sends null when no cooldown
+  time_limit_minutes: number | null;
+  // Live sends a string enum ('one' | 'all') rather than a count; kept wide.
+  questions_per_screen: number | string;
+  attempts_used: number;
+  last_attempt_passed: boolean | null; // null until the first attempt
+}
+
+// Discriminated union on lesson.content_type (each key present ⇒ that type).
+export type ContentPayload =
+  | { video: { bunny_video_id: string; playback_url: string; duration_seconds: number | null; thumbnail_url: string | null } }
+  | { pdf: { storage_url: string; page_count: number; thumbnail_url: string } }
+  | { text: { content_html: string } }
+  | { audio: { storage_url: string; duration_seconds: number; waveform_peaks: number[] } }
+  | { gallery: { images: GalleryImage[] } }
+  | { youtube: { video_id: string } }
+  | { external_link: { url: string; link_title: string } }
+  | { quiz: QuizMeta };
+
+export type ProgressPayload =
+  | (ProgressBase & { position_seconds: number; max_seen_seconds: number }) // video, audio
+  | (ProgressBase & { last_page: number; max_page_reached: number }) // pdf
+  | (ProgressBase & { scrolled_to_bottom: boolean }) // text
+  | (ProgressBase & { position: number; max_seen: number }) // gallery
+  | (ProgressBase & { max_percent: number }) // youtube
+  | (ProgressBase & { external_link_visited: boolean; link_opened_at: string | null; link_confirmed: boolean }) // external_link
+  | ProgressBase; // quiz (separate flow)
+
+export interface ProgressBase {
+  status: LessonStatus;
+  time_spent_seconds: number;
+  first_accessed_at: string;
+  last_accessed_at: string;
+}
+
+export interface LessonResponse {
+  lesson: LessonMeta;
+  content: ContentPayload;
+  progress: ProgressPayload;
+  navigation: { previous_lesson_id: string | null; next_lesson_id: string | null };
+  locked: false;
+}
+
+export interface LessonLockedResponse {
+  lesson: LessonMeta;
+  locked: true;
+  lock_reason: LockReason;
+  unlock_at: string | null;
+  blocking_lesson: { id: string; title: string } | null;
+  prerequisites: {
+    id: string;
+    title: string;
+    content_type: ContentType;
+    duration_estimate_minutes: number | null;
+    position: number;
+    completed: boolean;
+  }[];
+  prerequisites_progress: { completed: number; total: number };
+}
+
+export type LessonFetchResponse = LessonResponse | LessonLockedResponse;
+
+// ---- §3 Progress mutations --------------------------------------------------
+export interface MarkCompleteBody {
+  method: 'engagement' | 'override';
+}
+
+export interface CompleteResponse {
+  lesson_progress: {
+    lesson_id: string;
+    status: 'completed';
+    completion_method: 'engagement' | 'override';
+    completed_at: string;
+  };
+  module_progress: {
+    module_id: string;
+    lessons_completed: number;
+    total_required_lessons: number;
+    status: LessonStatus;
+  };
+  enrolment: {
+    id: string;
+    progress_percent: number;
+    lessons_completed_count: number;
+    status: 'active' | 'completed';
+  };
+  course_completed: boolean;
+  next_lesson_id: string | null;
+  // Present only when course_completed === true:
+  completed_at?: string;
+  certificate_will_be_available?: boolean;
+}
+
+export type PositionSaveBody =
+  | { position_seconds: number; max_seen_seconds: number; time_spent_delta_seconds: number } // video, audio
+  | { last_page: number; max_page_reached: number; time_spent_delta_seconds: number } // pdf
+  | { position: number; max_seen: number; time_spent_delta_seconds: number } // gallery
+  | { max_percent: number; time_spent_delta_seconds: number } // youtube
+  | { scrolled_to_bottom: boolean; time_spent_delta_seconds: number } // text
+  | { link_opened_at: string; time_spent_delta_seconds: number } // external link, step 1
+  | { link_confirmed: true; time_spent_delta_seconds: number }; // external link, step 2
+
+// ---- §4 Quiz runtime --------------------------------------------------------
+export interface QuestionOption {
+  id: string;
+  option_text: string;
+}
+
+export interface QuestionForAttempt {
+  id: string;
+  question_text: string;
+  question_type: QuestionType;
+  points: number;
+  options: QuestionOption[];
+}
+
+export interface AttemptCore {
+  id: string;
+  quiz_id: string;
+  attempt_number: number;
+  status: 'in_progress' | 'submitted' | 'timed_out';
+  started_at: string;
+  total_questions: number;
+  total_points: number;
+  pass_mark_percent: number;
+  time_limit_minutes: number | null;
+  time_limit_expires_at: string | null;
+}
+
+export interface AttemptStartResponse {
+  attempt: AttemptCore;
+  questions: QuestionForAttempt[];
+}
+
+export type QuestionWithAnswer = QuestionForAttempt & {
+  current_answer: { selected_option_ids: string[] };
+};
+
+export interface AttemptInProgressResponse {
+  attempt: AttemptCore;
+  questions: QuestionWithAnswer[];
+  flagged_question_ids: string[];
+}
+
+export interface AttemptResult {
+  question_id: string;
+  question_text: string;
+  question_type: QuestionType;
+  selected_option_ids: string[];
+  correct_option_ids?: string[]; // gated by show_correct_answers
+  is_correct?: boolean; // gated by show_correct_answers
+  points_earned: number;
+  points_possible: number;
+  explanation?: string; // gated by show_explanations
+}
+
+export interface AttemptResultResponse {
+  attempt: AttemptCore & {
+    status: 'submitted' | 'timed_out';
+    submitted_at: string;
+    score_percent: number;
+    passed: boolean;
+    earned_points: number;
+    time_spent_seconds: number;
+  };
+  results: AttemptResult[];
+}
+
+export type AttemptGetResponse = AttemptInProgressResponse | AttemptResultResponse;
+
+export interface SaveAnswersBody {
+  answers: { question_id: string; selected_option_ids: string[] }[];
+}
+
+export interface FlagBody {
+  question_id: string;
+  flagged: boolean;
+}
+
+export interface FlagResponse {
+  flagged_question_ids: string[];
+}
+
+export type RetryReason = 'passed' | 'max_attempts_reached' | 'cooldown_active' | 'eligible';
+
+export interface RetryInfo {
+  can_retry: boolean;
+  reason: RetryReason;
+  retry_at: string | null;
+  attempts_remaining: number | null;
+}
+
+export interface SubmitResponse {
+  attempt: {
+    id: string;
+    status: 'submitted' | 'timed_out';
+    started_at: string;
+    submitted_at: string;
+    time_spent_seconds: number;
+    score_percent: number;
+    passed: boolean;
+    earned_points: number;
+    total_points: number;
+    pass_mark_percent: number;
+  };
+  results: AttemptResult[];
+  quiz_completion: {
+    lesson_completed: boolean;
+    course_completed: boolean;
+    next_lesson_id: string | null;
+  };
+  retry_info: RetryInfo;
+}
+
+export interface AttemptHistoryItem {
+  id: string;
+  attempt_number: number;
+  status: 'submitted' | 'timed_out' | 'abandoned';
+  started_at: string;
+  submitted_at: string | null;
+  time_spent_seconds: number;
+  score_percent: number | null;
+  passed: boolean | null;
+  is_best: boolean;
+}
+
+export interface AttemptHistorySummary {
+  best_score_percent: number | null;
+  best_attempt_id: string | null;
+  passed_count: number;
+  total_attempts: number;
+  attempts_remaining: number | null; // null = unlimited
+  can_retake: boolean;
+  retake_blocked_reason: 'passed' | 'max_attempts_reached' | 'cooldown_active' | null;
+}
+
+export interface AttemptHistoryResponse {
+  data: AttemptHistoryItem[];
+  summary: AttemptHistorySummary;
+}
+
+// ---- §5 Course completion ---------------------------------------------------
+export interface CompletionSummaryResponse {
+  enrolment: {
+    id: string;
+    course_id: string;
+    course_title: string;
+    enrolled_at: string;
+    completed_at: string;
+    duration_days: number; // ceil((completed - enrolled)/1d), same-day = 1
+  };
+  stats: {
+    lessons_completed: number;
+    total_lessons: number;
+    final_quiz: {
+      quiz_id: string;
+      quiz_title: string;
+      best_score_percent: number;
+      attempt_count: number;
+      passed_at: string;
+    } | null;
+  };
+  certificate: {
+    available: boolean; // false in M4 (M6+ turns on)
+    generated_at: string | null;
+    download_url: string | null;
+    expires_at: string | null;
+  };
+}
+
+// ---- §6 Notifications -------------------------------------------------------
+export type M4EventKey =
+  | 'enrolment_created'
+  | 'due_in_7_days'
+  | 'due_in_2_days'
+  | 'due_today'
+  | 'overdue'
+  | 'course_completed'
+  | 'quiz_passed'
+  | 're_enrolled';
+
+export interface Notification {
+  id: string;
+  event_key: M4EventKey | string;
+  title: string;
+  body: string;
+  icon: string; // Lucide icon name
+  priority: 'low' | 'normal' | 'high';
+  action_url: string;
+  action_label: string;
+  metadata: Record<string, string>;
+  is_read: boolean;
+  read_at: string | null;
+  created_at: string;
+}
+
+export interface NotificationsResponse {
+  data: Notification[];
+  unread_count: number;
+  pagination: Pagination;
+}

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { TENANT, CENTRAL, ACCOUNTS, fillAndSubmitLogin } from './helpers';
+import { TENANT, CENTRAL, ACCOUNTS, fillAndSubmitLogin, expectLibraryHome } from './helpers';
 
 /** No screen may scroll the body horizontally on a phone. */
 async function expectNoHorizontalScroll(page: Page): Promise<void> {
@@ -47,7 +47,7 @@ test.describe('Mobile layout', () => {
     await page.goto(`${TENANT}/login`);
     await fillAndSubmitLogin(page, ACCOUNTS.alice.email, ACCOUNTS.alice.password);
     await expect(page).toHaveURL(`${TENANT}/`);
-    await expect(page.getByRole('heading', { name: "You're signed in" })).toBeVisible();
+    await expectLibraryHome(page);
     await expectNoHorizontalScroll(page);
   });
 });

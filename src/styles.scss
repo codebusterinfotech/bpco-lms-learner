@@ -5,8 +5,21 @@
 @use 'styles/design-tokens';
 @use 'styles/auth';
 @use 'styles/module2';
+@use 'styles/learn/shell';
+@use 'styles/learn/content-types';
+@use 'styles/learn/engagement';
+@use 'styles/learn/lesson-chrome';
+@use 'styles/learn/quiz-runtime';
+@use 'styles/learn/quiz-result';
+@use 'styles/learn/locked';
+@use 'styles/learn/completion';
+@use 'styles/learn/sheets';
+@use 'styles/learn/celebration';
+@use 'styles/learn/states';
+@use 'styles/learn/motion';
 
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 
 html,
 body {

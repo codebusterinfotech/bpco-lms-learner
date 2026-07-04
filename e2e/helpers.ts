@@ -59,7 +59,18 @@ export async function fillAndSubmitLogin(
   await signInButton(page).click();
 }
 
-/** Full happy-path tenant login → lands on the authenticated home shell. */
+/** The library home greeting heading ("Good morning/afternoon/evening, <name>"). */
+export const libraryGreeting = /Good (morning|afternoon|evening)/;
+
+/**
+ * Assert the authenticated learner home (the Module 4 "My Learning" library) is
+ * showing. The greeting `<h1>` is the stable signed-in signal across users.
+ */
+export async function expectLibraryHome(page: Page): Promise<void> {
+  await expect(page.getByRole('heading', { level: 1, name: libraryGreeting })).toBeVisible();
+}
+
+/** Full happy-path tenant login → lands on the authenticated library home. */
 export async function loginTenant(
   page: Page,
   acct: { email: string; password: string } = ACCOUNTS.alice,
@@ -67,13 +78,17 @@ export async function loginTenant(
   await page.goto(`${TENANT}/login`);
   await fillAndSubmitLogin(page, acct.email, acct.password);
   await expect(page).toHaveURL(`${TENANT}/`);
-  await expect(page.getByRole('heading', { name: "You're signed in" })).toBeVisible();
+  await expectLibraryHome(page);
 }
 
-/** Assert the authenticated shell is showing for the given user. */
-export async function expectSignedIn(page: Page, email: string): Promise<void> {
-  await expect(page.getByRole('heading', { name: "You're signed in" })).toBeVisible();
-  await expect(page.getByText(email, { exact: false })).toBeVisible();
+/**
+ * Assert the authenticated learner shell is showing. Module 4 replaced the
+ * placeholder "You're signed in" home with the "My Learning" library, whose
+ * greeting heading is the stable signed-in signal. The `email` arg is kept for
+ * back-compat — the library does not surface the email inline.
+ */
+export async function expectSignedIn(page: Page, _email?: string): Promise<void> {
+  await expectLibraryHome(page);
 }
 
 // --- Module 2 shell / profile helpers --------------------------------------

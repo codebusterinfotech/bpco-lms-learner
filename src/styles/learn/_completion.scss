@@ -1,0 +1,26 @@
+// Module 4 learner tokens — course completion palette (see learner-ui-packet/design-tokens.md §9)
+:root {
+  --completion-hero-bg:       #FFFFFF;
+  --completion-hero-radius:   20px;
+  --completion-hero-shadow:   0 24px 52px rgba(4,71,50,0.32), 0 8px 16px rgba(4,71,50,0.14);
+
+  /* Gold trophy tile */
+  --trophy-tile-bg:           linear-gradient(135deg, #FBBF24 0%, #F59E0B 55%, #D97706 100%);
+  --trophy-tile-fg:           #FFFFFF;
+  --trophy-tile-size:         96px;
+  --trophy-tile-radius:       24px;
+  --trophy-tile-shadow:       0 14px 28px rgba(217,119,6,0.42);
+
+  /* Certificate card */
+  --cert-card-bg:             linear-gradient(135deg, #FFFFFF 0%, #F0FDF4 100%);
+  --cert-card-border:         #6EE7B7;
+  --cert-card-radius:         16px;
+  --cert-card-shadow:         0 14px 30px rgba(4,71,50,0.22), 0 4px 8px rgba(4,71,50,0.10);
+  --cert-icon-bg:             linear-gradient(135deg, #10B981 0%, #047857 100%);
+  --cert-icon-size:           44px;
+  --cert-icon-radius:         11px;
+
+  /* Eyebrow */
+  --completion-eyebrow-fg:    #047857;
+  --completion-eyebrow-tracking: 0.14em;
+}

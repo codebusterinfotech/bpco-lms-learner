@@ -1,0 +1,137 @@
+@if (loading()) {
+  <div class="c-load">
+    <app-skeleton width="100%" height="220px" radius="16px" />
+    <app-skeleton width="100%" height="120px" radius="14px" />
+  </div>
+} @else if (error() || !summary()) {
+  <div class="c-errbox">
+    <p>We couldn't load your completion summary.</p>
+    <a class="c-back-link" [routerLink]="['/courses']">Back to My Courses</a>
+  </div>
+} @else if (summary(); as s) {
+  <!-- ============ Shared: certificate card ============ -->
+  <ng-template #certCard>
+    <div class="cert-card">
+      <span class="cert-ico" [class.cert-ico--ready]="certAvailable()" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="14" rx="2" /><circle cx="12" cy="10" r="2.4" /><path d="M8.5 18l1.5 3 2-1.4 2 1.4 1.5-3" /></svg>
+      </span>
+      <div class="cert-body">
+        <span class="cert-eyebrow">{{ certAvailable() ? 'Your certificate is ready' : 'Compliance record' }}</span>
+        <h3 class="cert-title">{{ certAvailable() ? 'Certificate of completion' : 'Certificate on the way' }}</h3>
+        <p class="cert-copy">
+          {{ certAvailable()
+            ? 'Download the PDF for your records or hand it to compliance — it carries a verification ID you can quote in audit.'
+            : 'Your certificate of completion will be available to download shortly.' }}
+        </p>
+      </div>
+      @if (certAvailable()) {
+        <a class="cert-btn" [href]="certUrl()" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
+          Download certificate
+        </a>
+      } @else {
+        <span class="cert-soon">Coming soon</span>
+      }
+    </div>
+  </ng-template>
+
+  @if (isMobile()) {
+    <!-- ================= MOBILE (immersive celebration) ================= -->
+    <div class="c-mobile">
+      <header class="cm-top">
+        <a class="cm-icon" [routerLink]="['/courses', enrolmentId()]" aria-label="Back">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6" /></svg>
+        </a>
+        <span class="cm-title">Course complete</span>
+        <span class="cm-icon"></span>
+      </header>
+
+      <div class="cm-scroll">
+        <span class="star star--1">★</span><span class="star star--2">★</span><span class="star star--3">★</span><span class="star star--4">★</span>
+        <div class="cm-hero">
+          <span class="trophy" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0z" /><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" /></svg></span>
+          <span class="cm-eyebrow">Course complete</span>
+          <h1 class="cm-course">{{ courseTitle() }}</h1>
+          <p class="cm-date">Completed {{ s.enrolment.completed_at | date: 'd MMM yyyy' }}</p>
+        </div>
+
+        <div class="cm-tiles">
+          <div class="cm-tile"><span class="ct-val">{{ s.enrolment.completed_at | date: 'd MMM yyyy' }}</span><span class="ct-label">Completed on</span></div>
+          <div class="cm-tile"><span class="ct-val">{{ s.enrolment.duration_days }} day{{ s.enrolment.duration_days === 1 ? '' : 's' }}</span><span class="ct-label">Duration</span></div>
+          @if (finalScore() != null) { <div class="cm-tile"><span class="ct-val">{{ finalScore() }}%</span><span class="ct-label">Final score</span></div> }
+          <div class="cm-tile"><span class="ct-val">{{ s.stats.lessons_completed }} of {{ s.stats.total_lessons }}</span><span class="ct-label">Lessons complete</span></div>
+        </div>
+
+        <ng-container [ngTemplateOutlet]="certCard" />
+      </div>
+
+      <div class="cm-foot">
+        <a class="cm-side" [routerLink]="['/courses', enrolmentId()]">‹ Course</a>
+        <a class="cm-primary" routerLink="/">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg>
+          Back to library
+        </a>
+      </div>
+    </div>
+  } @else {
+    <!-- ================= DESKTOP (pane + main) ================= -->
+    <div class="c-desktop">
+      <aside class="c-pane">
+        <a class="c-pane-back" [routerLink]="['/courses', enrolmentId()]">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6" /></svg>Back to my courses
+        </a>
+        <h2 class="c-pane-title">{{ courseTitle() }}</h2>
+        <div class="c-pane-meta">{{ modules().length }} module{{ modules().length === 1 ? '' : 's' }} · {{ totalLessons() }} lesson{{ totalLessons() === 1 ? '' : 's' }} · {{ courseDurationLabel() }}</div>
+        <div class="c-pane-prog"><span class="c-pane-prog-label">Your progress</span><span class="c-pane-prog-frac">Complete</span></div>
+        <div class="c-bar"><span style="width: 100%"></span></div>
+        @if (modules().length) {
+          <app-curriculum-tree [modules]="modules()" [enrolmentId]="enrolmentId()" [currentLessonId]="null" />
+        }
+      </aside>
+
+      <main class="c-main">
+        <nav class="c-crumbs" aria-label="Breadcrumb">
+          <a routerLink="/courses">Courses</a><span>/</span>
+          <a [routerLink]="['/courses', enrolmentId()]">{{ courseTitle() }}</a><span>/</span>
+          <span class="crumb-current">Course complete</span>
+        </nav>
+
+        <div class="c-hero">
+          <span class="star star--1">★</span><span class="star star--2">★</span><span class="star star--3">★</span>
+          <span class="trophy" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0z" /><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" /></svg></span>
+          <span class="c-eyebrow">Course completed</span>
+          <h1 class="c-welldone">Well done, {{ firstName() }}</h1>
+          <p class="c-course">{{ courseTitle() }}</p>
+          <p class="c-submeta">Completed on <b>{{ s.enrolment.completed_at | date: 'd MMMM yyyy' }}</b> · Issued by <b>{{ issuer() }}</b></p>
+        </div>
+
+        <ng-container [ngTemplateOutlet]="certCard" />
+
+        <div class="c-stats">
+          <div class="c-stat"><span class="c-stat-ico c-stat-ico--lessons"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12" /></svg></span><span class="c-stat-val">{{ s.stats.lessons_completed }}</span><span class="c-stat-label">Lessons completed</span></div>
+          @if (finalScore() != null) {
+            <div class="c-stat"><span class="c-stat-ico c-stat-ico--score"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15 9 22 9 16.5 13.5 18.5 21 12 16.5 5.5 21 7.5 13.5 2 9 9 9" /></svg></span><span class="c-stat-val">{{ finalScore() }}%</span><span class="c-stat-label">Final score</span></div>
+          }
+          <div class="c-stat"><span class="c-stat-ico c-stat-ico--time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" /></svg></span><span class="c-stat-val">{{ s.enrolment.duration_days }}d</span><span class="c-stat-label">To complete</span></div>
+        </div>
+
+        <div class="c-verify">
+          <span class="c-verify-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12" /></svg></span>
+          <div class="c-verify-body">
+            <span class="c-verify-title">Verified completion</span>
+            <span class="c-verify-id">{{ s.enrolment.id }}</span>
+          </div>
+          <div class="c-verify-issued">
+            <span class="c-verify-issued-label">Issued to</span>
+            <span class="c-verify-issued-name">{{ fullName() }}</span>
+          </div>
+        </div>
+
+        <a class="c-back-btn" routerLink="/courses">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg>
+          <span><b>Back to my courses</b><em>All done here</em></span>
+        </a>
+      </main>
+    </div>
+  }
+}
