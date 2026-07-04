@@ -91,10 +91,10 @@
           <p class="qr-review-note">Correct answers are not revealed. Only right or wrong per question is shown.</p>
           <div class="qr-grid">
             @for (res of r.results; track res.question_id; let i = $index) {
-              <div class="qr-tile" [class.qr-tile--right]="res.is_correct" [class.qr-tile--wrong]="!res.is_correct && res.selected_option_ids.length" [class.qr-tile--skip]="!res.selected_option_ids.length">
+              <div class="qr-tile" [class.qr-tile--right]="isCorrect(res)" [class.qr-tile--wrong]="!isCorrect(res) && res.selected_option_ids.length" [class.qr-tile--skip]="!res.selected_option_ids.length">
                 <span class="qr-tile-q">Q{{ i + 1 }}</span>
                 <span class="qr-tile-ico" aria-hidden="true">
-                  @if (res.is_correct) { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12" /></svg> }
+                  @if (isCorrect(res)) { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12" /></svg> }
                   @else if (res.selected_option_ids.length) { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg> }
                   @else { — }
                 </span>
@@ -148,6 +148,15 @@
                 <p class="qr-side-body">You've used every attempt. Your best score of {{ bestScorePercent() ?? r.attempt.score_percent }}% has been recorded on your course completion.</p>
               </div>
             }
+          } @else if (alreadyPassed()) {
+            <!-- Failed this attempt, but already cleared the quiz earlier — the best
+                 passing score stands, so the lesson/course stays complete. -->
+            <div class="qr-side-card">
+              <span class="qr-side-eyebrow">Already passed</span>
+              <p class="qr-side-strong">Best score {{ bestScorePercent() }}%</p>
+              <p class="qr-side-body">This attempt scored lower, but your best score already meets the {{ r.attempt.pass_mark_percent }}% pass mark — this lesson stays complete.</p>
+              <a class="qr-secondary" [routerLink]="['/courses', enrolmentId()]">Back to course</a>
+            </div>
           } @else if (r.retry_info.can_retry) {
             <!-- L12c: failed, retake available -->
             <div class="qr-side-card">

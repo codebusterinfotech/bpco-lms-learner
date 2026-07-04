@@ -7,6 +7,7 @@ import { CurriculumTreeComponent } from '../course/curriculum-tree.component';
 import { LearnerApiClient } from '../data/learner-api.client';
 import type {
   AttemptCore,
+  AttemptResult,
   CourseDetailResponse,
   ModuleNode,
   QuestionForAttempt,
@@ -139,13 +140,32 @@ export class QuizComponent {
   protected readonly retryAttemptsRemaining = computed(() => this.result()?.retry_info.attempts_remaining ?? null);
 
   // ---- result stats ---------------------------------------------------------
-  protected readonly correctCount = computed(() => this.result()?.results.filter((r) => r.is_correct).length ?? 0);
+  /**
+   * Whether a question was answered correctly. `is_correct` is only sent when the
+   * quiz reveals answers (show_correct_answers); when it's withheld the live API
+   * still returns points_earned/points_possible, so derive right/wrong from those
+   * — otherwise every answered question reads as "incorrect" even when the score
+   * says otherwise (a real 33% attempt was showing "0 correct / 3 incorrect").
+   */
+  protected isCorrect(r: AttemptResult): boolean {
+    if (typeof r.is_correct === 'boolean') return r.is_correct;
+    return r.points_possible > 0 && r.points_earned >= r.points_possible;
+  }
+  protected readonly correctCount = computed(() => this.result()?.results.filter((r) => this.isCorrect(r)).length ?? 0);
   protected readonly incorrectCount = computed(
-    () => this.result()?.results.filter((r) => !r.is_correct && r.selected_option_ids.length > 0).length ?? 0,
+    () => this.result()?.results.filter((r) => !this.isCorrect(r) && r.selected_option_ids.length > 0).length ?? 0,
   );
   protected readonly skippedCount = computed(
     () => this.result()?.results.filter((r) => r.selected_option_ids.length === 0).length ?? 0,
   );
+  /** The learner already cleared this quiz on an earlier attempt (best score meets
+   *  the pass mark). A lower retake must not then claim the course is incomplete —
+   *  the best passing score still stands and the lesson stays complete. */
+  protected readonly alreadyPassed = computed(() => {
+    const best = this.bestScorePercent();
+    const mark = this.result()?.attempt.pass_mark_percent;
+    return best != null && mark != null && best >= mark;
+  });
 
   constructor() {
     if (typeof window !== 'undefined' && window.matchMedia) {
