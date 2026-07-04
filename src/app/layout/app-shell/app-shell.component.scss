@@ -99,13 +99,12 @@
   color: var(--color-text);
 }
 .side-link.is-active {
-  /* Active nav = --color-tenant-brand per the mockups' locked "BRAND TOKEN MODEL"
-     (M3 lock): active nav / CTAs / progress adopt the tenant's brand colour (default
-     #EA580C orange, overridable per tenant). design-tokens §1's "orange active-state
-     indicator throughout" describes the default, untenanted appearance. */
-  background: var(--color-tenant-brand-soft);
+  /* Active nav = SOLID tenant-brand fill with white text per the L01 mockup
+     (.nav-item--active is a solid brand pill, not a soft tint + left border).
+     Tenant-aware: default #EA580C orange, blue for a blue tenant, etc. */
+  background: var(--color-tenant-brand);
   border-left-color: var(--color-tenant-brand);
-  color: var(--color-tenant-brand-hover);
+  color: #fff;
   font-weight: var(--weight-semibold);
 }
 .side-icon {

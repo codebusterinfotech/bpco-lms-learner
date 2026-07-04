@@ -51,3 +51,6 @@ Thumbs.db
 
 # scratch screenshots occasionally saved at repo root during QA
 /*.png
+
+# Handover packets staged for QA (not part of the app)
+.qa-packets/

@@ -43,11 +43,24 @@ interface ExternalLinkContent { url: string; link_title: string }
         </div>
       }
 
-      <label class="ext-confirm" [class.is-disabled]="!opened()">
-        <input type="checkbox" [checked]="confirmed()" [disabled]="!opened()" (change)="onConfirm($event)" />
-        <span>I've opened and reviewed this resource</span>
-      </label>
-      @if (!opened()) { <p class="ext-hint">Open the resource first to confirm.</p> }
+      @if (!confirmed()) {
+        <div class="ext-confirm-card" [class.is-disabled]="!opened()">
+          <h4 class="ext-confirm-q">Have you finished reviewing this resource?</h4>
+          <p class="ext-confirm-help">Confirming lets us record your engagement with this lesson.</p>
+          <button type="button" class="ext-confirm-btn" [disabled]="!opened()" (click)="onConfirm()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+            Yes, I have reviewed it
+          </button>
+          @if (!opened()) { <p class="ext-hint">Open the resource first to confirm.</p> }
+        </div>
+      } @else {
+        <div class="ext-reviewed">
+          <span class="ext-reviewed-tick" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2"><polyline points="20 6 9 17 4 12" /></svg>
+          </span>
+          <span>Reviewed — you can mark this lesson complete.</span>
+        </div>
+      }
     </div>
   `,
   styles: [
@@ -60,8 +73,15 @@ interface ExternalLinkContent { url: string; link_title: string }
       .ext-title { font-size: 1.05rem; font-weight: 700; color: var(--text, #0f172a); margin-top: 2px; }
       .ext-url { font-size: 0.8rem; color: var(--text-muted, #64748b); }
       .ext-open { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: var(--space-4); padding: 13px; background: var(--brand, #ea580c); color: #fff; font-weight: 700; border-radius: 10px; box-shadow: var(--shadow-brand); svg { width: 18px; height: 18px; } }
-      .ext-confirm { display: flex; align-items: center; gap: 10px; margin-top: var(--space-5); padding: 14px 16px; border: 1px solid var(--border, #ece5d8); border-radius: 12px; cursor: pointer; font-size: 0.9rem; font-weight: 600; color: var(--text, #0f172a); input { width: 18px; height: 18px; accent-color: var(--brand, #ea580c); } &.is-disabled { opacity: 0.55; cursor: not-allowed; } }
-      .ext-hint { margin-top: 8px; font-size: 0.78rem; color: var(--text-soft, #94a3b8); text-align: center; }
+      /* Confirm prompt (L09/M09): a dashed brand-tinted card with a question, help
+         text and a filled orange "Yes, I have reviewed it" CTA — not a checkbox. */
+      .ext-confirm-card { margin-top: var(--space-5); padding: 20px; text-align: center; background: var(--brand-bg, #fff1da); border: 1.5px dashed color-mix(in srgb, var(--brand, #ea580c) 45%, #fff); border-radius: 14px; &.is-disabled { opacity: 0.6; } }
+      .ext-confirm-q { font-size: 0.95rem; font-weight: 700; color: var(--text, #0f172a); }
+      .ext-confirm-help { margin-top: 4px; font-size: 0.8rem; color: var(--text-muted, #64748b); }
+      .ext-confirm-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; padding: 12px 22px; background: var(--brand, #ea580c); color: #fff; font-weight: 700; font-size: 0.9rem; border: none; border-radius: 10px; cursor: pointer; box-shadow: var(--shadow-brand); svg { width: 17px; height: 17px; } &:disabled { background: color-mix(in srgb, var(--brand, #ea580c) 42%, #fff); cursor: not-allowed; box-shadow: none; } &:hover:not(:disabled) { background: var(--brand-dark, #c2410c); } }
+      .ext-hint { margin-top: 10px; font-size: 0.78rem; color: var(--text-soft, #94a3b8); }
+      .ext-reviewed { display: flex; align-items: center; gap: 10px; justify-content: center; margin-top: var(--space-5); padding: 14px 16px; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 12px; font-size: 0.9rem; font-weight: 600; color: #047857; }
+      .ext-reviewed-tick { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; background: #10b981; color: #fff; display: grid; place-items: center; svg { width: 13px; height: 13px; } }
       /* Green "opened in a new tab" strip (L09/M09), shown once the link is opened. */
       .ext-opened { display: flex; align-items: center; gap: 12px; margin-top: var(--space-4); padding: 10px 12px; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 9px; }
       .ext-opened-tick { flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%; background: #10b981; color: #fff; display: grid; place-items: center; svg { width: 12px; height: 12px; } }
@@ -118,11 +138,11 @@ export class ExternalLinkViewerComponent {
     this.emitEngagement(); // opened → 50%
     this.positionSave.emit({ link_opened_at: now, time_spent_delta_seconds: 1 });
   }
-  protected onConfirm(e: Event): void {
-    const checked = (e.target as HTMLInputElement).checked;
-    this.confirmed.set(checked);
-    this.emitEngagement(); // confirmed → 100%, unchecked but still opened → 50%
-    if (checked) this.positionSave.emit({ link_confirmed: true, time_spent_delta_seconds: 1 });
+  protected onConfirm(): void {
+    if (!this.opened()) return; // CTA is disabled until opened; guard anyway
+    this.confirmed.set(true);
+    this.emitEngagement(); // confirmed → 100%
+    this.positionSave.emit({ link_confirmed: true, time_spent_delta_seconds: 1 });
   }
 
   /** Two-step engagement (design-tokens link_opened_and_confirmed): 0 → 50 (opened) → 100 (confirmed). */
