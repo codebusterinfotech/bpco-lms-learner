@@ -5,18 +5,37 @@ import type { PositionSaveBody, ProgressPayload } from '../../models/learner.mod
 interface AudioContent { storage_url: string; duration_seconds: number; waveform_peaks: number[] }
 
 /**
- * Audio/podcast viewer (L06 / M06). Simulated player with a waveform scrubber;
- * play advances position in real time and engagement = max_seen / duration (85%).
- * Transport controls (skip ±15s, playback speed, volume, fullscreen) drive the
- * simulated playhead — no real <audio> decoding. The purple gradient is the
- * fixed audio content-type identity (design-tokens §3.2), NOT the tenant brand;
- * controls are white / translucent-white to stay legible on it.
+ * Audio/podcast viewer (L06 / M06). Real playback via a hidden <audio> element
+ * decoding the same-origin, authed media URL (/api/v1/media/audio/…): the session
+ * cookie rides along automatically, so NO crossorigin attribute (adding it would
+ * force an anonymous, CORS-gated request and break the media). The whole UI is
+ * driven off the element's events — play/pause, timeupdate, loadedmetadata,
+ * ended, error — and engagement = max_seen / duration. The backend ships
+ * duration_seconds:null and waveform_peaks:[], so duration is taken from the
+ * element (the source of truth) and the scrubber is a deterministic, full-width
+ * synthetic waveform. The purple gradient is the fixed audio content-type
+ * identity (design-tokens §3.2), NOT the tenant brand; controls are white /
+ * translucent-white to stay legible on it.
  */
 @Component({
   selector: 'app-audio-viewer',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div #card class="aud" [class.aud--fs]="isFullscreen()">
+      <!-- Same-origin authed media: cookies are sent automatically; DO NOT add crossorigin. -->
+      <audio
+        #media
+        class="aud-media"
+        preload="metadata"
+        [src]="content().storage_url"
+        (loadedmetadata)="onLoadedMetadata()"
+        (timeupdate)="onTimeUpdate()"
+        (play)="onPlay()"
+        (pause)="onPause()"
+        (ended)="onEnded()"
+        (error)="onError()"
+      ></audio>
+
       <div class="aud-head">
         <div class="aud-art" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><line x1="12" y1="19" x2="12" y2="23" /><line x1="8" y1="23" x2="16" y2="23" /></svg>
@@ -43,13 +62,17 @@ interface AudioContent { storage_url: string; duration_seconds: number; waveform
         <span>{{ clock(duration()) }}</span>
       </div>
 
+      @if (error()) {
+        <p class="aud-error" role="alert">We couldn't load this audio.</p>
+      }
+
       <div class="aud-controls">
-        <button type="button" class="aud-ctrl aud-ctrl--skip" (click)="skip(-15)" aria-label="Skip back 15 seconds">
+        <button type="button" class="aud-ctrl aud-ctrl--skip" (click)="skip(-15)" [disabled]="error()" aria-label="Skip back 15 seconds">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10" /><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" /></svg>
           15
         </button>
 
-        <button type="button" class="aud-play" (click)="toggle()" [attr.aria-label]="playing() ? 'Pause' : 'Play'">
+        <button type="button" class="aud-play" (click)="toggle()" [disabled]="error()" [attr.aria-label]="playing() ? 'Pause' : 'Play'">
           @if (playing()) {
             <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
           } @else {
@@ -57,7 +80,7 @@ interface AudioContent { storage_url: string; duration_seconds: number; waveform
           }
         </button>
 
-        <button type="button" class="aud-ctrl aud-ctrl--skip" (click)="skip(15)" aria-label="Skip forward 15 seconds">
+        <button type="button" class="aud-ctrl aud-ctrl--skip" (click)="skip(15)" [disabled]="error()" aria-label="Skip forward 15 seconds">
           15
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" /></svg>
         </button>
@@ -97,6 +120,9 @@ interface AudioContent { storage_url: string; duration_seconds: number; waveform
       .aud { position: relative; overflow: hidden; margin: 0 auto; padding: var(--space-7, 28px) var(--space-6, 28px) var(--space-6, 24px); color: #fff; border-radius: 14px; background: linear-gradient(135deg, #6b21a8 0%, #7c3aed 50%, #a855f7 100%); box-shadow: 0 16px 40px rgba(107, 33, 168, 0.28); }
       .aud::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 15% 20%, rgba(255, 255, 255, 0.15), transparent 55%), radial-gradient(circle at 85% 100%, rgba(255, 255, 255, 0.08), transparent 50%); }
       .aud > * { position: relative; }
+      /* The real <audio> is hidden — it is a decode/transport surface only; the UI
+         is the purple card. (display:none keeps it fully functional for playback.) */
+      .aud-media { display: none; }
       /* Fullscreen fallback (class mirrors the Fullscreen API state). */
       .aud--fs { display: flex; flex-direction: column; justify-content: center; height: 100vh; border-radius: 0; padding: 6vh 8vw; }
 
@@ -107,12 +133,17 @@ interface AudioContent { storage_url: string; duration_seconds: number; waveform
       .aud-eyebrow { font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: rgba(255, 255, 255, 0.75); margin-bottom: 0.4375rem; }
       .aud-title { font-size: 1.25rem; font-weight: 800; line-height: 1.3; letter-spacing: -0.01em; color: #fff; }
 
+      /* Full-width waveform: bars flex to fill the container edge-to-edge (no
+         max-width cap — a short/empty peak list must not leave half the track blank). */
       .wave { display: flex; align-items: center; gap: 3px; height: 56px; margin: 0 0 0.625rem; padding: 0 0.125rem; cursor: pointer; touch-action: none; }
-      .bar { flex: 1; min-width: 2px; max-width: 5px; border-radius: 2px; background: rgba(255, 255, 255, 0.28); transition: background 120ms; }
+      .bar { flex: 1 1 0; min-width: 2px; border-radius: 2px; background: rgba(255, 255, 255, 0.28); transition: background 120ms; }
       .bar--on { background: #fff; }
       .bar--play { background: #fff; box-shadow: 0 0 10px rgba(255, 255, 255, 0.85); }
 
       .aud-times { display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; font-weight: 600; color: rgba(255, 255, 255, 0.8); font-variant-numeric: tabular-nums; margin-bottom: var(--space-5, 18px); }
+
+      /* Subtle inline load-failure note (keeps the purple identity card intact). */
+      .aud-error { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 var(--space-5, 18px); font-size: 0.8125rem; font-weight: 600; color: rgba(255, 255, 255, 0.92); background: rgba(0, 0, 0, 0.18); border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 8px; padding: 0.5rem 0.75rem; }
 
       .aud-controls { display: flex; align-items: center; gap: 0.4375rem; }
       .aud-ctrl { background: transparent; border: none; color: rgba(255, 255, 255, 0.85); cursor: pointer; padding: 0.5rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; }
@@ -124,6 +155,10 @@ interface AudioContent { storage_url: string; duration_seconds: number; waveform
       .aud-play { width: 52px; height: 52px; border-radius: 50%; background: #fff; color: #7c3aed; border: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28); margin: 0 0.375rem; transition: transform 150ms; }
       .aud-play:hover { transform: scale(1.06); }
       .aud-play svg { width: 22px; height: 22px; }
+      /* Disabled transport when the media failed to load. */
+      .aud-ctrl:disabled, .aud-play:disabled { opacity: 0.45; cursor: not-allowed; }
+      .aud-ctrl:disabled:hover { background: transparent; }
+      .aud-play:disabled:hover { transform: none; }
 
       .aud-spacer { flex: 1; }
 
@@ -157,35 +192,54 @@ export class AudioViewerComponent {
 
   private readonly destroyRef = inject(DestroyRef);
   private readonly card = viewChild.required<ElementRef<HTMLElement>>('card');
+  private readonly media = viewChild<ElementRef<HTMLAudioElement>>('media');
 
   protected readonly current = signal(0);
   protected readonly maxSeen = signal(0);
   protected readonly playing = signal(false);
   protected readonly isFullscreen = signal(false);
+  protected readonly error = signal(false);
+  // Real element duration (source of truth — the backend sends duration_seconds:null).
+  private readonly realDuration = signal(0);
 
-  // Playback speed cycles through these multipliers; multiplies the sim tick rate.
+  // Playback speed cycles through these multipliers; applied to media.playbackRate.
   private readonly speeds = [1, 1.25, 1.5, 2];
   protected readonly speed = signal(1);
   protected readonly speedLabel = computed(() => `${this.speed()}x`);
 
-  // Volume is cosmetic for the simulated player (no real audio), but fully wired.
   protected readonly volume = signal(0.8);
   protected readonly muted = signal(false);
   protected readonly isMuted = computed(() => this.muted() || this.volume() === 0);
   protected readonly volPct = computed(() => (this.muted() ? 0 : Math.round(this.volume() * 100)));
 
-  private timer: ReturnType<typeof setInterval> | null = null;
+  // Guards the one-time playhead seed from saved progress (see the effect below).
+  private seeded = false;
 
-  protected readonly duration = computed(() => this.content().duration_seconds || 1);
+  // Element duration wins; fall back to the (usually null) backend value, then 1
+  // so the clock/percent math never divides by zero before metadata arrives.
+  protected readonly duration = computed(() => this.realDuration() || this.content().duration_seconds || 1);
   protected readonly pct = computed(() => Math.min(100, (this.current() / this.duration()) * 100));
   protected readonly pctSeen = computed(() => Math.round((this.maxSeen() / this.duration()) * 100));
+  // Real peaks are usually empty on live data, so synthesize a FULL-WIDTH,
+  // deterministic bar set (fixed pattern by index — computed once, memoized by the
+  // computed; NOT Math.random, which would jitter every render). Real peaks, when
+  // present, are used verbatim.
   protected readonly bars = computed(() => {
     const peaks = this.content().waveform_peaks;
-    return peaks.length ? peaks : Array.from({ length: 48 }, (_, i) => 0.3 + 0.5 * Math.abs(Math.sin(i)));
+    if (peaks.length) return peaks;
+    const N = 64;
+    return Array.from({ length: N }, (_, i) => {
+      const v = 0.55 + 0.28 * Math.sin(i * 0.45) + 0.14 * Math.sin(i * 0.17 + 1.3) + 0.08 * Math.sin(i * 0.91 + 0.5);
+      return Math.max(0.12, Math.min(1, v));
+    });
   });
   protected readonly playIndex = computed(() =>
     Math.min(this.bars().length - 1, Math.floor((this.pct() / 100) * this.bars().length)),
   );
+
+  private mediaEl(): HTMLAudioElement | null {
+    return this.media()?.nativeElement ?? null;
+  }
 
   private readonly onFsChange = (): void => {
     const doc = document as Document & { webkitFullscreenElement?: Element | null };
@@ -193,66 +247,129 @@ export class AudioViewerComponent {
   };
 
   constructor() {
-    // Seed playhead/max-seen from saved progress. emit() reads maxSeen()/duration(),
-    // so it MUST be untracked — else seeking/skipping (writes current()/maxSeen())
-    // would re-trigger this effect and snap the playhead back to the saved position.
+    // Seed engagement + playhead from saved progress. The playhead seek is deferred
+    // until metadata is ready (realDuration set) so the seek target is valid; it runs
+    // exactly once (`seeded`). emit() reads maxSeen()/duration(), so ALL reads/writes
+    // stay inside untracked() — the effect must depend ONLY on progress()/realDuration()
+    // or seeking/timeupdate (which write current()/maxSeen()) would re-trigger it and
+    // snap the playhead back to the saved position.
     effect(() => {
       const p = this.progress();
-      if (p && 'max_seen_seconds' in p) {
-        this.current.set(p.position_seconds ?? 0);
-        this.maxSeen.set(p.max_seen_seconds ?? 0);
-        untracked(() => this.emit());
+      const ready = this.realDuration() > 0;
+      if (!p || !('max_seen_seconds' in p)) return;
+      untracked(() => {
+        this.maxSeen.set(Math.max(this.maxSeen(), p.max_seen_seconds ?? 0));
+        if (ready && !this.seeded) {
+          this.seeded = true;
+          const pos = p.position_seconds ?? 0;
+          this.current.set(pos);
+          const el = this.mediaEl();
+          if (el) { try { el.currentTime = pos; } catch { /* seek before seekable */ } }
+        }
+        this.emit();
+      });
+    });
+    if (typeof document !== 'undefined') {
+      document.addEventListener('fullscreenchange', this.onFsChange);
+      document.addEventListener('webkitfullscreenchange', this.onFsChange as EventListener);
+      this.destroyRef.onDestroy(() => {
+        document.removeEventListener('fullscreenchange', this.onFsChange);
+        document.removeEventListener('webkitfullscreenchange', this.onFsChange as EventListener);
+      });
+    }
+  }
+
+  // ---- Transport (all state derives from the element's events) ----------------
+  protected toggle(): void {
+    const el = this.mediaEl();
+    if (!el || this.error()) return;
+    if (el.paused) {
+      // play() rejects when the browser blocks autoplay; fall back to a paused
+      // state (the 'play' event never fires, so `playing` correctly stays false).
+      const started = el.play();
+      if (started && typeof started.then === 'function') {
+        started.catch(() => this.playing.set(false));
       }
-    });
-    document.addEventListener('fullscreenchange', this.onFsChange);
-    document.addEventListener('webkitfullscreenchange', this.onFsChange as EventListener);
-    this.destroyRef.onDestroy(() => {
-      this.clear();
-      document.removeEventListener('fullscreenchange', this.onFsChange);
-      document.removeEventListener('webkitfullscreenchange', this.onFsChange as EventListener);
-    });
+    } else {
+      el.pause();
+    }
   }
 
-  protected toggle(): void { this.playing() ? this.clear() : this.play(); }
-  private play(): void {
-    if (this.timer) return;
-    this.playing.set(true);
-    // Tick advances by the current speed multiplier so faster speeds visibly move
-    // the playhead faster (speed read live each tick — changing it needs no restart).
-    this.timer = setInterval(() => {
-      const n = Math.min(this.duration(), this.current() + this.speed());
-      this.current.set(n);
-      if (n > this.maxSeen()) this.maxSeen.set(n);
-      this.emit();
-      if (n >= this.duration()) this.clear();
-    }, 1000);
-  }
-  private clear(): void {
-    this.playing.set(false);
-    if (this.timer) { clearInterval(this.timer); this.timer = null; }
+  protected onLoadedMetadata(): void {
+    const el = this.mediaEl();
+    if (!el) return;
+    this.error.set(false);
+    if (Number.isFinite(el.duration) && el.duration > 0) this.realDuration.set(el.duration);
+    // Push the current UI state onto the freshly-ready element.
+    el.volume = this.volume();
+    el.muted = this.muted();
+    el.playbackRate = this.speed();
   }
 
-  /** Skip ±delta seconds, clamped to [0, duration]. */
-  protected skip(delta: number): void {
-    const t = Math.max(0, Math.min(this.duration(), this.current() + delta));
+  protected onTimeUpdate(): void {
+    const el = this.mediaEl();
+    if (!el) return;
+    const t = el.currentTime;
     this.current.set(t);
     if (t > this.maxSeen()) this.maxSeen.set(t);
     this.emit();
-    this.positionSave.emit({ position_seconds: Math.round(t), max_seen_seconds: Math.round(this.maxSeen()), time_spent_delta_seconds: 1 });
+  }
+
+  protected onPlay(): void { this.playing.set(true); }
+
+  protected onPause(): void {
+    this.playing.set(false);
+    this.savePosition(1);
+  }
+
+  protected onEnded(): void {
+    this.playing.set(false);
+    const d = this.duration();
+    this.current.set(d);
+    this.maxSeen.set(d);
+    this.emit();
+    this.savePosition(1);
+  }
+
+  protected onError(): void {
+    this.error.set(true);
+    this.playing.set(false);
+  }
+
+  /** Skip ±delta seconds, clamped to [0, duration]; timeupdate then flows the UI. */
+  protected skip(delta: number): void {
+    const el = this.mediaEl();
+    if (!el || this.error()) return;
+    const t = Math.max(0, Math.min(this.duration(), el.currentTime + delta));
+    el.currentTime = t;
+    this.current.set(t);
+    if (t > this.maxSeen()) this.maxSeen.set(t);
+    this.emit();
+    this.savePosition(1);
   }
 
   protected cycleSpeed(): void {
     const i = this.speeds.indexOf(this.speed());
-    this.speed.set(this.speeds[(i + 1) % this.speeds.length]);
+    const next = this.speeds[(i + 1) % this.speeds.length];
+    this.speed.set(next);
+    const el = this.mediaEl();
+    if (el) el.playbackRate = next;
   }
 
-  protected toggleMute(): void { this.muted.update((m) => !m); }
+  protected toggleMute(): void {
+    this.muted.update((m) => !m);
+    const el = this.mediaEl();
+    if (el) el.muted = this.muted();
+  }
+
   protected onVolume(e: PointerEvent): void {
     const el = e.currentTarget as HTMLElement;
     const r = el.getBoundingClientRect();
     const v = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
     this.volume.set(v);
     this.muted.set(v === 0);
+    const audio = this.mediaEl();
+    if (audio) { audio.volume = v; audio.muted = v === 0; }
   }
 
   protected toggleFullscreen(): void {
@@ -273,16 +390,28 @@ export class AudioViewerComponent {
   }
 
   protected onSeek(e: PointerEvent): void {
-    const el = e.currentTarget as HTMLElement;
-    const r = el.getBoundingClientRect();
-    const t = Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * this.duration());
+    const el = this.mediaEl();
+    if (!el || this.error()) return;
+    const track = e.currentTarget as HTMLElement;
+    const r = track.getBoundingClientRect();
+    const t = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * this.duration();
+    el.currentTime = t;
     this.current.set(t);
     if (t > this.maxSeen()) this.maxSeen.set(t);
     this.emit();
-    this.positionSave.emit({ position_seconds: t, max_seen_seconds: this.maxSeen(), time_spent_delta_seconds: 3 });
+    this.savePosition(3);
   }
 
   private emit(): void { this.engagementChange.emit((this.maxSeen() / this.duration()) * 100); }
+
+  private savePosition(delta: number): void {
+    this.positionSave.emit({
+      position_seconds: Math.round(this.current()),
+      max_seen_seconds: Math.round(this.maxSeen()),
+      time_spent_delta_seconds: delta,
+    });
+  }
+
   protected clock(s: number): string {
     const m = Math.floor(s / 60);
     return `${m}:${Math.floor(s % 60).toString().padStart(2, '0')}`;

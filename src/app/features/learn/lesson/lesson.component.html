@@ -305,6 +305,7 @@
   @if (drawerOpen()) {
     <div class="ov-backdrop" (click)="closeDrawer()"></div>
     <div class="ov-drawer" role="dialog" aria-label="Course curriculum">
+      <div class="ov-drawer-grip"></div>
       <div class="ov-drawer-head">
         <span class="ov-drawer-title">{{ courseTitle() }}</span>
         <button type="button" class="ov-close" (click)="closeDrawer()" aria-label="Close">

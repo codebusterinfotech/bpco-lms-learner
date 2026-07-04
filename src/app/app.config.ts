@@ -1,10 +1,15 @@
 import {
   ApplicationConfig,
+  ErrorHandler,
   inject,
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
-import { provideRouter, withInMemoryScrolling } from '@angular/router';
+import {
+  provideRouter,
+  withInMemoryScrolling,
+  withNavigationErrorHandler,
+} from '@angular/router';
 import {
   provideHttpClient,
   withFetch,
@@ -19,6 +24,10 @@ import { tokenInterceptor } from './core/auth/token.interceptor';
 import { errorInterceptor } from './core/api/error.interceptor';
 import { mockApiInterceptor } from './core/api/mock/mock-api.interceptor';
 import { AuthService } from './core/auth/auth.service';
+import {
+  ChunkReloadErrorHandler,
+  maybeReloadForChunkError,
+} from './core/chunk-reload.error-handler';
 import { environment } from '../environments/environment';
 
 export const appConfig: ApplicationConfig = {
@@ -27,7 +36,14 @@ export const appConfig: ApplicationConfig = {
     provideRouter(
       routes,
       withInMemoryScrolling({ scrollPositionRestoration: 'top' }),
+      // A loadComponent() failure after a deploy (old hashed chunk 404s) surfaces
+      // here — auto-reload once to fetch the fresh bundle (loop-guarded).
+      withNavigationErrorHandler((e) => {
+        maybeReloadForChunkError(e.error);
+      }),
     ),
+    // Recover from stale lazy-chunk errors thrown outside navigation too.
+    { provide: ErrorHandler, useClass: ChunkReloadErrorHandler },
     // Cookie-based auth → every request sends credentials (token.interceptor).
     // The dev-only mockApiInterceptor is registered LAST (nearest the backend)
     // so the real token/error interceptors still wrap its responses; it is

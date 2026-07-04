@@ -1,27 +1,33 @@
 // src/app/features/learn/lesson/viewers/pdf-viewer.component.ts
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import type { PositionSaveBody, ProgressPayload } from '../../models/learner.models';
+import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
+
+/** Whole `pdfjs-dist` module surface, resolved from the dynamic import. */
+type Pdfjs = Awaited<typeof import('pdfjs-dist')>;
 
 interface PdfContent { storage_url: string; page_count: number; thumbnail_url: string }
 
 const ZOOM_MIN = 50;
 const ZOOM_MAX = 200;
 const ZOOM_STEP = 25;
-const PAGE_BASE_WIDTH = 460; // px at 100% (matches L04 mockup .pdf-page)
+const PAGE_BASE_WIDTH = 460; // CSS px at 100% zoom (matches L04 mockup .pdf-page)
+const DPR_CAP = 2; // cap devicePixelRatio so huge/retina pages don't blow up canvas memory
 
 /**
  * PDF/document viewer (L04 desktop / M04 mobile). Paged navigation; engagement =
  * max_page_reached / page_count and must hit 100% (reach the last page) to mark
  * complete.
  *
- * There is no real PDF rendering engine here (no pdf.js dependency): the page is a
- * simulated placeholder tile. The L04 toolbar is adapted cosmetically on top of it.
- * Genuinely functional controls: prev/next paging (drives engagement), Download
- * (anchor to storage_url) and Fullscreen (Fullscreen API on the viewer container,
- * with a fixed-overlay CSS fallback). Zoom (50–200%) and Fit-to-width visibly
- * resize the placeholder tile but do not affect a real render. Mobile (<=767px)
- * collapses to the M04 treatment: a floating page pill + floating fullscreen
- * button only (no zoom/fit/download row).
+ * The current page is rendered for real with pdf.js (pdfjs-dist), drawn to a
+ * <canvas> at devicePixelRatio for crispness. pdf.js is loaded via a dynamic
+ * import() so it stays out of the lesson bundle for non-PDF lessons, and the
+ * document is fetched same-origin behind the authed media API (withCredentials
+ * sends the session cookie). Zoom (50–200%) and Fit-to-width genuinely re-scale
+ * the render; Download (anchor to storage_url) and Fullscreen (Fullscreen API on
+ * the viewer container, with a fixed-overlay CSS fallback) behave as before. On
+ * mobile (<=767px) the toolbar collapses to the M04 treatment — a floating page
+ * pill + floating fullscreen button — and the page always renders fit-to-width.
  */
 @Component({
   selector: 'app-pdf-viewer',
@@ -73,31 +79,34 @@ const PAGE_BASE_WIDTH = 460; // px at 100% (matches L04 mockup .pdf-page)
         </button>
       </div>
 
-      <!-- ===== STAGE (placeholder pages) ===== -->
+      <!-- ===== STAGE (real pdf.js canvas) ===== -->
       <div class="pdf-stage">
-        <div class="pdf-scroll">
-          <div class="page" [style.--pw]="pageWidth()">
+        <div class="pdf-scroll" #scroll>
+          <div class="pdf-doc" [class.pdf-doc--hidden]="errored()">
+            <canvas #canvas class="pdf-canvas"></canvas>
             <span class="page__badge">{{ page() }}</span>
-            <div class="ln ln--title"></div>
-            <div class="ln ln--full"></div>
-            <div class="ln ln--full"></div>
-            <div class="ln ln--85"></div>
-            <div class="ln ln--gap"></div>
-            <div class="ln ln--h2"></div>
-            <div class="ln ln--full"></div>
-            <div class="ln ln--95"></div>
-            <div class="ln ln--full"></div>
-            <div class="ln ln--65"></div>
-            <div class="ln ln--gap"></div>
-            <div class="ln ln--full"></div>
-            <div class="ln ln--85"></div>
-            <div class="ln ln--50"></div>
-            <div class="page__footer">
-              <span>PDF document</span>
-              <span>{{ page() }} / {{ pages() }}</span>
-            </div>
           </div>
+
+          @if (errored()) {
+            <div class="pdf-error" role="alert">
+              <span class="pdf-error__ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="9" y1="14" x2="15" y2="14" /></svg>
+              </span>
+              <p class="pdf-error__msg">We couldn't display this PDF.</p>
+              <a class="pdf-error__dl" [href]="content().storage_url" download target="_blank" rel="noopener noreferrer">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
+                Download PDF
+              </a>
+            </div>
+          }
         </div>
+
+        @if (loading() && !errored()) {
+          <div class="pdf-overlay" aria-live="polite" aria-busy="true">
+            <span class="pdf-spinner" aria-hidden="true"></span>
+            <span class="u-sr-only">Loading PDF…</span>
+          </div>
+        }
 
         <!-- Floating controls (mobile / M04) -->
         <button type="button" class="pdf-float pdf-float--fs" [attr.aria-pressed]="isFs()" (click)="toggleFullscreen()" [attr.aria-label]="isFs() ? 'Exit fullscreen' : 'Open fullscreen'">
@@ -125,6 +134,7 @@ const PAGE_BASE_WIDTH = 460; // px at 100% (matches L04 mockup .pdf-page)
   styles: [
     `
       :host { display: block; }
+      .u-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
       /* Viewer card (L04 slate chrome — fixed neutrals stay literal) */
       .pdf { display: flex; flex-direction: column; background: #eef1f5; border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.1); }
@@ -150,7 +160,7 @@ const PAGE_BASE_WIDTH = 460; // px at 100% (matches L04 mockup .pdf-page)
       .pdf-zoom { font-size: 0.6875rem; font-weight: 700; color: #64748b; padding: 0 0.4375rem; min-width: 42px; text-align: center; font-variant-numeric: tabular-nums; }
 
       /* Pages area — position:relative frame; the inner .pdf-scroll scrolls so the
-         floating controls stay pinned to the frame (mirrors M04 .content). */
+         floating controls + loading overlay stay pinned to the frame (M04 .content). */
       .pdf-stage { position: relative; height: 560px; background: #eef1f5; flex: 1 1 auto; min-height: 0; }
       .pdf:fullscreen .pdf-stage, .pdf--fs .pdf-stage { height: auto; }
       .pdf-scroll { position: absolute; inset: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 1.25rem; }
@@ -158,21 +168,23 @@ const PAGE_BASE_WIDTH = 460; // px at 100% (matches L04 mockup .pdf-page)
       .pdf-scroll::-webkit-scrollbar-track { background: #e2e8f0; }
       .pdf-scroll::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 5px; border: 2px solid #e2e8f0; }
 
-      /* Placeholder page tile (zoom/fit resize it via --pw) */
-      .page { position: relative; width: var(--pw, 460px); flex-shrink: 0; aspect-ratio: 3 / 4; background: #fff; border-radius: 4px; box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.05); padding: 2.5rem 2.75rem; overflow: hidden; transition: width 150ms ease-out; }
+      /* Rendered page — the canvas is sized in JS (px width from zoom/fit), the
+         wrapper shrink-wraps it so the page badge can pin to the paper corner. */
+      .pdf-doc { position: relative; flex-shrink: 0; line-height: 0; max-width: 100%; }
+      .pdf-doc--hidden { display: none; }
+      .pdf-canvas { display: block; max-width: 100%; height: auto; background: #fff; border-radius: 4px; box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.05); }
       .page__badge { position: absolute; top: -10px; right: -10px; width: 26px; height: 26px; background: #0f172a; color: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.6875rem; font-weight: 700; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2); font-variant-numeric: tabular-nums; }
 
-      /* Skeleton text lines */
-      .ln { height: 7px; background: #e2e8f0; border-radius: 3px; margin-bottom: 0.5625rem; }
-      .ln--title { height: 18px; width: 75%; background: #94a3b8; margin-bottom: 1.25rem; }
-      .ln--h2 { height: 12px; width: 45%; background: #64748b; margin-top: 1.25rem; margin-bottom: 0.875rem; border-radius: 2px; }
-      .ln--full { width: 100%; }
-      .ln--95 { width: 95%; }
-      .ln--85 { width: 85%; }
-      .ln--65 { width: 65%; }
-      .ln--50 { width: 50%; }
-      .ln--gap { background: transparent; height: 4px; margin-bottom: 0.625rem; }
-      .page__footer { position: absolute; left: 2.75rem; right: 2.75rem; bottom: 1.25rem; padding-top: 0.875rem; border-top: 1px solid #f1f5f9; display: flex; justify-content: space-between; font-size: 0.625rem; color: #94a3b8; }
+      /* Loading overlay (doc load / page render) */
+      .pdf-overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(238, 241, 245, 0.55); z-index: 4; pointer-events: none; }
+      .pdf-spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(100, 116, 139, 0.25); border-top-color: #64748b; animation: pdf-spin 0.8s linear infinite; }
+      @keyframes pdf-spin { to { transform: rotate(360deg); } }
+
+      /* Error fallback — keeps a Download link so the user can still open the file */
+      .pdf-error { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 0.875rem; max-width: 340px; padding: 2rem 1rem; text-align: center; }
+      .pdf-error__ico { color: #94a3b8; svg { width: 46px; height: 46px; } }
+      .pdf-error__msg { font-size: 0.875rem; font-weight: 600; color: #475569; line-height: 1.5; }
+      .pdf-error__dl { display: inline-flex; align-items: center; gap: 0.4375rem; padding: 0.5rem 0.875rem; border-radius: 8px; background: var(--brand, #ea580c); color: #fff; font-size: 0.8125rem; font-weight: 700; text-decoration: none; svg { width: 15px; height: 15px; } &:hover { filter: brightness(0.95); } }
 
       /* Floating controls — hidden on desktop, shown on mobile (M04) */
       .pdf-float { display: none; }
@@ -187,8 +199,6 @@ const PAGE_BASE_WIDTH = 460; // px at 100% (matches L04 mockup .pdf-page)
         .pdf-toolbar { display: none; }
         .pdf-stage { height: 420px; background: #ece7dd; }
         .pdf-scroll { padding: 0.875rem; }
-        /* Force full-bleed paper regardless of desktop zoom state */
-        .page { width: 100%; background: #fdfbf6; border: 1px solid #d6cfbf; }
         .pdf-float { display: flex; }
       }
     `,
@@ -202,32 +212,82 @@ export class PdfViewerComponent {
 
   private readonly destroyRef = inject(DestroyRef);
   private readonly viewer = viewChild.required<ElementRef<HTMLElement>>('viewer');
+  private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
+  private readonly scroll = viewChild<ElementRef<HTMLElement>>('scroll');
 
   protected readonly page = signal(1);
   protected readonly maxPage = signal(1);
   protected readonly pages = computed(() => this.content().page_count || 1);
 
-  // Toolbar view state (placeholder-only controls).
+  // Toolbar view state.
   protected readonly zoom = signal(100);
   protected readonly fit = signal(false);
   protected readonly nativeFs = signal(false);
   protected readonly pseudoFs = signal(false);
   protected readonly isFs = computed(() => this.nativeFs() || this.pseudoFs());
-  protected readonly pageWidth = computed(() =>
-    this.fit() ? '100%' : `${Math.round((PAGE_BASE_WIDTH * this.zoom()) / 100)}px`,
-  );
 
-  private readonly onFsChange = () => {
+  // Render lifecycle state.
+  protected readonly loading = signal(true);
+  protected readonly errored = signal(false);
+  /** Mirrors the <=767px breakpoint: mobile always renders fit-to-width. */
+  protected readonly mobile = signal(false);
+  /** Bumped on resize (while fit/mobile) to re-run the render effect. */
+  private readonly viewportTick = signal(0);
+
+  private readonly isBrowser = typeof window !== 'undefined' && typeof document !== 'undefined';
+
+  // pdf.js is imported lazily so it never lands in the lesson chunk for non-PDF
+  // lessons. Loaded once; the worker is wired up the first time.
+  private pdfjsPromise: Promise<Pdfjs> | null = null;
+  private worker: Worker | null = null;
+  private docPromise: Promise<PDFDocumentProxy> | null = null;
+  private docUrl: string | null = null;
+  private doc: PDFDocumentProxy | null = null;
+  private renderTask: RenderTask | null = null;
+  private renderSeq = 0;
+
+  private readonly onFsChange = (): void => {
     const active = document.fullscreenElement === this.viewer().nativeElement;
     this.nativeFs.set(active);
     if (active) this.pseudoFs.set(false);
   };
 
   constructor() {
-    if (typeof document !== 'undefined') {
+    if (this.isBrowser) {
       document.addEventListener('fullscreenchange', this.onFsChange);
-      this.destroyRef.onDestroy(() => document.removeEventListener('fullscreenchange', this.onFsChange));
+
+      // Track the mobile breakpoint so the render effect can force fit-to-width
+      // (the mobile treatment hides the zoom/fit toolbar).
+      const mq = window.matchMedia('(max-width: 767px)');
+      this.mobile.set(mq.matches);
+      const onMq = (e: MediaQueryListEvent): void => this.mobile.set(e.matches);
+      mq.addEventListener('change', onMq);
+
+      // Re-render fit/mobile pages when the container width changes (debounced).
+      let resizeTimer: ReturnType<typeof setTimeout> | null = null;
+      const onResize = (): void => {
+        if (!untracked(() => this.fit() || this.mobile())) return;
+        if (resizeTimer) clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => this.viewportTick.update((v) => v + 1), 150);
+      };
+      window.addEventListener('resize', onResize);
+
+      this.destroyRef.onDestroy(() => {
+        document.removeEventListener('fullscreenchange', this.onFsChange);
+        mq.removeEventListener('change', onMq);
+        window.removeEventListener('resize', onResize);
+        if (resizeTimer) clearTimeout(resizeTimer);
+        this.cancelRender();
+        // Tear down the document, then terminate the worker thread so navigating
+        // between PDF lessons doesn't leak a worker each time.
+        const doc = this.doc;
+        const worker = this.worker;
+        this.doc = null;
+        this.worker = null;
+        Promise.resolve(doc?.destroy()).catch(() => undefined).finally(() => worker?.terminate());
+      });
     }
+
     // Seed page/max-page from saved progress. emit() reads maxPage()/pages(), so it
     // MUST be untracked — else paging (go() writes page()/maxPage()) would re-trigger
     // this effect and snap back to the saved page.
@@ -239,6 +299,20 @@ export class PdfViewerComponent {
         untracked(() => this.emit());
       }
     });
+
+    // Render the current page whenever the source, page, zoom, or fit changes (and
+    // when the canvas becomes available). All signal reads stay synchronous so the
+    // effect tracks them; the async render() receives their captured values.
+    effect(() => {
+      const canvasRef = this.canvas();
+      const url = this.content().storage_url;
+      const n = this.page();
+      const z = this.zoom();
+      const useFit = this.fit() || this.mobile();
+      this.viewportTick(); // dependency: resize while fit/mobile
+      if (!this.isBrowser || !canvasRef) return;
+      void this.render(canvasRef.nativeElement, url, n, z, useFit);
+    });
   }
 
   protected go(d: number): void {
@@ -249,7 +323,7 @@ export class PdfViewerComponent {
     this.positionSave.emit({ last_page: n, max_page_reached: this.maxPage(), time_spent_delta_seconds: 3 });
   }
 
-  /** Zoom the placeholder tile (cosmetic). Stepping exits fit-to-width. */
+  /** Zoom the rendered page. Stepping exits fit-to-width. */
   protected zoomBy(dir: number): void {
     this.fit.set(false);
     this.zoom.update((z) => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z + dir * ZOOM_STEP)));
@@ -275,6 +349,100 @@ export class PdfViewerComponent {
     } else {
       this.pseudoFs.set(true);
     }
+  }
+
+  // ---- pdf.js rendering ------------------------------------------------------
+
+  /** Lazy-load pdf.js once and wire up its worker. The `new Worker(new URL(...))`
+   *  form is the pattern Angular's builder recognises: it bundles the worker from
+   *  node_modules and emits it as a content-hashed, same-origin asset, then rewrites
+   *  the URL to it (resolved relative to import.meta.url, so it is base-href safe).
+   *  Because it is built from the installed pdfjs-dist there is no version drift.
+   *  The path is relative to THIS source file — do not change it to a bare
+   *  'pdfjs-dist/...' specifier (the builder resolves it relative to the file and
+   *  a bare specifier fails to resolve / is left un-emitted). */
+  private loadPdfjs(): Promise<Pdfjs> {
+    return (this.pdfjsPromise ??= import('pdfjs-dist').then((pdfjs) => {
+      this.worker = new Worker(
+        new URL('../../../../../../node_modules/pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url),
+        { type: 'module' },
+      );
+      pdfjs.GlobalWorkerOptions.workerPort = this.worker;
+      return pdfjs;
+    }));
+  }
+
+  /** Load the PDFDocumentProxy once per storage_url (withCredentials sends the
+   *  auth cookie — the media sits behind the same-origin authed API). */
+  private ensureDoc(url: string): Promise<PDFDocumentProxy> {
+    if (this.docUrl === url && this.docPromise) return this.docPromise;
+    this.docUrl = url;
+    this.docPromise = this.loadPdfjs()
+      .then((pdfjs) => pdfjs.getDocument({ url, withCredentials: true }).promise)
+      .then((doc) => (this.doc = doc));
+    return this.docPromise;
+  }
+
+  private async render(canvas: HTMLCanvasElement, url: string, n: number, zoom: number, useFit: boolean): Promise<void> {
+    const seq = ++this.renderSeq;
+    // Cancel any in-flight render before touching the shared canvas (rapid paging/zoom).
+    this.cancelRender();
+    this.errored.set(false);
+    this.loading.set(true);
+    try {
+      const doc = await this.ensureDoc(url);
+      if (seq !== this.renderSeq) return; // superseded
+      const page = await doc.getPage(Math.max(1, Math.min(n, doc.numPages)));
+      if (seq !== this.renderSeq) return;
+
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('2D canvas context unavailable');
+
+      const dpr = Math.min(window.devicePixelRatio || 1, DPR_CAP);
+      const base = page.getViewport({ scale: 1 });
+      const cssWidth = Math.max(1, useFit ? this.containerWidth() : (PAGE_BASE_WIDTH * zoom) / 100);
+      const scale = cssWidth / base.width;
+      const viewport = page.getViewport({ scale: scale * dpr });
+
+      canvas.width = Math.floor(viewport.width);
+      canvas.height = Math.floor(viewport.height);
+      canvas.style.width = `${cssWidth}px`;
+      canvas.style.height = `${viewport.height / dpr}px`;
+
+      const task = page.render({ canvasContext: ctx, viewport });
+      this.renderTask = task;
+      await task.promise;
+      if (seq !== this.renderSeq) return;
+      this.renderTask = null;
+      this.loading.set(false);
+    } catch (err) {
+      // A cancelled render (superseded by a newer page/zoom) is expected — ignore it.
+      if (seq !== this.renderSeq || this.isCancel(err)) return;
+      this.renderTask = null;
+      this.errored.set(true);
+      this.loading.set(false);
+    }
+  }
+
+  private cancelRender(): void {
+    if (this.renderTask) {
+      try { this.renderTask.cancel(); } catch { /* already settled */ }
+      this.renderTask = null;
+    }
+  }
+
+  private isCancel(err: unknown): boolean {
+    return !!err && typeof err === 'object' && (err as { name?: string }).name === 'RenderingCancelledException';
+  }
+
+  /** Available render width inside the scroll frame (client width minus padding). */
+  private containerWidth(): number {
+    const el = this.scroll()?.nativeElement;
+    if (!el) return PAGE_BASE_WIDTH;
+    const cs = getComputedStyle(el);
+    const pad = parseFloat(cs.paddingLeft || '0') + parseFloat(cs.paddingRight || '0');
+    const w = el.clientWidth - pad;
+    return w > 1 ? w : PAGE_BASE_WIDTH;
   }
 
   private emit(): void { this.engagementChange.emit((this.maxPage() / this.pages()) * 100); }

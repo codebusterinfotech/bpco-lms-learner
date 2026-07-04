@@ -138,12 +138,14 @@
 .ov-backdrop { position: fixed; inset: 0; z-index: 40; background: rgba(15, 23, 42, 0.5); animation: fade 180ms ease-out; }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 
-.ov-drawer { position: fixed; top: 0; bottom: 0; left: 0; z-index: 41; width: min(86vw, 360px); background: var(--card-bg, #fff); display: flex; flex-direction: column; box-shadow: 4px 0 24px rgba(0, 0, 0, 0.2); animation: slideL 220ms ease-out; }
-@keyframes slideL { from { transform: translateX(-100%); } to { transform: translateX(0); } }
-.ov-drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 16px; border-bottom: 1px solid var(--border, #ece5d8); }
+/* Curriculum drawer = bottom sheet (slides up, covers 3/4, rounded top) —
+   matches the .ov-sheet lesson-details pattern below (shared slideUp). */
+.ov-drawer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; height: 75vh; background: var(--card-bg, #fff); display: flex; flex-direction: column; border-radius: 20px 20px 0 0; overflow: hidden; box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.22); animation: slideUp 240ms ease-out; }
+.ov-drawer-grip { flex: 0 0 auto; width: 40px; height: 4px; border-radius: 999px; background: var(--border-strong, #d6d3d1); margin: 8px auto 4px; }
+.ov-drawer-head { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 8px 16px 14px; border-bottom: 1px solid var(--border, #ece5d8); }
 .ov-drawer-title { font-size: 0.95rem; font-weight: 800; color: var(--text); }
-.ov-drawer-prog { height: 4px; background: var(--surface-alt, #f1f5f9); span { display: block; height: 100%; background: var(--brand, #ea580c); } }
-.ov-drawer-body { flex: 1; overflow-y: auto; padding: 8px 14px 24px; }
+.ov-drawer-prog { flex: 0 0 auto; height: 4px; background: var(--surface-alt, #f1f5f9); span { display: block; height: 100%; background: var(--brand, #ea580c); } }
+.ov-drawer-body { flex: 1; overflow-y: auto; padding: 8px 14px calc(24px + env(safe-area-inset-bottom, 0px)); }
 
 .ov-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; max-height: 85vh; overflow-y: auto; background: var(--card-bg, #fff); border-radius: 20px 20px 0 0; padding: 10px 20px calc(24px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.18); animation: slideUp 240ms ease-out; }
 @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }

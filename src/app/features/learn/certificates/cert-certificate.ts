@@ -26,6 +26,23 @@ export interface CertData {
  *  used only when the caller couldn't resolve a tenant colour. */
 const DEFAULT_BRAND = '#EA580C';
 
+/**
+ * Resolve the concrete brand hex for the printed certificate. Callers pass an
+ * empty brandColor on non-orange tenants, so an empty explicit value must fall
+ * back to the live tenant brand (the --brand CSS var on <html>, which the
+ * on-screen preview also reads) before the Elevity default — otherwise the
+ * printed cert disagrees with the on-screen preview. SSR-guarded.
+ */
+function resolveBrand(explicit: string): string {
+  const trimmed = explicit.trim();
+  if (trimmed) return trimmed;
+  if (typeof document !== 'undefined') {
+    const fromVar = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim();
+    if (fromVar) return fromVar;
+  }
+  return DEFAULT_BRAND;
+}
+
 /** Escape user-supplied text before interpolating into the HTML string. */
 function esc(value: string): string {
   return value.replace(
@@ -62,7 +79,7 @@ function qrCells(certIdText: string, filledColor: string): string {
  * backdrop/sheet with the A4-landscape aspect ratio.
  */
 export function certificateInnerHtml(d: CertData): string {
-  const brand = d.brandColor || DEFAULT_BRAND;
+  const brand = resolveBrand(d.brandColor);
   const tenant = esc(d.tenantName);
   const letter = esc((d.tenantName.trim()[0] ?? '•').toUpperCase());
   const learner = esc(d.learnerName);
@@ -116,9 +133,12 @@ export function certificateInnerHtml(d: CertData): string {
 export function openCertificate(d: CertData): void {
   if (typeof window === 'undefined') return;
 
+  // Resolve the concrete brand hex once, here in the opener context — the new
+  // blank tab's document has no --brand CSS var, so the colour must be baked
+  // into the markup string rather than resolved inside the printable document.
+  const brand = resolveBrand(d.brandColor);
   const inner = certificateInnerHtml(d);
   const title = esc(d.certIdText || 'Certificate');
-  const brand = d.brandColor || DEFAULT_BRAND;
 
   const doc = `<!doctype html>
 <html lang="en">
