@@ -11,7 +11,7 @@
 } @else if (summary(); as s) {
   <!-- ============ Shared: certificate card (M6 activates Download PDF) ============ -->
   <ng-template #certCard>
-    @if (certAvailable()) {
+    @if (issuedCert() || certPreparing()) {
       <!-- Certificate issued — celebratory ready card + working Download PDF (3-state button). -->
       <div class="cert-ready">
         <div class="cert-ready-head">

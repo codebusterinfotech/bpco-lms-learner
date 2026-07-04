@@ -46,6 +46,8 @@ export class CompletionComponent {
    *  stand-in "poll" is in flight — the Download button shows its Preparing
    *  state until this resolves. */
   protected readonly issuedCert = signal<CertificateListItem | null>(null);
+  /** True while the single issued-cert lookup is in flight (drives Preparing). */
+  protected readonly certLoading = signal(false);
 
   protected readonly modules = computed<ModuleNode[]>(() => this.course()?.modules ?? []);
   protected readonly totalLessons = computed(() => this.modules().reduce((n, m) => n + m.lessons.length, 0));
@@ -60,6 +62,9 @@ export class CompletionComponent {
   protected readonly courseTitle = computed(() => this.summary()?.enrolment.course_title ?? this.course()?.course.title ?? '');
   protected readonly finalScore = computed(() => this.summary()?.stats.final_quiz?.best_score_percent ?? null);
   protected readonly certAvailable = computed(() => this.summary()?.certificate.available ?? false);
+  /** Show the card in a "preparing" state while the issued-cert lookup runs, or
+   *  when the summary flags it available before the record lands in the list. */
+  protected readonly certPreparing = computed(() => this.certLoading() || this.certAvailable());
 
   constructor() {
     if (typeof window !== 'undefined' && window.matchMedia) {
@@ -84,10 +89,12 @@ export class CompletionComponent {
       ]);
       this.summary.set(summary);
       this.course.set(course);
-      // M6: once the cert is available, fetch the issued record so the Download
-      // button can flip from Preparing → Download PDF. Fire-and-forget so the
-      // celebration renders immediately; the button carries its own state.
-      if (summary.certificate.available) void this.loadCertificate(summary.enrolment.course_id);
+      // M6: always resolve the issued cert for this completed course. The
+      // /certificates endpoint is the source of truth — the live completion
+      // summary can report certificate.available:false even after the cert is
+      // issued, so gating the lookup on that flag would show a real, downloadable
+      // certificate as "coming soon". Fire-and-forget; the card carries its own state.
+      void this.loadCertificate(summary.enrolment.course_id);
     } catch {
       this.error.set(true);
     } finally {
@@ -96,8 +103,9 @@ export class CompletionComponent {
   }
 
   /** Single fetch of the issued cert (stands in for the packet's SSE + poll —
-   *  no infinite polling). Failure leaves the button in its Preparing state. */
+   *  no infinite polling). Failure leaves issuedCert null → coming-soon card. */
   private async loadCertificate(courseId: string): Promise<void> {
+    this.certLoading.set(true);
     try {
       const res = await this.api.getCertificates({
         course_id: courseId,
@@ -105,9 +113,16 @@ export class CompletionComponent {
         sort: 'issued_at:desc',
         limit: 1,
       });
-      this.issuedCert.set(res.data[0] ?? null);
+      // The live backend may not honour the course_id filter, so match explicitly;
+      // fall back to the sole row only when the query genuinely narrowed to one.
+      const match =
+        res.data.find((c) => c.course_id === courseId) ??
+        (res.data.length === 1 ? res.data[0] : null);
+      this.issuedCert.set(match);
     } catch {
-      // Leave issuedCert null — the button stays "Preparing" rather than erroring.
+      // Leave issuedCert null — the card falls back to its coming-soon state.
+    } finally {
+      this.certLoading.set(false);
     }
   }
 
