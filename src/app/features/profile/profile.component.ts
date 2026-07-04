@@ -273,6 +273,11 @@ interface ValidationErrorBody extends ApiErrorBody {
         <button type="button" class="btn-secondary pw-signout-mobile" (click)="onSignOut()">
           Sign out
         </button>
+      } @else if (loadError()) {
+        <div class="lp-error">
+          <p>We couldn't load your profile right now.</p>
+          <button type="button" class="btn-secondary" (click)="retryLoad()">Try again</button>
+        </div>
       } @else {
         <div class="profile-skeleton" aria-busy="true" aria-hidden="true"></div>
       }
@@ -314,6 +319,19 @@ interface ValidationErrorBody extends ApiErrorBody {
         50% {
           opacity: 0.55;
         }
+      }
+
+      /* Failed initial load — retry box in place of the skeleton. */
+      .lp-error {
+        text-align: center;
+        padding: var(--space-10) var(--space-4);
+        color: var(--color-text-muted);
+      }
+      .lp-error p {
+        margin-bottom: var(--space-4);
+      }
+      .lp-error .btn-secondary {
+        width: auto;
       }
 
       /* My content — drill-down list under the profile card (certificate library). */
@@ -448,6 +466,8 @@ export class ProfileComponent implements CanComponentDeactivate {
   /** Rendered profile; null until GET /me (or the cached /me) resolves. */
   protected readonly user = signal<MeUser | null>(null);
   protected readonly submitting = signal(false);
+  /** True when the initial GET /me fails — swaps the skeleton for a retry box. */
+  protected readonly loadError = signal(false);
 
   /** Loaded editable values, used as the diff baseline + Cancel target. */
   private readonly originalValues = signal<{ name: string; mobile: string }>({
@@ -466,16 +486,30 @@ export class ProfileComponent implements CanComponentDeactivate {
   });
 
   constructor() {
-    // Prefer the cached /me the shell already loaded; otherwise fetch fresh.
+    this.loadUser();
+  }
+
+  /** Load the profile: prefer the cached /me the shell already holds, else fetch
+   *  fresh; a failed fetch surfaces the retry box instead of a stuck skeleton. */
+  private loadUser(): void {
     const cached = this.auth.me()?.user ?? null;
     if (cached) {
       this.applyUser(cached);
-    } else {
-      this.meService
-        .get()
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe((r) => this.applyUser(r.user));
+      return;
     }
+    this.loadError.set(false);
+    this.meService
+      .get()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (r) => this.applyUser(r.user),
+        error: () => this.loadError.set(true),
+      });
+  }
+
+  /** Retry after a failed initial load. */
+  protected retryLoad(): void {
+    this.loadUser();
   }
 
   private applyUser(u: MeUser): void {

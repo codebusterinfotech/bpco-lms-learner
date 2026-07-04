@@ -1441,6 +1441,7 @@ export function buildCourseDetail(enrolmentId: string): LearnerResult {
       completion_rule: enr.course.completion_rule,
       certificate_trigger: enr.course.certificate_trigger,
       validity_period_days: enr.course.validity_period_days,
+      category: enr.course.category,
     },
     modules,
   };

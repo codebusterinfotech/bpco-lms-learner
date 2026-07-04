@@ -32,8 +32,9 @@ test.describe('M4 · Library home', () => {
       page.getByRole('link', { name: /Data Privacy & DPDPA Fundamentals/ }).first(),
     ).toBeVisible();
 
+    // "See all" now deep-links to My Courses with the matching status filter.
     await page.getByRole('link', { name: 'See all →' }).first().click();
-    await expect(page).toHaveURL(`${TENANT}/courses`);
+    await expect(page).toHaveURL(/\/courses\?filter=active/);
     await expect(page.getByRole('heading', { name: 'My Courses' })).toBeVisible();
   });
 });
@@ -77,7 +78,9 @@ test.describe('M4 · Lesson viewers', () => {
     await loginTenant(page);
     await page.goto(lessonUrl(L.link));
 
-    const confirm = page.getByRole('checkbox');
+    // The confirm CTA (a card + button, not a checkbox) is disabled until the
+    // resource has been opened.
+    const confirm = page.locator('button.ext-confirm-btn');
     await expect(confirm).toBeDisabled();
 
     // The "Open resource" anchor is target=_blank — capture the popup so it can't leak.
@@ -88,7 +91,7 @@ test.describe('M4 · Lesson viewers', () => {
     await popup.close();
 
     await expect(confirm).toBeEnabled();
-    await confirm.check();
+    await confirm.click();
     // The mark-complete button sets an aria-label per state, so target it by class.
     await expect(page.locator('button.mc')).toBeEnabled();
   });

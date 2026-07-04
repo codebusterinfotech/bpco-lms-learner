@@ -1,7 +1,7 @@
 // src/app/features/learn/certificates/cert-library.component.ts
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { format, formatDistanceToNow } from 'date-fns';
+import { differenceInMonths, format, formatDistanceToNowStrict } from 'date-fns';
 import { LearnerApiClient } from '../data/learner-api.client';
 import type {
   CertCountsByStatus,
@@ -122,21 +122,21 @@ export class CertLibraryComponent {
   }
 
   // ---- card copy ------------------------------------------------------------
-  /** "Issued 3 days ago" for live certs; "Expired 1 month ago" once expired
-   *  (the expiry date is the date that matters then — mockup 06). */
+  /** "Issued 3 days ago" / "Issued 13 months ago" — the list keeps the *issued*
+   *  line on every card (incl. expired/revoked), matching mockup 01; the status
+   *  is carried by the badge, and the expiry date lives on the detail screen. */
   protected dateLine(c: CertificateListItem): string {
-    const useExpiry = c.status === 'expired' && !!c.expires_at;
-    const iso = useExpiry ? c.expires_at! : c.issued_at;
-    const d = new Date(iso);
+    const d = new Date(c.issued_at);
     if (Number.isNaN(d.getTime())) return '';
-    return `${useExpiry ? 'Expired' : 'Issued'} ${formatDistanceToNow(d, { addSuffix: true })}`;
+    // Force month granularity past a year so old certs read "13 months ago".
+    const opts =
+      Math.abs(differenceInMonths(new Date(), d)) >= 12 ? ({ unit: 'month' } as const) : {};
+    return `Issued ${formatDistanceToNowStrict(d, { addSuffix: true, ...opts })}`;
   }
 
-  /** Absolute "3 Jul 2026" companion to the relative line. */
+  /** Absolute "3 Jul 2026" companion to the relative line (issue date). */
   protected absDate(c: CertificateListItem): string {
-    const useExpiry = c.status === 'expired' && !!c.expires_at;
-    const iso = useExpiry ? c.expires_at! : c.issued_at;
-    const d = new Date(iso);
+    const d = new Date(c.issued_at);
     return Number.isNaN(d.getTime()) ? '' : format(d, 'd MMM yyyy');
   }
 }
