@@ -48,3 +48,6 @@ __screenshots__/
 .DS_Store
 Thumbs.db
 .playwright-mcp/
+
+# scratch screenshots occasionally saved at repo root during QA
+/*.png
