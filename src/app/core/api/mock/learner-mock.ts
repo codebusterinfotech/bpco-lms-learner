@@ -15,11 +15,13 @@ import { Observable, delay, mergeMap, of, throwError, timer } from 'rxjs';
 import type { LearnerApiError } from '../../../features/learn/models/learner.models';
 import {
   attemptHistory,
+  buildCertificates,
   buildCourseDetail,
   buildHome,
   buildLesson,
   buildMyCourses,
   buildNotifications,
+  certificateDownload,
   certificatePdf,
   completionSummary,
   getAttempt,
@@ -125,6 +127,11 @@ export function matchLearner(
 
   m = path.match(/^\/learner\/enrolments\/([^/]+)\/certificate\.pdf$/);
   if (m && method === 'GET') return respond(certificatePdf(m[1]));
+
+  // --- §7 Certificates (Module 6) --------------------------------------------
+  if (path === '/learner/certificates' && method === 'GET') return respond(buildCertificates(params));
+  m = path.match(/^\/learner\/certificates\/([^/]+)\/download$/);
+  if (m && method === 'GET') return respond(certificateDownload(m[1]));
 
   // Recognised prefix but no method/route match → 404 (obvious during dev).
   return fail({ status: 404, error: 'not_found', message: `No learner mock for ${method} ${path}` });

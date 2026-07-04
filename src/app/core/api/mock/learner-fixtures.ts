@@ -21,6 +21,9 @@ import type {
   AttemptHistoryResponse,
   AttemptResult,
   AttemptStartResponse,
+  CertCountsByStatus,
+  CertificateListItem,
+  CertificatesListResponse,
   CompleteResponse,
   CompletionMethod,
   CompletionSummaryResponse,
@@ -2085,6 +2088,14 @@ export function completionSummary(enrolmentId: string): LearnerResult {
     }
   }
 
+  // M6: completing a course issues an Active certificate (idempotent by course).
+  const cert = issueCert(
+    enr.course.id,
+    enr.course.title,
+    completedAt,
+    (enr.course as { validity_period_days?: number | null }).validity_period_days ?? null,
+  );
+
   const body: CompletionSummaryResponse = {
     enrolment: {
       id: enr.id,
@@ -2099,7 +2110,12 @@ export function completionSummary(enrolmentId: string): LearnerResult {
       total_lessons: allLessons.length,
       final_quiz: finalQuiz,
     },
-    certificate: { available: false, generated_at: null, download_url: null, expires_at: null },
+    certificate: {
+      available: true,
+      generated_at: cert.issued_at,
+      download_url: `/learner/certificates/${cert.cert_id_text}/download`,
+      expires_at: cert.expires_at,
+    },
   };
   return ok(body);
 }
@@ -2107,9 +2123,85 @@ export function completionSummary(enrolmentId: string): LearnerResult {
 export function certificatePdf(enrolmentId: string): LearnerResult {
   const enr = findEnrolment(enrolmentId);
   if (!enr) return err(404, 'not_found', 'This course isn’t available.');
-  return err(501, 'not_implemented', 'Certificate generation ships in M6.', {
-    expected_release: '2026-Q4',
-  });
+  if (enr.status !== 'completed') return err(409, 'not_completed', 'This course is not yet complete.');
+  const cert = issueCert(
+    enr.course.id,
+    enr.course.title,
+    enr.completed_at ?? nowIso(),
+    (enr.course as { validity_period_days?: number | null }).validity_period_days ?? null,
+  );
+  return certificateDownload(cert.cert_id_text);
+}
+
+// =============================================================================
+// §7 Certificates (Module 6) — learner-side READ-ONLY library + download.
+// Certs are historical records (independent of the current active enrolments),
+// mirroring learner-ui-packet mockup 01: 3 Active, 1 Expiring soon, 1 Expired,
+// 1 Revoked. Completing a course upserts an Active cert here (via issueCert from
+// completionSummary/certificatePdf) so the M14 Download button + the library
+// stay consistent. Precedence: revoked > expired > expiring_soon > active.
+// Dates reuse the module-level `daysFromNow` (LOAD-based, deterministic).
+// =============================================================================
+const CERTIFICATES: CertificateListItem[] = [
+  { cert_id_text: 'CERT-ACME-2026-000142', course_id: 'crs-dpdpa', course_title: 'Data Privacy and DPDPA', issued_at: daysFromNow(-3), expires_at: daysFromNow(362), status: 'active', days_until_expiry: 362, signatory_name: 'Ananya Rao', signatory_title: 'Chief Learning Officer' },
+  { cert_id_text: 'CERT-ACME-2026-000138', course_id: 'crs-harass', course_title: 'Anti-harassment at Work', issued_at: daysFromNow(-50), expires_at: daysFromNow(22), status: 'expiring_soon', days_until_expiry: 22, signatory_name: 'Ananya Rao', signatory_title: 'Chief Learning Officer' },
+  { cert_id_text: 'CERT-ACME-2026-000131', course_id: 'crs-aml', course_title: 'Anti-money-laundering Basics', issued_at: daysFromNow(-35), expires_at: null, status: 'active', days_until_expiry: null, signatory_name: 'Vikram Iyer', signatory_title: 'Head of Compliance' },
+  { cert_id_text: 'CERT-ACME-2025-000098', course_id: 'crs-safety', course_title: 'Workplace Safety Standards', issued_at: daysFromNow(-390), expires_at: daysFromNow(-25), status: 'expired', days_until_expiry: -25, signatory_name: 'Vikram Iyer', signatory_title: 'Head of Compliance' },
+  { cert_id_text: 'CERT-ACME-2025-000071', course_id: 'crs-cyberaware', course_title: 'Cybersecurity Awareness', issued_at: daysFromNow(-470), expires_at: null, status: 'active', days_until_expiry: null, signatory_name: 'Ananya Rao', signatory_title: 'Chief Learning Officer' },
+  { cert_id_text: 'CERT-ACME-2025-000054', course_id: 'crs-fincompliance', course_title: 'Financial Compliance and Reporting', issued_at: daysFromNow(-515), expires_at: daysFromNow(-150), status: 'revoked', days_until_expiry: null, signatory_name: 'Meera Krishnan', signatory_title: 'Chief Financial Officer' },
+];
+
+function certCounts(): CertCountsByStatus {
+  const c: CertCountsByStatus = { active: 0, expiring_soon: 0, expired: 0, revoked: 0 };
+  for (const cert of CERTIFICATES) c[cert.status] += 1;
+  return c;
+}
+
+/** Idempotent-by-course: issue (or return the existing) Active cert for a
+ *  just-completed course, so the M14 Download button always resolves a cert. */
+function issueCert(courseId: string, courseTitle: string, issuedAt: string, validityDays: number | null): CertificateListItem {
+  const existing = CERTIFICATES.find((c) => c.course_id === courseId);
+  if (existing) return existing;
+  const seq = String(700100 + CERTIFICATES.length);
+  const cert: CertificateListItem = {
+    cert_id_text: `CERT-ACME-2026-${seq}`,
+    course_id: courseId,
+    course_title: courseTitle,
+    issued_at: issuedAt,
+    expires_at: validityDays ? new Date(new Date(issuedAt).getTime() + validityDays * DAY_MS).toISOString() : null,
+    status: 'active',
+    days_until_expiry: validityDays,
+    signatory_name: 'Ananya Rao',
+    signatory_title: 'Chief Learning Officer',
+  };
+  CERTIFICATES.unshift(cert);
+  return cert;
+}
+
+/** GET /learner/certificates — library list + counts_by_status. */
+export function buildCertificates(params: URLSearchParams): LearnerResult {
+  const statusFilter = (params.get('status') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  const courseId = params.get('course_id');
+  const limit = Number(params.get('limit') ?? '') || 0;
+  let rows = CERTIFICATES.slice().sort((a, b) => b.issued_at.localeCompare(a.issued_at));
+  if (courseId) rows = rows.filter((c) => c.course_id === courseId);
+  if (statusFilter.length) rows = rows.filter((c) => statusFilter.includes(c.status));
+  if (limit > 0) rows = rows.slice(0, limit);
+  const body: CertificatesListResponse = { data: rows, counts_by_status: certCounts() };
+  return ok(body);
+}
+
+/** GET /learner/certificates/{cert_id_text}/download.
+ *  Live returns 302 → Bunny PDF; the mock has no binary, so the client renders
+ *  the certificate inline + opens a printable version — 200 with the row is
+ *  enough to drive the button loading→ready flow and surface 410/404. */
+export function certificateDownload(certIdText: string): LearnerResult {
+  const cert = CERTIFICATES.find((c) => c.cert_id_text === certIdText);
+  if (!cert) return err(404, 'not_found', 'This certificate is not available. It may have been removed.');
+  if (cert.status === 'revoked') {
+    return err(410, 'certificate_revoked', 'This certificate has been revoked and can no longer be downloaded.');
+  }
+  return ok({ ready: true, certificate: cert });
 }
 
 // =============================================================================

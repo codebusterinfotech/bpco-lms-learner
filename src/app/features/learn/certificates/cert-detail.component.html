@@ -1,0 +1,152 @@
+<div class="cd">
+
+  <!-- Page head: back to library + heading -->
+  <div class="page-head">
+    <a class="back-btn" routerLink="/certificates" title="Back to Certificates" aria-label="Back to Certificates">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+    </a>
+    <h1>Certificate details</h1>
+  </div>
+
+  @if (loading()) {
+    <!-- ===== Loading skeleton (preview + metadata) ===== -->
+    <div class="detail-grid">
+      <div class="preview-col">
+        <div class="sk-preview"><app-skeleton width="100%" height="100%" radius="10px" /></div>
+        <div class="cert-id-caption-wrap"><app-skeleton width="220px" height="20px" radius="6px" /></div>
+      </div>
+      <div class="meta-col">
+        <app-skeleton width="80%" height="22px" radius="6px" />
+        <div class="sk-gap"></div>
+        <app-skeleton width="55%" height="16px" radius="6px" />
+        <div class="meta-divider"></div>
+        <app-skeleton width="100%" height="130px" radius="10px" />
+        <div class="meta-divider"></div>
+        <app-skeleton width="100%" height="44px" radius="10px" />
+        <div class="sk-gap"></div>
+        <app-skeleton width="100%" height="44px" radius="10px" />
+      </div>
+    </div>
+
+  } @else if (notFound() || !cert()) {
+    <!-- ===== Friendly not-available state ===== -->
+    <div class="cd-empty">
+      <span class="cd-empty-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2" /><circle cx="12" cy="10" r="2.4" /><path d="M8.5 18l1.5 3 2-1.4 2 1.4 1.5-3" /></svg>
+      </span>
+      <h2 class="cd-empty-title">This certificate isn't available</h2>
+      <p class="cd-empty-copy">We couldn't find this certificate. It may have been removed, or the link may be out of date.</p>
+      <a class="cd-empty-link" routerLink="/certificates">‹ Back to certificates</a>
+    </div>
+
+  } @else if (cert(); as c) {
+    <!-- ===== Detail: two-column (stacks on mobile) ===== -->
+    <div class="detail-grid">
+
+      <!-- LEFT: sticky preview + cert-id caption -->
+      <div class="preview-col">
+        <app-cert-render
+          [courseTitle]="c.course_title"
+          [learnerName]="c.awarded_to_name"
+          [issuedAt]="c.issued_at"
+          [certIdText]="c.cert_id_text"
+          [signatoryName]="c.signatory_name"
+          [signatoryTitle]="c.signatory_title"
+          [tenantName]="c.tenant_name"
+        />
+
+        <div class="cert-id-caption-wrap">
+          <button type="button" class="cert-id-caption" (click)="copy('caption', c.cert_id_text)" title="Tap to copy" [attr.aria-label]="'Copy certificate ID ' + c.cert_id_text">
+            <span class="cid-text">{{ c.cert_id_text }}</span>
+            @if (copied() === 'caption') {
+              <span class="cid-done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>Copied</span>
+            } @else {
+              <svg class="cid-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15V4a2 2 0 0 1 2-2h11" /></svg>
+            }
+          </button>
+        </div>
+      </div>
+
+      <!-- RIGHT: metadata + actions -->
+      <div class="meta-col">
+        <div class="meta-course-title">{{ c.course_title }}</div>
+        <div class="meta-awarded-to">Awarded to <span class="name">{{ c.awarded_to_name }}</span></div>
+
+        <div class="meta-divider"></div>
+
+        <div class="meta-grid">
+          <div class="meta-item">
+            <div class="m-label">Issued</div>
+            <div class="m-value">{{ issuedAbs() }}</div>
+          </div>
+          <div class="meta-item">
+            <div class="m-label">Expires</div>
+            @if (c.expires_at) {
+              <div class="m-value">{{ expiresAbs() }}</div>
+            } @else {
+              <div class="m-value is-muted">No expiry</div>
+            }
+          </div>
+          <div class="meta-item">
+            <div class="m-label">Status</div>
+            <div class="m-value">
+              <app-cert-status-badge [status]="c.status" [daysUntilExpiry]="c.days_until_expiry" />
+            </div>
+          </div>
+          <div class="meta-item full-width">
+            <div class="m-label">Signatory</div>
+            @if (c.signatory_name) {
+              <div class="m-value">
+                {{ c.signatory_name }}
+                @if (c.signatory_title) {
+                  <span class="m-sub">{{ c.signatory_title }}</span>
+                }
+              </div>
+            } @else {
+              <div class="m-value is-muted">Not specified</div>
+            }
+          </div>
+        </div>
+
+        <div class="meta-divider"></div>
+
+        <div class="cert-id-block">
+          <div class="m-label">Certificate ID</div>
+          <button type="button" class="cert-id-inline" (click)="copy('id', c.cert_id_text)" title="Tap to copy" [attr.aria-label]="'Copy certificate ID ' + c.cert_id_text">
+            <span class="cid-text">{{ c.cert_id_text }}</span>
+            @if (copied() === 'id') {
+              <span class="cid-done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>Copied</span>
+            } @else {
+              <svg class="cid-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15V4a2 2 0 0 1 2-2h11" /></svg>
+            }
+          </button>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn btn-primary" [disabled]="isRevoked() || downloading()" (click)="download()">
+            @if (downloading()) {
+              <span class="spinner" aria-hidden="true"></span>
+              Preparing PDF
+            } @else {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
+              Download PDF
+            }
+          </button>
+
+          @if (isRevoked()) {
+            <p class="action-note">Revoked certificates can't be downloaded</p>
+          } @else if (downloadError()) {
+            <p class="action-note action-note--err">{{ downloadError() }}</p>
+          }
+
+          <button type="button" class="btn btn-secondary" (click)="openVerify(c.cert_id_text)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
+            Open verification page
+          </button>
+        </div>
+      </div>
+
+    </div>
+  }
+
+</div>

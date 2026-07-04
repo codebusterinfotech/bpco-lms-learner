@@ -213,7 +213,14 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
   // --- Module 4 learner runtime mock (/learner/*) --------------------------
   // Dispatched BEFORE the auth routes; returns null for non-learner paths so the
   // auth mock below still handles /auth/*, /me, /invites/*, etc.
-  const learnerQuery = url.includes('?') ? url.slice(url.indexOf('?') + 1) : '';
+  // NOTE: read the query off `urlWithParams`, not `url` — Angular keeps
+  // HttpParams out of `req.url` until the request hits the backend, so `req.url`
+  // never carries a query string here. Using `url` silently dropped every query
+  // param (course_id, status, home limits, …) before it reached the mock.
+  const urlWithParams = req.urlWithParams;
+  const learnerQuery = urlWithParams.includes('?')
+    ? urlWithParams.slice(urlWithParams.indexOf('?') + 1)
+    : '';
   const learnerResult = matchLearner(path, req.method, req.body, new URLSearchParams(learnerQuery));
   if (learnerResult) return learnerResult;
 

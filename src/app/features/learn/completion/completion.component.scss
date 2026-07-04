@@ -14,15 +14,26 @@
 .star--4 { top: 52%; right: 10%; animation-delay: 1.2s; }
 @keyframes twinkle { 0%, 100% { opacity: 0.4; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1.1); } }
 
-/* ============ certificate card (shared) ============ */
+/* ============ certificate: READY state (M6) — celebratory card + Download PDF ============ */
+.cert-ready { text-align: center; padding: 26px 30px; background: var(--card-bg, #fff); border: 1px solid var(--border, #ece5d8); border-radius: 16px; box-shadow: 0 4px 12px rgba(28, 25, 23, 0.05); margin-bottom: var(--space-4); }
+.cert-ready-head { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 6px; }
+.cert-ready-ico { display: grid; place-items: center; color: var(--brand, #ea580c); svg { width: 22px; height: 22px; } }
+.cert-ready-title { font-size: 1.125rem; font-weight: 800; color: var(--text, #1c1917); }
+.cert-ready-sub { font-size: 0.875rem; color: var(--text-muted, #78716c); line-height: 1.5; margin-bottom: 20px; }
+.cert-id-inline { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 0.75rem; color: var(--text, #57534e); background: var(--surface-alt, #f5f5f4); padding: 2px 6px; border-radius: 4px; letter-spacing: 0.02em; white-space: nowrap; }
+.cert-dl { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-width: 240px; padding: 14px 28px; border: none; font-family: inherit; font-size: 1rem; font-weight: 700; border-radius: 12px; cursor: pointer; background: var(--brand, #ea580c); color: #fff; box-shadow: var(--shadow-brand); svg { width: 20px; height: 20px; } &:hover { background: var(--brand-dark, #c2410c); } }
+.cert-dl--preparing { background: var(--surface-alt, #f1f5f9); color: var(--text-muted, #64748b); box-shadow: none; cursor: default; &:hover { background: var(--surface-alt, #f1f5f9); } }
+.cert-spinner { width: 16px; height: 16px; border-radius: 999px; border: 2px solid color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; animation: cert-spin 0.7s linear infinite; }
+@keyframes cert-spin { to { transform: rotate(360deg); } }
+.cert-viewall { display: block; margin-top: 14px; font-size: 0.85rem; font-weight: 600; color: var(--text-muted, #78716c); &:hover { color: var(--brand, #ea580c); } }
+
+/* ============ certificate: coming-soon fallback (defensive, certAvailable === false) ============ */
 .cert-card { display: flex; align-items: center; gap: 18px; padding: 20px 22px; background: var(--card-bg, #fff); border: 1px solid var(--border, #ece5d8); border-radius: 14px; box-shadow: var(--shadow-sm); margin-bottom: var(--space-4); }
 .cert-ico { flex: 0 0 auto; width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center; background: var(--surface-alt, #f1f5f9); color: var(--text-soft, #94a3b8); svg { width: 28px; height: 28px; } }
-.cert-ico--ready { background: #d1fae5; color: #059669; }
 .cert-body { flex: 1; min-width: 0; }
 .cert-eyebrow { font-size: 0.66rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #059669; }
 .cert-title { font-size: 1.05rem; font-weight: 800; color: var(--text); margin: 2px 0 5px; }
 .cert-copy { font-size: 0.85rem; color: var(--text-muted); line-height: 1.5; }
-.cert-btn { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; background: var(--brand, #ea580c); color: #fff; font-weight: 700; border-radius: 10px; box-shadow: var(--shadow-brand); svg { width: 17px; height: 17px; } }
 .cert-soon { flex: 0 0 auto; font-size: 0.8rem; font-weight: 700; color: var(--text-soft, #94a3b8); background: var(--surface-alt, #f1f5f9); padding: 8px 14px; border-radius: 999px; }
 
 /* ============ DESKTOP ============ */
@@ -67,6 +78,9 @@
 
 /* ============ MOBILE (immersive celebration) ============ */
 .c-mobile { display: flex; flex-direction: column; height: 100%; background: linear-gradient(180deg, #d1fae5, #a7f3d0 40%, #6ee7b7); }
+/* Full-width Download PDF on the phone viewport (mockup 08). */
+.c-mobile .cert-ready { padding: 20px 18px; }
+.c-mobile .cert-dl { width: 100%; min-width: 0; }
 .cm-top { flex: 0 0 auto; height: 52px; display: flex; align-items: center; gap: 8px; padding: 0 6px; background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(6px); }
 .cm-icon { width: 40px; height: 40px; display: grid; place-items: center; border: none; background: none; color: var(--text); svg { width: 22px; height: 22px; } }
 .cm-title { flex: 1; text-align: center; font-size: 0.95rem; font-weight: 700; color: var(--text); }

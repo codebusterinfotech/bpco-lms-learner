@@ -13,6 +13,8 @@ import type {
   AttemptGetResponse,
   AttemptHistoryResponse,
   AttemptStartResponse,
+  CertificateListItem,
+  CertificatesListResponse,
   CompleteResponse,
   CompletionSummaryResponse,
   CourseDetailResponse,
@@ -214,6 +216,31 @@ export class LearnerApiClient {
 
   notificationStreamUrl(): string {
     return `${this.base}/learner/notifications/stream`;
+  }
+
+  // ---- §7 Certificates (Module 6) -------------------------------------------
+  getCertificates(query?: {
+    status?: string;
+    course_id?: string;
+    sort?: string;
+    limit?: number;
+  }): Promise<CertificatesListResponse> {
+    return firstValueFrom(
+      this.http.get<CertificatesListResponse>(`${this.base}/learner/certificates`, {
+        params: this.toParams(query),
+      }),
+    );
+  }
+
+  /** GET .../download. Mock returns 200 { ready, certificate } (the client then
+   *  renders the certificate inline + opens a printable version); the live
+   *  backend 302s to a Bunny signed PDF. Throws on 410 revoked / 404 missing. */
+  downloadCertificate(certIdText: string): Promise<{ ready: boolean; certificate: CertificateListItem }> {
+    return firstValueFrom(
+      this.http.get<{ ready: boolean; certificate: CertificateListItem }>(
+        `${this.base}/learner/certificates/${encodeURIComponent(certIdText)}/download`,
+      ),
+    );
   }
 
   // ---- helpers --------------------------------------------------------------

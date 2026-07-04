@@ -83,8 +83,17 @@ export const routes: Routes = [
         title: 'Certificates · Elevity Hub',
         data: { title: 'Certificates' },
         loadComponent: () =>
-          import('./features/coming-soon/coming-soon.component').then(
-            (m) => m.ComingSoonComponent,
+          import('./features/learn/certificates/cert-library.component').then(
+            (m) => m.CertLibraryComponent,
+          ),
+      },
+      {
+        path: 'certificates/:certId',
+        title: 'Certificate · Elevity Hub',
+        data: { title: 'Certificate' },
+        loadComponent: () =>
+          import('./features/learn/certificates/cert-detail.component').then(
+            (m) => m.CertDetailComponent,
           ),
       },
       {

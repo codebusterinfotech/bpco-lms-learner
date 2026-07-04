@@ -538,3 +538,42 @@ export interface NotificationsResponse {
   unread_count: number;
   pagination: Pagination;
 }
+
+// ---- §7 Certificates (Module 6) ---------------------------------------------
+// Learner-side is READ-ONLY (no revoke/reissue). Gated by
+// tenant_settings.certificates_enabled. Precedence for the status badge:
+// revoked > expired > expiring_soon > active.
+export type CertStatus = 'active' | 'expiring_soon' | 'expired' | 'revoked';
+
+export interface CertCountsByStatus {
+  active: number;
+  expiring_soon: number;
+  expired: number;
+  revoked: number;
+}
+
+/** A row from GET /learner/certificates (also carries everything the detail
+ *  view + inline certificate render need — there is no separate detail GET). */
+export interface CertificateListItem {
+  cert_id_text: string; // e.g. "CERT-ACME-2026-000142"
+  course_id: string;
+  course_title: string;
+  issued_at: string; // ISO
+  expires_at: string | null; // ISO, or null when the course has no expiry
+  status: CertStatus;
+  days_until_expiry: number | null; // drives the "Expiring in {N} days" badge copy
+  signatory_name: string | null;
+  signatory_title: string | null;
+}
+
+export interface CertificatesListResponse {
+  data: CertificateListItem[];
+  counts_by_status: CertCountsByStatus;
+}
+
+/** Detail view model: a list item enriched with the awarding learner + tenant
+ *  (from the auth/me context) for the certificate render and metadata block. */
+export interface CertificateDetail extends CertificateListItem {
+  awarded_to_name: string;
+  tenant_name: string;
+}
