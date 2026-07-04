@@ -1,7 +1,7 @@
 // src/app/features/learn/library/my-courses.component.ts
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { LearnerApiClient } from '../data/learner-api.client';
 import type { EnrolmentStatus, MyCoursesItem, MyCoursesQuery } from '../models/learner.models';
 import { SkeletonComponent } from '../shared/components/skeleton.component';
@@ -133,6 +133,9 @@ export class MyCoursesComponent {
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
+    // Honour a ?filter= deep-link from the library "See all" links.
+    const q = inject(ActivatedRoute).snapshot.queryParamMap.get('filter');
+    if (q === 'active' || q === 'completed' || q === 'overdue' || q === 'all') this.filter.set(q);
     void this.reload();
   }
 
