@@ -77,18 +77,18 @@
 
 /* Non-scrolling footer, always visible below the scroll region (L05 action-bar:
    flex-shrink:0, border-top, upward shadow). */
-.ls-actionrow { flex: 0 0 auto; display: flex; align-items: center; gap: 14px; padding: 14px 40px calc(14px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--border-light, #f5f0e4); background: var(--card-bg, #fff); box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.05); }
+.ls-actionrow { flex: 0 0 auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px; padding: 14px 40px calc(14px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--border-light, #f5f0e4); background: var(--card-bg, #fff); box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.05); }
 /* Two-line prev/next nav cards (L03 .action-bar__nav): a small eyebrow label
    over the target lesson title (ellipsized) + chevron. The Next card swaps the
    chevron for a lock and greys out when the next lesson is drip/prereq-locked.
    When there's no prev/next (course ends), an invisible --empty placeholder
    keeps the same footprint so the middle Mark-complete button doesn't shift. */
-.ls-navcard { flex: 0 1 210px; min-width: 0; max-width: 230px; display: inline-flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--border-strong, #d6d3d1); background: var(--card-bg, #fff); border-radius: 10px; cursor: pointer; text-align: left; overflow: hidden; transition: border-color 150ms, background 150ms;
+.ls-navcard { flex: 0 1 210px; min-width: 0; max-width: 230px; justify-self: start; display: inline-flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--border-strong, #d6d3d1); background: var(--card-bg, #fff); border-radius: 10px; cursor: pointer; text-align: left; overflow: hidden; transition: border-color 150ms, background 150ms;
   svg { width: 17px; height: 17px; color: var(--text-muted, #64748b); flex: 0 0 auto; }
   &:hover:not(:disabled) { border-color: var(--text-muted, #64748b); background: #fafaf7; }
   &:disabled { cursor: not-allowed; }
 }
-.ls-navcard--next { margin-left: auto; }
+.ls-navcard--next { justify-self: end; }
 .ls-navcard-text { min-width: 0; display: flex; flex-direction: column; }
 .ls-navcard-text--right { align-items: flex-end; text-align: right; }
 .ls-navcard-label { font-size: 0.64rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-soft, #94a3b8); }

@@ -117,7 +117,7 @@
           @if (accessEnded() && !completed()) {
             <span class="act-mark act-readonly">Read-only</span>
           } @else {
-            <app-mark-complete-button class="act-mark" [state]="markState()" [engagementPercent]="engagementPercent()" [hasNext]="!!nextId()" (clicked)="onMarkClick()" />
+            <app-mark-complete-button class="act-mark" [state]="markState()" [engagementPercent]="engagementPercent()" (clicked)="onMarkClick()" />
           }
           <button type="button" class="act-side act-next" [class.act-side--locked]="nextLesson()?.locked" [disabled]="!nextLesson() || nextLesson()!.locked" (click)="goTo(nextId())">
             Next
@@ -275,7 +275,7 @@
                   Access ended — this course is now read-only
                 </span>
               } @else {
-                <app-mark-complete-button [state]="markState()" [engagementPercent]="engagementPercent()" [hasNext]="!!nextId()" (clicked)="onMarkClick()" />
+                <app-mark-complete-button [state]="markState()" [engagementPercent]="engagementPercent()" (clicked)="onMarkClick()" />
                 @if (celebrating()) { <span class="ls-celebrate" aria-hidden="true">🎉</span> }
               }
             </div>
