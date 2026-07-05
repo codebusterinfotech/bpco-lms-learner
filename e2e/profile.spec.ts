@@ -89,8 +89,8 @@ test.describe('My Profile', () => {
     await expect(modal).toBeVisible();
     await expect(modal.getByText('Discard changes?')).toBeVisible();
 
-    // "Keep editing" cancels the navigation.
-    await modal.getByRole('button', { name: 'Keep editing' }).click();
+    // "Stay" cancels the navigation.
+    await modal.getByRole('button', { name: 'Stay' }).click();
     await expect(modal).toBeHidden();
     await expect(page).toHaveURL(`${TENANT}/profile`);
 

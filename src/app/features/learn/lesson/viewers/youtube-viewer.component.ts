@@ -15,6 +15,7 @@ interface YTNamespace {
     el: HTMLElement,
     opts: {
       videoId: string;
+      host?: string;
       width?: string | number;
       height?: string | number;
       playerVars?: Record<string, unknown>;
@@ -142,6 +143,7 @@ export class YoutubeViewerComponent {
       if (this.player) return;
       this.player = new YT.Player(inner, {
         videoId: this.content().video_id,
+        host: 'https://www.youtube-nocookie.com',
         width: '100%',
         height: '100%',
         playerVars: { autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1, origin: window.location.origin },

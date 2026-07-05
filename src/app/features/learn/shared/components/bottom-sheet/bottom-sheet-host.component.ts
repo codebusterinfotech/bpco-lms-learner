@@ -1,6 +1,6 @@
 // src/app/features/learn/shared/components/bottom-sheet/bottom-sheet-host.component.ts
 import { NgComponentOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, HostListener, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { BottomSheetService, TIER_VH } from './bottom-sheet.service';
 
 /**
@@ -17,9 +17,11 @@ import { BottomSheetService, TIER_VH } from './bottom-sheet.service';
     @if (active(); as a) {
       <div class="bs-backdrop" (click)="dismiss()">
         <div
+          #panel
           class="bs-panel"
           role="dialog"
           aria-modal="true"
+          tabindex="-1"
           [attr.aria-label]="a.ariaLabel"
           [style.max-height.vh]="vh()"
           [style.transform]="dragY() ? 'translateY(' + dragY() + 'px)' : null"
@@ -97,8 +99,16 @@ import { BottomSheetService, TIER_VH } from './bottom-sheet.service';
         from { transform: translateY(100%); }
         to { transform: translateY(0); }
       }
+      /* Shorten the rise distance (~40% instead of 100%) so the motion is gentler. */
+      @keyframes bs-rise-reduced {
+        from { transform: translateY(40%); }
+        to { transform: translateY(0); }
+      }
       @media (prefers-reduced-motion: reduce) {
-        .bs-panel { animation-duration: 160ms; }
+        .bs-panel {
+          animation-name: bs-rise-reduced;
+          animation-duration: 160ms;
+        }
       }
     `,
   ],
@@ -107,9 +117,40 @@ export class BottomSheetHostComponent {
   private readonly sheets = inject(BottomSheetService);
   protected readonly active = this.sheets.active;
   protected readonly vh = computed(() => TIER_VH[this.active()?.tier ?? 'medium']);
+  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
 
   protected readonly dragY = signal(0);
   private dragStartY = 0;
+  /** The element that had focus when the sheet opened, restored on close. */
+  private restoreFocusTo: HTMLElement | null = null;
+
+  constructor() {
+    // Focus management: on open, capture the opener and move focus into the panel;
+    // on close, return focus to the opener (a11y — M4LR-481/482/122).
+    effect(() => {
+      const a = this.active();
+      if (a) {
+        if (!this.restoreFocusTo) {
+          const el = document.activeElement;
+          this.restoreFocusTo = el instanceof HTMLElement ? el : null;
+        }
+        const panelEl = this.panel()?.nativeElement;
+        if (panelEl) untracked(() => this.focusPanel(panelEl));
+      } else if (this.restoreFocusTo) {
+        const target = this.restoreFocusTo;
+        this.restoreFocusTo = null;
+        untracked(() => target.focus());
+      }
+    });
+  }
+
+  /** Move focus to the panel's first tabbable element, else the panel itself. */
+  private focusPanel(panel: HTMLElement): void {
+    const first = panel.querySelector<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    );
+    (first ?? panel).focus();
+  }
 
   protected dismiss(): void {
     this.sheets.dismiss();

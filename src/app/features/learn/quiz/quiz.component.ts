@@ -1,10 +1,11 @@
 // src/app/features/learn/quiz/quiz.component.ts
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CurriculumTreeComponent } from '../course/curriculum-tree.component';
 import { LearnerApiClient } from '../data/learner-api.client';
+import { CelebrationSparklesComponent } from '../shared/components/celebration-sparkles.component';
 import type {
   AttemptCore,
   AttemptResult,
@@ -30,7 +31,7 @@ type Phase = 'loading' | 'active' | 'submitting' | 'result' | 'error';
 @Component({
   selector: 'app-quiz',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet, RouterLink, SkeletonComponent, ScoreRingComponent, CurriculumTreeComponent],
+  imports: [NgTemplateOutlet, RouterLink, SkeletonComponent, ScoreRingComponent, CurriculumTreeComponent, CelebrationSparklesComponent],
   templateUrl: './quiz.component.html',
   styleUrl: './quiz.component.scss',
 })
@@ -58,6 +59,8 @@ export class QuizComponent {
   protected readonly navigatorOpen = signal(false);
   protected readonly confirmOpen = signal(false);
   protected readonly expiredOpen = signal(false); // time-expired interstitial (P1)
+  // 'See results' CTA inside the expired interstitial — focus it when it opens (M4LR-496).
+  private readonly expiredCta = viewChild<ElementRef<HTMLButtonElement>>('expiredCta');
   protected readonly retakeConfirmOpen = signal(false); // re-attempt confirm (P4)
   protected readonly bestScorePercent = signal<number | null>(null); // from attempt history (P2)
   protected readonly isMobile = signal(false);
@@ -93,10 +96,10 @@ export class QuizComponent {
     const n = this.attempt()?.attempt_number;
     return max == null || n == null ? null : Math.max(0, max - n);
   });
-  // Two-tier timer thresholds (P3): amber WARN <=2min, red CRITICAL <=1min.
+  // Two-tier timer thresholds (P3): amber WARN <=2min, red CRITICAL <=30s.
   protected readonly timerCritical = computed(() => {
     const t = this.timeLeft();
-    return t != null && t <= 60;
+    return t != null && t <= 30;
   });
   protected readonly timerWarn = computed(() => {
     const t = this.timeLeft();
@@ -225,6 +228,11 @@ export class QuizComponent {
       const lid = this.lessonId();
       if (eid && lid) void this.init(eid, lid);
     });
+    // Move focus to the 'See results' CTA when the time-expired overlay opens (M4LR-496).
+    effect(() => {
+      if (!this.expiredOpen()) return;
+      this.expiredCta()?.nativeElement.focus();
+    });
     this.destroyRef.onDestroy(() => this.clearTimer());
   }
 
@@ -321,7 +329,14 @@ export class QuizComponent {
   private persist(qid: string): void {
     const a = this.attempt();
     if (!a) return;
-    void this.api.saveAnswers(a.id, { answers: [{ question_id: qid, selected_option_ids: this.answers()[qid] ?? [] }] }).catch(() => {});
+    void this.api
+      .saveAnswers(a.id, { answers: [{ question_id: qid, selected_option_ids: this.answers()[qid] ?? [] }] })
+      .catch((err) => {
+        // A server-side time-limit breach (409 time_limit_exceeded) means the attempt
+        // has already expired — gate the result behind the expired interstitial instead
+        // of silently dropping the save. Other errors stay swallowed (best-effort persist).
+        if (err?.status === 409 && err?.error?.error === 'time_limit_exceeded') this.onTimeExpired();
+      });
   }
 
   protected isFlagged(qid: string): boolean {

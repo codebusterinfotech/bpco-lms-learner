@@ -15,6 +15,8 @@ interface NavItem {
   exact?: boolean;
   /** M5 placeholder with no route yet — rendered greyed with a "Soon" pill. */
   disabled?: boolean;
+  /** Extra URL prefixes that should also light this tab (e.g. Profile ← /certificates). */
+  activeMatch?: string[];
 }
 
 /**
@@ -165,8 +167,7 @@ interface NavItem {
           <a
             class="tab"
             [routerLink]="item.path"
-            routerLinkActive="is-active"
-            [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
+            [class.is-active]="isBottomTabActive(item)"
           >
             <span class="tab-icon"><app-nav-icon [name]="item.key" /></span>
             <span class="tab-label">{{ item.label }}</span>
@@ -224,8 +225,25 @@ export class AppShellComponent {
     { label: 'Home', path: '/', key: 'home', exact: true },
     { label: 'Courses', path: '/courses', key: 'courses' },
     { label: 'Search', path: '/search', key: 'search' },
-    { label: 'Profile', path: '/profile', key: 'profile' },
+    // Profile also owns the certificate library (mockup IA), so /certificates
+    // must light the Profile tab (M6-UI-LNR-209).
+    { label: 'Profile', path: '/profile', key: 'profile', activeMatch: ['/certificates'] },
   ];
+
+  /** Segment-prefix URL match mirroring routerLinkActive's default/exact behavior. */
+  private urlMatches(url: string, path: string, exact: boolean): boolean {
+    const clean = url.split('?')[0].split('#')[0];
+    if (exact) return clean === path;
+    if (path === '/') return clean === '/';
+    return clean === path || clean.startsWith(path + '/');
+  }
+
+  /** Active state for a bottom-nav tab, including any extra activeMatch prefixes. */
+  protected isBottomTabActive(item: NavItem): boolean {
+    const url = this.currentUrl();
+    if (this.urlMatches(url, item.path, item.exact ?? false)) return true;
+    return (item.activeMatch ?? []).some((p) => this.urlMatches(url, p, false));
+  }
 
   /** Tenant display name for the workspace pill. */
   protected readonly tenantName = computed(() => {
@@ -262,7 +280,9 @@ export class AppShellComponent {
 
   protected async onLogout(): Promise<void> {
     this.closeMenu();
-    await this.auth.logout();
-    void this.router.navigate(['/login']);
+    // Navigate FIRST so a dirty-form CanDeactivate guard can prompt before we
+    // tear down the session (M2-LU-040). Only sign out once nav resolves true.
+    const ok = await this.router.navigate(['/login']);
+    if (ok) await this.auth.logout();
   }
 }

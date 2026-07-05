@@ -376,8 +376,30 @@ export class LessonComponent {
   protected readonly infoOpen = signal(false);
   protected openDrawer(): void { this.drawerOpen.set(true); }
   protected closeDrawer(): void { this.drawerOpen.set(false); }
-  protected openInfo(): void { this.infoOpen.set(true); }
-  protected closeInfo(): void { this.infoOpen.set(false); }
+
+  /** The ⓘ button that opened the info sheet, so focus returns to it on close. */
+  private infoTrigger: HTMLElement | null = null;
+  private infoTouchStartY = 0;
+  protected openInfo(ev?: Event): void {
+    const t = ev?.currentTarget;
+    this.infoTrigger = t instanceof HTMLElement ? t : null;
+    this.infoOpen.set(true);
+  }
+  protected closeInfo(): void {
+    this.infoOpen.set(false);
+    const t = this.infoTrigger;
+    this.infoTrigger = null;
+    // Return focus to the ⓘ trigger after the sheet leaves the DOM (a11y).
+    if (t) setTimeout(() => t.focus());
+  }
+  /** Swipe-down-to-close on the sheet grip: close if dragged down > ~60px. */
+  protected onInfoTouchStart(e: TouchEvent): void {
+    this.infoTouchStartY = e.touches[0]?.clientY ?? 0;
+  }
+  protected onInfoTouchEnd(e: TouchEvent): void {
+    const endY = e.changedTouches[0]?.clientY ?? 0;
+    if (endY - this.infoTouchStartY > 60) this.closeInfo();
+  }
 }
 
 /** Seed the engagement bar from saved progress so a returning learner isn't at 0%. */

@@ -2,6 +2,7 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
+import { MessageService } from 'primeng/api';
 import { catchError, throwError } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 
@@ -21,14 +22,27 @@ const CREDENTIAL_401_CODES = new Set(['AUTH_INVALID_CREDENTIALS', 'PASSWORD_CURR
 export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
   const auth = inject(AuthService);
+  const toast = inject(MessageService);
 
   return next(req).pipe(
     catchError((err: HttpErrorResponse) => {
-      const code = (err.error as { code?: string } | null)?.code;
+      // The learner error envelope carries the machine code in `error`; the auth
+      // packet uses `code` — read the envelope first, fall back to the packet.
+      const body = err.error as { error?: string; code?: string } | null;
+      const code = body?.error ?? body?.code;
       const isCredential401 = code !== undefined && CREDENTIAL_401_CODES.has(code);
       if (err.status === 401 && !req.url.includes('/auth/') && !isCredential401) {
         auth.clearSession();
         void router.navigate(['/login']);
+      } else if (err.status === 403 && code === 'AUTHZ_FORBIDDEN') {
+        // Account deactivated mid-session — drop the session and bounce to login.
+        auth.clearSession();
+        void router.navigate(['/login']);
+        toast.add({
+          severity: 'error',
+          summary: 'Your account has been deactivated',
+          life: 6000,
+        });
       }
       return throwError(() => err);
     }),

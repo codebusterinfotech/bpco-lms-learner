@@ -1,5 +1,5 @@
 // src/app/features/profile/change-password.component.ts
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -295,6 +295,15 @@ export class ChangePasswordComponent implements CanComponentDeactivate {
     this.router.navigate(['/profile']);
   }
 
+  /** Native leave prompt on tab close/reload while the form has unsaved edits. */
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.form.dirty) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  }
+
   /** Dirty-form guard (impl-notes §9): confirm before discarding unsaved edits. */
   canDeactivate(): boolean | Promise<boolean> {
     if (!this.form.dirty) return true;
@@ -302,7 +311,7 @@ export class ChangePasswordComponent implements CanComponentDeactivate {
       title: 'Discard changes?',
       message: 'Your unsaved changes will be lost.',
       confirmLabel: 'Discard',
-      cancelLabel: 'Keep editing',
+      cancelLabel: 'Stay',
       severity: 'danger',
     });
   }

@@ -92,7 +92,7 @@
           <div class="lm-info-row">
             <span class="lm-info-title">{{ m.title }}</span>
             <span class="lm-eng" [class.lm-eng--done]="completed()">{{ completed() ? 'Done' : engagementPercent() + '%' }}</span>
-            <button type="button" class="lm-info-btn" (click)="openInfo()" aria-label="Lesson info">
+            <button type="button" class="lm-info-btn" (click)="openInfo($event)" aria-label="Lesson info">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
             </button>
           </div>
@@ -322,7 +322,7 @@
   @if (infoOpen()) {
     <div class="ov-backdrop" (click)="closeInfo()"></div>
     <div class="ov-sheet" role="dialog" aria-label="Lesson details">
-      <div class="ov-sheet-grip"></div>
+      <div class="ov-sheet-grip" (touchstart)="onInfoTouchStart($event)" (touchend)="onInfoTouchEnd($event)"></div>
       <div class="ov-sheet-head">
         <app-content-pill [type]="contentType()!" />
         <button type="button" class="ov-close" (click)="closeInfo()" aria-label="Close">

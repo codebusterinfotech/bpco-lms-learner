@@ -1,6 +1,7 @@
 // src/app/features/learn/notifications/notifications-bell.component.ts
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { AuthService } from '../../../core/auth/auth.service';
 import { LearnerApiClient } from '../data/learner-api.client';
 import type { Notification } from '../models/learner.models';
 import { RelativeTimePipe } from '../shared/pipes/relative-time.pipe';
@@ -70,13 +71,20 @@ import { RelativeTimePipe } from '../shared/pipes/relative-time.pipe';
 export class NotificationsBellComponent {
   private readonly api = inject(LearnerApiClient);
   private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
 
   protected readonly open = signal(false);
   protected readonly loading = signal(false);
   protected readonly items = signal<Notification[]>([]);
-  protected readonly unread = computed(() => this.items().filter((n) => !n.is_read).length);
-
-  private fetched = false;
+  private readonly fetched = signal(false);
+  /** Badge count: the fetched list once loaded, else seed from /me's
+   *  unreadNotificationCount so a suspicious-login badge still shows when the
+   *  notifications list is empty/absent (M1-LU-043). */
+  protected readonly unread = computed(() =>
+    this.fetched()
+      ? this.items().filter((n) => !n.is_read).length
+      : this.auth.unreadNotificationCount(),
+  );
 
   constructor() {
     void this.fetch();
@@ -87,7 +95,7 @@ export class NotificationsBellComponent {
     try {
       const res = await this.api.getNotifications();
       this.items.set(res.data);
-      this.fetched = true;
+      this.fetched.set(true);
     } catch {
       // keep whatever we have; badge stays at last known value
     } finally {
@@ -98,7 +106,7 @@ export class NotificationsBellComponent {
   protected toggle(): void {
     const next = !this.open();
     this.open.set(next);
-    if (next && !this.fetched) void this.fetch();
+    if (next && !this.fetched()) void this.fetch();
   }
   protected close(): void { this.open.set(false); }
 

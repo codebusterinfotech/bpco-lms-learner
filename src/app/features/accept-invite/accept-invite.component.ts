@@ -90,6 +90,7 @@ const TOKEN_ERROR_CODES = [
                 }
               </div>
 
+              <p class="invite-email">Invitation for <strong>{{ inv.email }}</strong></p>
               <p class="invite-by">Invited by <strong>{{ inv.invitedBy.name }}</strong></p>
             </div>
 
@@ -236,6 +237,15 @@ const TOKEN_ERROR_CODES = [
       .invite-roles {
         justify-content: center;
         margin-bottom: var(--space-5);
+      }
+      .invite-email {
+        font-size: var(--text-sm);
+        color: var(--color-text-light);
+        margin-bottom: var(--space-1);
+      }
+      .invite-email strong {
+        color: var(--color-text-muted);
+        font-weight: var(--weight-semibold);
       }
       .invite-by {
         font-size: var(--text-sm);

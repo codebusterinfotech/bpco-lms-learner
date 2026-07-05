@@ -54,6 +54,9 @@ import type { MarkCompleteState } from '../../tokens/engagement';
           color var(--motion-med, 240ms ease-out),
           box-shadow var(--motion-med, 240ms ease-out);
       }
+      @media (prefers-reduced-motion: reduce) {
+        .mc { transition: none; }
+      }
       .mc--locked {
         background: var(--mark-locked-bg, #f1f5f9);
         color: var(--mark-locked-fg, #94a3b8);

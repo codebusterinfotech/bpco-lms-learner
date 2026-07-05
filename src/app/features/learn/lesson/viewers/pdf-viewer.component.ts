@@ -358,8 +358,28 @@ export class PdfViewerComponent {
    *  only resolved in the prod builder and broke `ng serve` (it could not resolve
    *  the relative node_modules path). pdf.js owns the worker lifecycle. */
   private loadPdfjs(): Promise<Pdfjs> {
-    return (this.pdfjsPromise ??= import('pdfjs-dist').then((pdfjs) => {
-      pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdf.worker.min.mjs', document.baseURI).href;
+    return (this.pdfjsPromise ??= import('pdfjs-dist').then(async (pdfjs) => {
+      const workerUrl = new URL('pdf.worker.min.mjs', document.baseURI).href;
+      // Some static hosts (e.g. an Nginx without an `.mjs` mime mapping) serve the
+      // worker as `application/octet-stream`, which the browser rejects for a
+      // module worker under strict MIME checking — pdf.js then falls back to a
+      // fake main-thread worker that fails to render. Re-fetch the worker and wrap
+      // it in a Blob with a correct JS MIME so it loads regardless of the server's
+      // `.mjs` content-type. Falls back to the direct URL if the fetch fails.
+      try {
+        const res = await fetch(workerUrl);
+        if (res.ok) {
+          const blob = await res.blob();
+          const jsBlob = blob.type.includes('javascript')
+            ? blob
+            : new Blob([await blob.arrayBuffer()], { type: 'text/javascript' });
+          pdfjs.GlobalWorkerOptions.workerSrc = URL.createObjectURL(jsBlob);
+          return pdfjs;
+        }
+      } catch {
+        // Network/CSP failure — fall through to the plain URL below.
+      }
+      pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
       return pdfjs;
     }));
   }

@@ -54,6 +54,9 @@
   <ng-template #resultBody>
     @if (result(); as r) {
       <div class="qr-banner" [class.qr-banner--pass]="r.attempt.passed" [class.qr-banner--locked]="resultLocked()">
+        @if (r.attempt.passed) {
+          <app-celebration-sparkles />
+        }
         <span class="qr-banner-ico" aria-hidden="true">
           @if (r.attempt.passed) {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12" /></svg>
@@ -248,7 +251,7 @@
         <div class="qm-foot">
           <div class="qm-foot-row">
             @if (timeLeft() != null) {
-              <span class="qm-timer" [class.qm-timer--warn]="timerWarn() && !timerCritical()" [class.qm-timer--critical]="timerCritical()">
+              <span class="qm-timer" aria-live="polite" [class.qm-timer--warn]="timerWarn() && !timerCritical()" [class.qm-timer--critical]="timerCritical()">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" /></svg>
                 {{ clock(timeLeft()) }} <em>left</em>
               </span>
@@ -306,7 +309,7 @@
               }
             </div>
             @if (timeLeft() != null) {
-              <span class="q-timer" [class.q-timer--warn]="timerWarn() && !timerCritical()" [class.q-timer--critical]="timerCritical()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" /></svg>{{ clock(timeLeft()) }}</span>
+              <span class="q-timer" aria-live="polite" [class.q-timer--warn]="timerWarn() && !timerCritical()" [class.q-timer--critical]="timerCritical()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" /></svg>{{ clock(timeLeft()) }}</span>
             }
             <button type="button" class="q-nav-btn" (click)="navigatorOpen.set(true)" aria-label="Question navigator">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>
@@ -512,7 +515,7 @@
           <span>Answered</span>
           <b>{{ answeredCount() }} of {{ total() }}</b>
         </div>
-        <button type="button" class="exp-card-cta" (click)="dismissExpired()">
+        <button type="button" class="exp-card-cta" #expiredCta (click)="dismissExpired()">
           See results
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6" /></svg>
         </button>
@@ -546,7 +549,7 @@
           </div>
         </div>
         <div class="exp-modal-foot">
-          <button type="button" class="exp-modal-cta" (click)="dismissExpired()">
+          <button type="button" class="exp-modal-cta" #expiredCta (click)="dismissExpired()">
             See your result
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6" /></svg>
           </button>

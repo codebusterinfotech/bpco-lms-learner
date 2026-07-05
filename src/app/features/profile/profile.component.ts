@@ -1,5 +1,5 @@
 // src/app/features/profile/profile.component.ts
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -51,6 +51,25 @@ interface ValidationErrorBody extends ApiErrorBody {
       <h1 class="lp-h1">My Profile</h1>
 
       @if (user(); as u) {
+        <!-- My content — the certificate library lives under My Profile now (mockup
+             IA). This is also the only cert entry point on mobile, where the topbar
+             and bottom nav carry no Certificates tab. Placed above the profile card. -->
+        <nav class="lp-content" aria-label="My content">
+          <div class="lp-content__title">My content</div>
+          <a class="lp-content__row" routerLink="/certificates">
+            <span class="lp-content__ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6" /><path d="M8.2 13.6 7 22l5-2.8L17 22l-1.2-8.4" /></svg>
+            </span>
+            <span class="lp-content__main">
+              <span class="lp-content__label">Certificates</span>
+              <span class="lp-content__sub">View and download the certificates you've earned</span>
+            </span>
+            <span class="lp-content__chevron" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+            </span>
+          </a>
+        </nav>
+
         <form [formGroup]="form" (ngSubmit)="onSave()">
           <div class="card">
             <!-- About you (editable) -->
@@ -250,25 +269,6 @@ interface ValidationErrorBody extends ApiErrorBody {
           </div>
         </form>
 
-        <!-- My content — the certificate library lives under My Profile now (mockup
-             IA). This is also the only cert entry point on mobile, where the topbar
-             and bottom nav carry no Certificates tab. -->
-        <nav class="lp-content" aria-label="My content">
-          <div class="lp-content__title">My content</div>
-          <a class="lp-content__row" routerLink="/certificates">
-            <span class="lp-content__ico" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6" /><path d="M8.2 13.6 7 22l5-2.8L17 22l-1.2-8.4" /></svg>
-            </span>
-            <span class="lp-content__main">
-              <span class="lp-content__label">Certificates</span>
-              <span class="lp-content__sub">View and download the certificates you've earned</span>
-            </span>
-            <span class="lp-content__chevron" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
-            </span>
-          </a>
-        </nav>
-
         <!-- Mobile-only sign out (mobile topbar has no user menu). -->
         <button type="button" class="btn-secondary pw-signout-mobile" (click)="onSignOut()">
           Sign out
@@ -347,6 +347,8 @@ interface ValidationErrorBody extends ApiErrorBody {
         font-size: var(--text-sm);
         font-weight: var(--weight-semibold);
         color: var(--color-text-light);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
       }
       .lp-content__row {
         display: flex;
@@ -596,12 +598,16 @@ export class ProfileComponent implements CanComponentDeactivate {
         break;
       }
       case 'LEARNER_FIELD_NOT_EDITABLE':
-      case 'AUTHZ_FORBIDDEN':
         this.toast.add({
           severity: 'error',
           summary: 'This field cannot be updated by you. Contact your admin.',
           life: 4000,
         });
+        break;
+      case 'AUTHZ_FORBIDDEN':
+        // Deactivation (403) is handled globally by the error interceptor
+        // (clears the session, redirects to /login, and toasts). Don't show a
+        // local toast here or we'd swallow / duplicate that (M2-LU-135).
         break;
       default:
         this.toast.add({
@@ -614,8 +620,19 @@ export class ProfileComponent implements CanComponentDeactivate {
 
   /** Mobile-only: no user menu on the mobile topbar (README rule 24). */
   async onSignOut(): Promise<void> {
-    await this.auth.logout();
-    this.router.navigate(['/login']);
+    // Navigate FIRST so the dirty-form CanDeactivate guard can prompt before we
+    // tear down the session; only sign out once nav resolves true (M2-LU-040).
+    const ok = await this.router.navigate(['/login']);
+    if (ok) await this.auth.logout();
+  }
+
+  /** Native leave prompt on tab close/reload while the form has unsaved edits. */
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.form.dirty) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
   }
 
   canDeactivate(): boolean | Promise<boolean> {
@@ -624,7 +641,7 @@ export class ProfileComponent implements CanComponentDeactivate {
       title: 'Discard changes?',
       message: 'Your unsaved changes will be lost.',
       confirmLabel: 'Discard',
-      cancelLabel: 'Keep editing',
+      cancelLabel: 'Stay',
       severity: 'danger',
     });
   }

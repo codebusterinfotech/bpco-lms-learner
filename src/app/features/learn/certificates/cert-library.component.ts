@@ -92,9 +92,9 @@ export class CertLibraryComponent {
     return c ? c[s] : 0;
   }
 
-  /** Active is always offered; the rest only when they have members. */
+  /** A pill only shows when its status has members — no zero-count pills. */
   protected pillVisible(s: CertStatus): boolean {
-    return s === 'active' ? true : this.count(s) > 0;
+    return this.count(s) > 0;
   }
 
   protected togglePill(s: CertStatus): void {

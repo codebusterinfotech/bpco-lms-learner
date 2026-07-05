@@ -2217,14 +2217,19 @@ export function certificateDownload(certIdText: string): LearnerResult {
 // =============================================================================
 // §6 Notifications
 // =============================================================================
-export function buildNotifications(params: URLSearchParams): LearnerResult {
+export function buildNotifications(params: URLSearchParams, userId?: string): LearnerResult {
   const unreadOnly = params.get('unread_only') === 'true';
   const since = params.get('since');
   const eventKeys = params.getAll('event_keys');
   const page = Math.max(1, Number(params.get('page') ?? '1') || 1);
   const pageSize = 20;
 
-  let rows = NOTIFICATIONS.slice().sort((a, b) => b.created_at.localeCompare(a.created_at));
+  // The demo notifications belong to the primary demo learner (alice). Other
+  // users have none, so their bell badge stays 0 — consistent with /me's
+  // per-user unreadNotificationCount. (userId undefined = keep existing behaviour.)
+  const source = userId === undefined || userId === 'u-alice' ? NOTIFICATIONS : [];
+
+  let rows = source.slice().sort((a, b) => b.created_at.localeCompare(a.created_at));
   if (unreadOnly) rows = rows.filter((n) => !n.is_read);
   if (since) rows = rows.filter((n) => n.created_at > since);
   if (eventKeys.length > 0) rows = rows.filter((n) => eventKeys.includes(n.event_key));
@@ -2232,7 +2237,7 @@ export function buildNotifications(params: URLSearchParams): LearnerResult {
   const total = rows.length;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const pageRows = rows.slice((page - 1) * pageSize, page * pageSize);
-  const unreadCount = NOTIFICATIONS.filter((n) => !n.is_read).length;
+  const unreadCount = source.filter((n) => !n.is_read).length;
 
   const body: NotificationsResponse = {
     data: pageRows,
