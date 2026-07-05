@@ -181,7 +181,13 @@
         <div class="due-grid">
           @for (d of visibleDueSoon(); track d.enrolment_id) {
             <a class="due-row" [class.due-row--overdue]="d.is_overdue" [routerLink]="['/courses', d.enrolment_id]">
-              <span class="tile" [class]="'grad-' + gradient(d.course.id)">{{ initials(d.course.title) }}</span>
+              <span class="tile" [class]="'grad-' + gradient(d.course.id)">
+                @if (coverOk(d.course)) {
+                  <img class="card-cover-img" [src]="d.course.cover_image_url!" alt="" loading="lazy" (error)="onCoverError(d.course.id)" />
+                } @else {
+                  {{ initials(d.course.title) }}
+                }
+              </span>
               <div class="due-main">
                 <span class="due-title">{{ d.course.title }}</span>
                 <div class="due-prog">
