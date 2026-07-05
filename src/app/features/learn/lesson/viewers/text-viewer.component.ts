@@ -1,6 +1,7 @@
 // src/app/features/learn/lesson/viewers/text-viewer.component.ts
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, output, viewChild } from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
+import DOMPurify from 'dompurify';
 import type { PositionSaveBody } from '../../models/learner.models';
 
 interface TextContent { content_html: string }
@@ -73,7 +74,12 @@ export class TextViewerComponent {
     // prose wraps at word boundaries on narrow screens — some authored HTML joins
     // every word with &nbsp;, which would otherwise force horizontal overflow.
     const normalized = this.content().content_html.replace(/&nbsp;|\u00A0/g, ' ');
-    return this.sanitizer.bypassSecurityTrustHtml(normalized);
+    // Sanitise admin-authored HTML with DOMPurify (M4LR-151) before trusting it:
+    // strips <script>, on* handlers, javascript:/data: URLs etc. while keeping safe
+    // rich prose. Only after DOMPurify has cleaned it do we bypass Angular's
+    // (now-redundant) sanitizer so the cleaned markup renders intact.
+    const clean = DOMPurify.sanitize(normalized, { USE_PROFILES: { html: true } });
+    return this.sanitizer.bypassSecurityTrustHtml(clean);
   });
 
   constructor() {

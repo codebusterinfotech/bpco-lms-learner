@@ -54,7 +54,7 @@ type IntroState = 'fresh' | 'retry' | 'locked' | 'passed';
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="12 2 15 8 22 9 17 14 18 21 12 18 6 21 7 14 2 9 9 8 12 2" /></svg>
               </span>
               <span class="qi-val">{{ q.pass_mark_percent }}%</span>
-              <span class="qi-label">Pass mark</span>
+              <span class="qi-label">Passing score</span>
             </div>
             <div class="qi-stat">
               <span class="qi-stat-icon" aria-hidden="true">
@@ -200,7 +200,7 @@ type IntroState = 'fresh' | 'retry' | 'locked' | 'passed';
         <div class="qi-rules">
           <div class="qi-rules-h">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="9" y1="13" x2="15" y2="13" /><line x1="9" y1="17" x2="15" y2="17" /></svg>
-            Rules &amp; guidelines
+            Rules and guidelines
           </div>
           <ul class="qi-rules-list">
             @for (rule of rules(); track rule) {
@@ -508,6 +508,13 @@ export class QuizIntroViewerComponent {
 
     if (q.time_limit_minutes) {
       lines.push(`The ${q.time_limit_minutes}-minute timer runs continuously once you start and can't be paused.`);
+    }
+
+    lines.push('You can change your answers and move back to earlier questions during an attempt.');
+    lines.push("Once you submit, that attempt is locked and can't be changed.");
+
+    if (q.time_limit_minutes) {
+      lines.push('If the timer runs out, your answers are submitted automatically with whatever you have selected.');
     }
 
     lines.push('Your answers autosave as you go.');

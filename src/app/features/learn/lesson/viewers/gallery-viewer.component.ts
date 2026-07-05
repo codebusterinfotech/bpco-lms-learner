@@ -13,7 +13,7 @@ interface GalleryContent { images: GalleryImage[] }
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="gal" [class.gal--immersive]="immersive()">
-      <figure class="gal-figure">
+      <figure class="gal-figure" (touchstart)="onTouchStart($event)" (touchend)="onTouchEnd($event)">
         @if (current(); as img) {
           <img [src]="img.thumbnail_large_url || img.storage_url" [alt]="img.caption || 'Gallery image ' + (index() + 1)" />
         }
@@ -116,6 +116,17 @@ export class GalleryViewerComponent {
     });
   }
   protected go(d: number): void { this.jump(this.index() + d); }
+
+  // Swipe-gesture navigation (M4LR-178): drag left → next, right → prev.
+  private touchStartX: number | null = null;
+  protected onTouchStart(e: TouchEvent): void { this.touchStartX = e.changedTouches[0]?.clientX ?? null; }
+  protected onTouchEnd(e: TouchEvent): void {
+    if (this.touchStartX === null) return;
+    const dx = (e.changedTouches[0]?.clientX ?? this.touchStartX) - this.touchStartX;
+    this.touchStartX = null;
+    if (Math.abs(dx) < 40) return; // ignore taps / tiny drags
+    this.go(dx < 0 ? 1 : -1);
+  }
   protected jump(i: number): void {
     const n = Math.max(0, Math.min(this.images().length - 1, i));
     this.index.set(n);

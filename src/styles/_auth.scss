@@ -378,11 +378,11 @@
     color: #fff;
   }
   &:disabled {
-    background: var(--color-border-strong);
-    color: var(--color-text-light);
+    // Mockups (my-profile, auth) render the disabled primary as a soft-brand fill
+    // with white text (a muted-brand look), not a grey inert pill. Tenant-aware.
+    background: color-mix(in srgb, var(--color-tenant-brand) 42%, #fff);
+    color: #fff;
     cursor: not-allowed;
-    // Drop the brand shadow the mobile rule adds — a greyed-out button should
-    // read as inert, not carry an orange glow.
     box-shadow: none;
   }
 }

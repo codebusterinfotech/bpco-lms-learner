@@ -30,6 +30,13 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" /></svg>
             Download PDF
           </button>
+        } @else if (certDelayed()) {
+          <!-- State-3 DELAYED: >30s without a cert — enabled retry + helper line (M6-UI-LNR-149/150/152). -->
+          <button type="button" class="cert-dl" (click)="retryCertificate()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" /></svg>
+            Try again
+          </button>
+          <p class="cert-delayed-help">Your certificate is taking longer than expected. Tap to try again.</p>
         } @else {
           <!-- State-1 PREPARING: single fetch stands in for SSE/poll (no infinite polling). -->
           <button type="button" class="cert-dl cert-dl--preparing" disabled>
@@ -133,14 +140,14 @@
           @if (finalScore() != null) {
             <div class="c-stat"><span class="c-stat-ico c-stat-ico--score"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15 9 22 9 16.5 13.5 18.5 21 12 16.5 5.5 21 7.5 13.5 2 9 9 9" /></svg></span><span class="c-stat-val">{{ finalScore() }}%</span><span class="c-stat-label">Final score</span></div>
           }
-          <div class="c-stat"><span class="c-stat-ico c-stat-ico--time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" /></svg></span><span class="c-stat-val">{{ s.enrolment.duration_days }}d</span><span class="c-stat-label">To complete</span></div>
+          <div class="c-stat"><span class="c-stat-ico c-stat-ico--time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" /></svg></span><span class="c-stat-val">{{ s.enrolment.duration_days }}d</span><span class="c-stat-label">Time to complete</span></div>
         </div>
 
         <div class="c-verify">
           <span class="c-verify-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12" /></svg></span>
           <div class="c-verify-body">
             <span class="c-verify-title">Verified completion</span>
-            <span class="c-verify-id">{{ s.enrolment.id }}</span>
+            <span class="c-verify-id">{{ issuedCert()?.cert_id_text ?? s.enrolment.id }}</span>
           </div>
           <div class="c-verify-issued">
             <span class="c-verify-issued-label">Issued to</span>

@@ -104,8 +104,8 @@
     @if (continueLearning().length && sectionVisible('in_progress')) {
       <section class="sec">
         <div class="sec-head">
-          <h2>Continue learning <span class="sec-count">{{ continueLearning().length }} in progress</span></h2>
-          <a class="see-all" routerLink="/courses">See all →</a>
+          <h2>Continue learning <span class="sec-count">{{ continueLearning().length }} {{ continueLearning().length === 1 ? 'course' : 'courses' }} in progress</span></h2>
+          <a class="see-all" routerLink="/courses" [queryParams]="{ filter: 'active' }">See all →</a>
         </div>
         <div class="cards continue">
           @for (c of continueLearning(); track c.enrolment_id) {
@@ -167,7 +167,7 @@
       <section class="sec">
         <div class="sec-head">
           <h2>Due soon <span class="sec-count">{{ visibleDueSoon().length }} {{ visibleDueSoon().length === 1 ? 'course' : 'courses' }}</span></h2>
-          <a class="see-all" routerLink="/courses">See all →</a>
+          <a class="see-all" routerLink="/courses" [queryParams]="{ filter: 'overdue' }">See all →</a>
         </div>
         <div class="due-grid">
           @for (d of visibleDueSoon(); track d.enrolment_id) {
@@ -217,7 +217,7 @@
       <section class="sec">
         <div class="sec-head">
           <h2>Recently completed <span class="sec-count">{{ completedCount() }} total</span></h2>
-          <a class="see-all" routerLink="/courses">See all →</a>
+          <a class="see-all" routerLink="/courses" [queryParams]="{ filter: 'completed' }">See all →</a>
         </div>
         <div class="done-grid">
           @for (d of completed(); track d.enrolment_id) {

@@ -1,15 +1,66 @@
 // src/app/features/learn/lesson/viewers/youtube-viewer.component.ts
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import type { PositionSaveBody, ProgressPayload } from '../../models/learner.models';
 
 interface YoutubeContent { video_id: string }
 
+// Minimal YouTube IFrame Player API surface we depend on.
+interface YTPlayer {
+  getCurrentTime(): number;
+  getDuration(): number;
+  destroy(): void;
+}
+interface YTNamespace {
+  Player: new (
+    el: HTMLElement,
+    opts: {
+      videoId: string;
+      width?: string | number;
+      height?: string | number;
+      playerVars?: Record<string, unknown>;
+      events?: { onReady?: () => void; onStateChange?: (e: { data: number }) => void };
+    },
+  ) => YTPlayer;
+  PlayerState: { PLAYING: number; PAUSED: number; ENDED: number };
+}
+declare global {
+  interface Window {
+    YT?: YTNamespace;
+    onYouTubeIframeAPIReady?: () => void;
+  }
+}
+
+/** Load the IFrame API script at most once per page; resolves with window.YT.
+ *  Rejects after `timeoutMs` so a CSP/network block degrades gracefully. */
+let ytApiPromise: Promise<YTNamespace> | null = null;
+function loadYouTubeApi(timeoutMs = 6000): Promise<YTNamespace> {
+  if (window.YT?.Player) return Promise.resolve(window.YT);
+  return (ytApiPromise ??= new Promise<YTNamespace>((resolve, reject) => {
+    const to = setTimeout(() => reject(new Error('yt-api-timeout')), timeoutMs);
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      prev?.();
+      clearTimeout(to);
+      if (window.YT?.Player) resolve(window.YT);
+      else reject(new Error('yt-api-missing'));
+    };
+    if (!document.querySelector('script[src="https://www.youtube.com/iframe_api"]')) {
+      const s = document.createElement('script');
+      s.src = 'https://www.youtube.com/iframe_api';
+      s.onerror = () => { clearTimeout(to); reject(new Error('yt-api-load-error')); };
+      document.head.appendChild(s);
+    }
+  }).catch((e) => { ytApiPromise = null; throw e; }));
+}
+
 /**
- * YouTube viewer (L08). Embeds the IFrame; because we can't read YouTube's
- * player state without its JS API, a lightweight "watch" simulation advances
- * max_percent while playing so the 90% engagement threshold is reachable. The
- * poster/thumbnail is shown until the learner starts.
+ * YouTube viewer (L08). Embeds the video via the IFrame Player API and tracks
+ * REAL watch engagement: it polls getCurrentTime()/getDuration() every 2s while
+ * the video is actually PLAYING (M4LR-194) and stops advancing when paused
+ * (M4LR-195), so max_percent reflects genuine watch progress — a learner can no
+ * longer unlock Mark Complete without watching. If the API can't load (CSP /
+ * offline), it falls back to a slow conservative timer so completion is never
+ * hard-blocked. The poster/thumbnail shows until the learner starts.
  */
 @Component({
   selector: 'app-youtube-viewer',
@@ -17,13 +68,7 @@ interface YoutubeContent { video_id: string }
   template: `
     <div class="yt" [class.yt--immersive]="immersive()">
       @if (started()) {
-        <iframe
-          class="yt-frame"
-          [src]="embedUrl()"
-          title="YouTube video"
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-          allowfullscreen
-        ></iframe>
+        <div class="yt-frame" #mount></div>
       } @else {
         <button type="button" class="yt-poster" (click)="start()" [style.background-image]="posterUrl()">
           <span class="yt-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><polygon points="7 4 20 12 7 20 7 4" /></svg></span>
@@ -36,7 +81,7 @@ interface YoutubeContent { video_id: string }
   styles: [
     `
       :host { display: block; }
-      .yt-frame, .yt-poster { display: block; width: 100%; aspect-ratio: 16 / 9; border: none; border-radius: 14px 14px 0 0; }
+      .yt-frame, .yt-poster { display: block; width: 100%; aspect-ratio: 16 / 9; border: none; border-radius: 14px 14px 0 0; overflow: hidden; }
       .yt-poster { position: relative; background: #0b1220 center / cover no-repeat; cursor: pointer; }
       .yt-play { position: absolute; inset: 0; margin: auto; width: 68px; height: 48px; border-radius: 12px; background: #f00; display: grid; place-items: center; svg { width: 26px; height: 26px; color: #fff; margin-left: 2px; } }
       .yt-badge { position: absolute; top: 12px; left: 12px; font-size: 0.66rem; font-weight: 800; text-transform: uppercase; color: #fff; background: rgba(0,0,0,0.6); padding: 4px 8px; border-radius: 5px; }
@@ -53,38 +98,117 @@ export class YoutubeViewerComponent {
   readonly engagementChange = output<number>();
   readonly positionSave = output<PositionSaveBody>();
 
-  private readonly sanitizer = inject(DomSanitizer);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly started = signal(false);
   protected readonly maxPercent = signal(0);
-  private timer: ReturnType<typeof setInterval> | null = null;
+  private readonly mount = viewChild<ElementRef<HTMLElement>>('mount');
 
-  protected readonly embedUrl = computed<SafeResourceUrl>(() =>
-    this.sanitizer.bypassSecurityTrustResourceUrl(`https://www.youtube-nocookie.com/embed/${this.content().video_id}?autoplay=1&rel=0`),
-  );
+  private player: YTPlayer | null = null;
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private lastSaved = 0;
+
   protected readonly posterUrl = computed(() => `url(https://i.ytimg.com/vi/${this.content().video_id}/hqdefault.jpg)`);
 
   constructor() {
-    // untracked emit(): it reads maxPercent(); tracking it would let the watch timer
-    // (which writes maxPercent()) re-trigger this effect and reset progress.
+    // Restore max_percent from saved progress. untracked emit(): it reads
+    // maxPercent(); tracking it would let the watch poller re-trigger this effect.
     effect(() => {
       const p = this.progress();
-      if (p && 'max_percent' in p) { this.maxPercent.set(Math.round(p.max_percent)); untracked(() => this.emit()); }
+      if (p && 'max_percent' in p) {
+        this.maxPercent.set(Math.round(p.max_percent));
+        this.lastSaved = this.maxPercent();
+        untracked(() => this.emit());
+      }
     });
-    this.destroyRef.onDestroy(() => this.clear());
+    // Once the mount div exists (after start()), build the player exactly once.
+    effect(() => {
+      const el = this.mount()?.nativeElement;
+      if (el && !this.player) untracked(() => void this.createPlayer(el));
+    });
+    this.destroyRef.onDestroy(() => this.teardown());
   }
 
   protected start(): void {
     this.started.set(true);
-    // Simulate watch progress (~1%/s) while the embed plays.
+  }
+
+  private async createPlayer(container: HTMLElement): Promise<void> {
+    // YT replaces the element passed to it with an <iframe>. Give it a throwaway
+    // inner node so it never removes the Angular-managed container itself.
+    const inner = document.createElement('div');
+    container.appendChild(inner);
+    try {
+      const YT = await loadYouTubeApi();
+      if (this.player) return;
+      this.player = new YT.Player(inner, {
+        videoId: this.content().video_id,
+        width: '100%',
+        height: '100%',
+        playerVars: { autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1, origin: window.location.origin },
+        events: {
+          onStateChange: (e) => {
+            if (e.data === YT.PlayerState.PLAYING) this.startPolling();
+            else this.stopPolling();
+          },
+        },
+      });
+    } catch {
+      // API blocked (CSP/offline): embed a plain iframe and advance slowly so the
+      // learner isn't hard-blocked from completing. ~1.7%/2s ≈ full in ~2 min.
+      inner.remove();
+      const frame = document.createElement('iframe');
+      frame.src = `https://www.youtube-nocookie.com/embed/${this.content().video_id}?autoplay=1&rel=0`;
+      frame.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
+      frame.setAttribute('allowfullscreen', '');
+      frame.style.cssText = 'width:100%;height:100%;display:block;border:none;';
+      container.appendChild(frame);
+      this.startFallback();
+    }
+  }
+
+  private startPolling(): void {
+    if (this.timer) return;
+    this.timer = setInterval(() => this.tick(), 2000); // poll every 2s while PLAYING
+    this.tick();
+  }
+  private stopPolling(): void {
+    if (this.timer) { clearInterval(this.timer); this.timer = null; }
+  }
+
+  /** Real watch progress: max_percent = max(current/duration). Monotonic. */
+  private tick(): void {
+    const p = this.player;
+    if (!p) return;
+    const dur = p.getDuration();
+    if (!dur || dur <= 0) return; // metadata not ready yet
+    const pct = Math.min(100, Math.round((p.getCurrentTime() / dur) * 100));
+    this.bump(pct);
+    if (pct >= 100) this.stopPolling();
+  }
+
+  private startFallback(): void {
+    if (this.timer) return;
     this.timer = setInterval(() => {
       const n = Math.min(100, this.maxPercent() + 2);
-      this.maxPercent.set(n);
-      this.emit();
-      this.positionSave.emit({ max_percent: n, time_spent_delta_seconds: 2 });
-      if (n >= 100) this.clear();
-    }, 1000);
+      this.bump(n);
+      if (n >= 100) this.stopPolling();
+    }, 2400);
   }
-  private clear(): void { if (this.timer) { clearInterval(this.timer); this.timer = null; } }
+
+  private bump(pct: number): void {
+    if (pct <= this.maxPercent()) return; // monotonic
+    this.maxPercent.set(pct);
+    this.emit();
+    if (pct - this.lastSaved >= 3 || pct >= 100) {
+      this.lastSaved = pct;
+      this.positionSave.emit({ max_percent: pct, time_spent_delta_seconds: 2 });
+    }
+  }
+
+  private teardown(): void {
+    this.stopPolling();
+    try { this.player?.destroy(); } catch { /* ignore */ }
+    this.player = null;
+  }
   private emit(): void { this.engagementChange.emit(this.maxPercent()); }
 }

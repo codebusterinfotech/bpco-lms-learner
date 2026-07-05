@@ -239,7 +239,6 @@ export class PdfViewerComponent {
   // pdf.js is imported lazily so it never lands in the lesson chunk for non-PDF
   // lessons. Loaded once; the worker is wired up the first time.
   private pdfjsPromise: Promise<Pdfjs> | null = null;
-  private worker: Worker | null = null;
   private docPromise: Promise<PDFDocumentProxy> | null = null;
   private docUrl: string | null = null;
   private doc: PDFDocumentProxy | null = null;
@@ -278,13 +277,11 @@ export class PdfViewerComponent {
         window.removeEventListener('resize', onResize);
         if (resizeTimer) clearTimeout(resizeTimer);
         this.cancelRender();
-        // Tear down the document, then terminate the worker thread so navigating
-        // between PDF lessons doesn't leak a worker each time.
+        // Tear down the document; pdf.js owns the worker (via workerSrc) and
+        // reclaims it, so there is no worker thread for us to terminate here.
         const doc = this.doc;
-        const worker = this.worker;
         this.doc = null;
-        this.worker = null;
-        Promise.resolve(doc?.destroy()).catch(() => undefined).finally(() => worker?.terminate());
+        Promise.resolve(doc?.destroy()).catch(() => undefined);
       });
     }
 
@@ -353,21 +350,16 @@ export class PdfViewerComponent {
 
   // ---- pdf.js rendering ------------------------------------------------------
 
-  /** Lazy-load pdf.js once and wire up its worker. The `new Worker(new URL(...))`
-   *  form is the pattern Angular's builder recognises: it bundles the worker from
-   *  node_modules and emits it as a content-hashed, same-origin asset, then rewrites
-   *  the URL to it (resolved relative to import.meta.url, so it is base-href safe).
-   *  Because it is built from the installed pdfjs-dist there is no version drift.
-   *  The path is relative to THIS source file — do not change it to a bare
-   *  'pdfjs-dist/...' specifier (the builder resolves it relative to the file and
-   *  a bare specifier fails to resolve / is left un-emitted). */
+  /** Lazy-load pdf.js once and point it at the worker. The worker ships as a
+   *  static asset (copied via angular.json from node_modules/pdfjs-dist/build),
+   *  served at <base>/pdf.worker.min.mjs. Using `workerSrc` with a base-href-safe
+   *  URL resolves identically in the esbuild production build AND the Vite dev
+   *  server — the previous `new Worker(new URL('../../../node_modules/...'))` form
+   *  only resolved in the prod builder and broke `ng serve` (it could not resolve
+   *  the relative node_modules path). pdf.js owns the worker lifecycle. */
   private loadPdfjs(): Promise<Pdfjs> {
     return (this.pdfjsPromise ??= import('pdfjs-dist').then((pdfjs) => {
-      this.worker = new Worker(
-        new URL('../../../../../../node_modules/pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url),
-        { type: 'module' },
-      );
-      pdfjs.GlobalWorkerOptions.workerPort = this.worker;
+      pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdf.worker.min.mjs', document.baseURI).href;
       return pdfjs;
     }));
   }

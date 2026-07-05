@@ -99,13 +99,12 @@
   color: var(--color-text);
 }
 .side-link.is-active {
-  /* Active nav = --color-tenant-brand per the mockups' locked "BRAND TOKEN MODEL"
-     (M3 lock): active nav / CTAs / progress adopt the tenant's brand colour (default
-     #EA580C orange, overridable per tenant). design-tokens §1's "orange active-state
-     indicator throughout" describes the default, untenanted appearance. */
-  background: var(--color-tenant-brand-soft);
+  /* Active nav = SOLID tenant-brand fill with white text per the L01 mockup
+     (.nav-item--active is a solid brand pill, not a soft tint + left border).
+     Tenant-aware: default #EA580C orange, blue for a blue tenant, etc. */
+  background: var(--color-tenant-brand);
   border-left-color: var(--color-tenant-brand);
-  color: var(--color-tenant-brand-hover);
+  color: #fff;
   font-weight: var(--weight-semibold);
 }
 .side-icon {
@@ -119,6 +118,39 @@
   gap: 0;
 }
 .is-collapsed .side-label {
+  display: none;
+}
+
+/* ===== Settings group + M5 placeholders ================================== */
+.side-section-label {
+  margin: var(--space-4) 0 var(--space-1);
+  padding: 0 var(--space-3);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-light);
+}
+.is-collapsed .side-section-label {
+  display: none;
+}
+/* Activity / Preferences have no M5 route yet — greyed, non-interactive. */
+.side-link--disabled,
+.side-link--disabled:hover {
+  color: var(--color-text-light);
+  background: none;
+  cursor: default;
+}
+.side-soon {
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--color-surface-alt);
+  color: var(--color-text-light);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+.is-collapsed .side-soon {
   display: none;
 }
 

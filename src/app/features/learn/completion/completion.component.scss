@@ -26,6 +26,7 @@
 .cert-spinner { width: 16px; height: 16px; border-radius: 999px; border: 2px solid color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; animation: cert-spin 0.7s linear infinite; }
 @keyframes cert-spin { to { transform: rotate(360deg); } }
 .cert-viewall { display: block; margin-top: 14px; font-size: 0.85rem; font-weight: 600; color: var(--text-muted, #78716c); &:hover { color: var(--brand, #ea580c); } }
+.cert-delayed-help { margin-top: 10px; font-size: 0.75rem; color: var(--text-muted, #64748b); line-height: 1.5; }
 
 /* ============ certificate: coming-soon fallback (defensive, certAvailable === false) ============ */
 .cert-card { display: flex; align-items: center; gap: 18px; padding: 20px 22px; background: var(--card-bg, #fff); border: 1px solid var(--border, #ece5d8); border-radius: 14px; box-shadow: var(--shadow-sm); margin-bottom: var(--space-4); }

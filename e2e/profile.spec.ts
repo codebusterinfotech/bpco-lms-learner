@@ -84,7 +84,7 @@ test.describe('My Profile', () => {
     await page.locator('input[formcontrolname="name"]').fill('Dirty Edit');
 
     // Try to leave via a sidebar link → CanDeactivate guard pops the modal.
-    await page.getByRole('link', { name: 'Catalog' }).click();
+    await page.getByRole('link', { name: 'Browse' }).click();
     const modal = page.locator('.cd-modal');
     await expect(modal).toBeVisible();
     await expect(modal.getByText('Discard changes?')).toBeVisible();
@@ -95,7 +95,7 @@ test.describe('My Profile', () => {
     await expect(page).toHaveURL(`${TENANT}/profile`);
 
     // "Discard" lets the navigation through.
-    await page.getByRole('link', { name: 'Catalog' }).click();
+    await page.getByRole('link', { name: 'Browse' }).click();
     await page.locator('.cd-modal').getByRole('button', { name: 'Discard' }).click();
     await expect(page).toHaveURL(`${TENANT}/catalog`);
   });
