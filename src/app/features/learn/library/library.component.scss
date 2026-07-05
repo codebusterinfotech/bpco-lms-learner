@@ -26,6 +26,41 @@
     linear-gradient(135deg, var(--g1) 0%, var(--g2) 100%);
 }
 
+/* Real course cover photo (L01): fills its cover box and sits UNDER the overlaid
+   text/badges (z-index 0; those get z-index 1). Rendered only when the course has
+   a cover_image_url; on load error the img is removed and the gradient shows. */
+.card-cover-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  z-index: 0;
+}
+
+/* Legibility scrim — applied ONLY when a real photo replaces the gradient (the
+   gradient itself is dark/saturated enough for the white overlay text). Darkens
+   the top + bottom of the cover so the category pill, percent, and lesson count
+   stay readable over a bright photo. Painted above the img (both z-index 0, so the
+   ::after paints last) but below the overlay text/badges (z-index 1). */
+.cl-head:has(> img.card-cover-img)::after,
+.hero:has(> img.card-cover-img)::after,
+.mini-card__cover:has(> img.card-cover-img)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(15, 23, 42, 0.42) 0%,
+    rgba(15, 23, 42, 0.12) 45%,
+    rgba(15, 23, 42, 0.5) 100%
+  );
+}
+
 /* ===== Greeting ========================================================= */
 .greet {
   margin-bottom: var(--space-6);
@@ -89,6 +124,8 @@
 /* ===== Mobile hero ===================================================== */
 .hero {
   display: none; /* mobile only */
+  position: relative; /* contains the absolutely-positioned cover img */
+  overflow: hidden; /* clip the cover img to the 18px radius */
   flex-direction: column;
   gap: 10px;
   padding: 18px;
@@ -97,6 +134,12 @@
   box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
   margin-bottom: var(--space-5);
 }
+/* Lift the hero content above the cover img (which sits at z-index 0). */
+.hero-top,
+.hero-title,
+.hero-lesson,
+.hero-bar,
+.hero-foot { position: relative; z-index: 1; }
 .hero-top { display: flex; justify-content: space-between; align-items: center; }
 .hero-eyebrow { font-size: 0.62rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.92; }
 .hero-pct {
@@ -234,6 +277,8 @@
   color: #fff;
 }
 .cat-pill {
+  position: relative;
+  z-index: 1; /* above the cover img */
   align-self: flex-start;
   font-size: 0.6rem;
   font-weight: 800;
@@ -244,7 +289,7 @@
   background: rgba(255, 255, 255, 0.9);
   color: var(--text);
 }
-.cl-headfoot { display: flex; align-items: baseline; gap: 8px; }
+.cl-headfoot { position: relative; z-index: 1; display: flex; align-items: baseline; gap: 8px; }
 .cl-pct { font-size: 1.5rem; font-weight: 800; line-height: 1; }
 .cl-lessons { font-size: 0.72rem; opacity: 0.9; }
 .cl-body { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 16px; flex: 1; }
@@ -366,6 +411,8 @@
 }
 .due-row--overdue { background: #fffafa; border-color: #fecaca; }
 .tile {
+  position: relative; /* contains the recently-enrolled cover img */
+  overflow: hidden; /* clip the cover img to the tile radius */
   flex: 0 0 auto;
   width: 42px;
   height: 42px;

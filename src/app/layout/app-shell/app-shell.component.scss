@@ -154,6 +154,31 @@
   display: none;
 }
 
+/* ===== Active-course count pill (L01 .nav-item__badge) =================== */
+/* Small rounded count pill pushed to the trailing edge of the "My Courses"
+   nav row. Muted tenant-brand tint by default; INVERTED to a translucent-white
+   fill so it stays legible on the solid brand fill of the active row. Hidden
+   when the sidebar collapses (mirrors .side-soon / .side-label). */
+.side-badge {
+  margin-left: auto;
+  min-width: 18px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-tenant-brand) 15%, transparent);
+  color: var(--color-tenant-brand);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  line-height: 1.25;
+  text-align: center;
+}
+.side-link.is-active .side-badge {
+  background: rgba(255, 255, 255, 0.25);
+  color: #fff;
+}
+.is-collapsed .side-badge {
+  display: none;
+}
+
 /* ===== Help card (sidebar foot) ========================================== */
 /* Subtle surface card pinned to the bottom of the flex column via margin-top:
    auto; directs learners to their admin. Hidden when the sidebar collapses. */

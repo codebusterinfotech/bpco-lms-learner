@@ -62,6 +62,9 @@
     @if (hero(); as h) {
       @if (sectionVisible('in_progress')) {
       <a class="hero" [class]="'grad-' + gradient(h.course.id)" [routerLink]="['/courses', h.enrolment_id, 'lessons', h.current_lesson.id]">
+        @if (coverOk(h.course)) {
+          <img class="card-cover-img" [src]="h.course.cover_image_url!" alt="" loading="lazy" (error)="onCoverError(h.course.id)" />
+        }
         <div class="hero-top">
           <span class="hero-eyebrow">▸ Pick up where you left off</span>
           <span class="hero-pct">{{ h.progress_percent }}%</span>
@@ -111,6 +114,9 @@
           @for (c of continueLearning(); track c.enrolment_id) {
             <a class="cl-card" [routerLink]="['/courses', c.enrolment_id, 'lessons', c.current_lesson.id]">
               <div class="cl-head" [class]="'grad-' + gradient(c.course.id)">
+                @if (coverOk(c.course)) {
+                  <img class="card-cover-img" [src]="c.course.cover_image_url!" alt="" loading="lazy" (error)="onCoverError(c.course.id)" />
+                }
                 @if (mc(c.enrolment_id)?.course?.category; as cat) {
                   <span class="cat-pill">{{ cat.name }}</span>
                 }
@@ -144,6 +150,9 @@
           @for (c of continueLearning(); track c.enrolment_id) {
             <a class="mini-card" [routerLink]="['/courses', c.enrolment_id, 'lessons', c.current_lesson.id]">
               <div class="mini-card__cover" [class]="'grad-' + gradient(c.course.id)">
+                @if (coverOk(c.course)) {
+                  <img class="card-cover-img" [src]="c.course.cover_image_url!" alt="" loading="lazy" (error)="onCoverError(c.course.id)" />
+                }
                 @if (mc(c.enrolment_id)?.course?.category; as cat) {
                   <span class="mini-card__cat">{{ cat.name }}</span>
                 }
@@ -197,7 +206,13 @@
         <div class="cards enrolled">
           @for (r of recentlyEnrolled(); track r.enrolment_id) {
             <a class="en-card" [routerLink]="['/courses', r.enrolment_id]">
-              <span class="tile" [class]="'grad-' + gradient(r.course.id)">{{ initials(r.course.title) }}</span>
+              <span class="tile" [class]="'grad-' + gradient(r.course.id)">
+                @if (coverOk(r.course)) {
+                  <img class="card-cover-img" [src]="r.course.cover_image_url!" alt="" loading="lazy" (error)="onCoverError(r.course.id)" />
+                } @else {
+                  {{ initials(r.course.title) }}
+                }
+              </span>
               <div class="en-main">
                 @if (mc(r.enrolment_id)?.course?.category; as cat) {
                   <span class="en-cat">{{ cat.name }}</span>

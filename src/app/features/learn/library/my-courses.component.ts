@@ -47,7 +47,13 @@ type FilterKey = 'all' | 'active' | 'completed' | 'overdue';
         <div class="rows">
           @for (c of items(); track c.enrolment_id) {
             <a class="row" [routerLink]="['/courses', c.enrolment_id]">
-              <span class="tile" [class]="'grad-' + gradient(c.course.id)">{{ initials(c.course.title) }}</span>
+              <span class="tile" [class]="'grad-' + gradient(c.course.id)">
+                @if (coverOk(c.course)) {
+                  <img class="card-cover-img" [src]="c.course.cover_image_url!" alt="" loading="lazy" (error)="onCoverError(c.course.id)" />
+                } @else {
+                  {{ initials(c.course.title) }}
+                }
+              </span>
               <div class="row-main">
                 <div class="row-top">
                   <span class="row-cat">{{ c.course.category.name }}</span>
@@ -84,7 +90,9 @@ type FilterKey = 'all' | 'active' | 'completed' | 'overdue';
       .filter--on { background: var(--brand, #ea580c); border-color: var(--brand, #ea580c); color: #fff; }
       .rows { display: flex; flex-direction: column; gap: 10px; }
       .row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: var(--card-bg, #fff); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-sm); transition: box-shadow var(--transition-base); &:hover { box-shadow: var(--shadow-md); } }
-      .tile { flex: 0 0 auto; width: 46px; height: 46px; border-radius: 11px; display: grid; place-items: center; color: #fff; font-weight: 800; }
+      .tile { position: relative; overflow: hidden; flex: 0 0 auto; width: 46px; height: 46px; border-radius: 11px; display: grid; place-items: center; color: #fff; font-weight: 800; }
+      /* Real course cover photo (L01): fills the tile, else the branded gradient + initials. */
+      .card-cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; z-index: 0; }
       .grad-0 { background: linear-gradient(135deg, #4f46e5, #4338ca); }
       .grad-1 { background: linear-gradient(135deg, #059669, #047857); }
       .grad-2 { background: linear-gradient(135deg, #e11d48, #9f1239); }
@@ -196,6 +204,23 @@ export class MyCoursesComponent {
     this.search.set('');
     this.filter.set('all');
     void this.reload();
+  }
+
+  // ---- cover images ---------------------------------------------------------
+  /** Course ids whose cover image failed to load → fall back to the gradient tile. */
+  protected readonly coverFailed = signal<ReadonlySet<string>>(new Set<string>());
+  /** Show the cover photo only when a URL exists and hasn't previously failed. */
+  protected coverOk(course: { id: string; cover_image_url: string | null }): boolean {
+    return !!course.cover_image_url && !this.coverFailed().has(course.id);
+  }
+  /** (error) handler: record the failed course id so the gradient + initials show. */
+  protected onCoverError(id: string): void {
+    this.coverFailed.update((s) => {
+      if (s.has(id)) return s;
+      const next = new Set(s);
+      next.add(id);
+      return next;
+    });
   }
 
   // ---- helpers --------------------------------------------------------------

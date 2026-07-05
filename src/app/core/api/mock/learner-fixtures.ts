@@ -572,7 +572,11 @@ export const ENROLMENTS: FxEnrolment[] = [
       short_description: 'Everyday security habits every employee needs: threats, passwords, and phishing.',
       full_description_html:
         '<p>Build the security instincts that keep you and the organisation safe: recognising threats, practising good password hygiene, spotting phishing, and reporting incidents.</p>',
-      cover_image_url: 'https://picsum.photos/seed/infosec-cover/1200/675',
+      // Intentionally null: exercises the branded-gradient fallback for course
+      // covers (the other three courses carry a real cover_image_url). This course
+      // appears in Continue Learning, My Courses, and the course shell, so the
+      // gradient path is visibly verifiable on every cover surface.
+      cover_image_url: null,
       duration_estimate_minutes: 34,
       drip_mode: 'free',
       completion_rule: 'all_required',

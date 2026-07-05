@@ -98,7 +98,9 @@
 .m-backrow { display: inline-flex; align-items: center; gap: 4px; font-size: 0.82rem; font-weight: 600; color: var(--text-muted, #64748b); margin-bottom: var(--space-4); svg { width: 16px; height: 16px; } }
 
 .m-hero { display: flex; gap: 14px; padding: 16px; background: var(--card-bg, #fff); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow-sm); }
-.m-tile { flex: 0 0 auto; width: 64px; height: 64px; border-radius: 14px; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 1.05rem; }
+.m-tile { position: relative; overflow: hidden; flex: 0 0 auto; width: 64px; height: 64px; border-radius: 14px; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 1.05rem; }
+/* Real course cover photo (L01/M02): fills the hero tile, else the branded gradient + initials. */
+.card-cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; z-index: 0; }
 .m-hero-info { flex: 1; min-width: 0; }
 .m-cat { font-size: 0.6rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #4338ca; background: #eef2ff; padding: 2px 7px; border-radius: 5px; }
 .m-hero-title { font-size: 1.08rem; font-weight: 800; color: var(--text); line-height: 1.25; margin: 6px 0 4px; }

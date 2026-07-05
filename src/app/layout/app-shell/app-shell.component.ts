@@ -5,6 +5,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
+import { LearnerApiClient } from '../../features/learn/data/learner-api.client';
 import { NotificationsBellComponent } from '../../features/learn/notifications/notifications-bell.component';
 import { NavIconComponent } from './nav-icon.component';
 
@@ -15,6 +16,12 @@ interface NavItem {
   exact?: boolean;
   /** M5 placeholder with no route yet — rendered greyed with a "Soon" pill. */
   disabled?: boolean;
+  /**
+   * Optional count-pill on the desktop sidebar. Resolved to a live number via
+   * {@link AppShellComponent.badgeCount} — `'activeCourses'` reads the learner's
+   * active-enrolment total. Desktop-only; the mobile bottom nav stays clean.
+   */
+  badgeKey?: 'activeCourses';
 }
 
 /**
@@ -64,6 +71,9 @@ interface NavItem {
             >
               <span class="side-icon"><app-nav-icon [name]="item.key" /></span>
               <span class="side-label">{{ item.label }}</span>
+              @if (badgeCount(item); as count) {
+                <span class="side-badge" aria-hidden="true">{{ count }}</span>
+              }
             </a>
           }
         </ng-template>
@@ -179,12 +189,41 @@ interface NavItem {
 export class AppShellComponent {
   private auth = inject(AuthService);
   private router = inject(Router);
+  private api = inject(LearnerApiClient);
 
   protected readonly user = this.auth.currentUser;
   protected readonly me = this.auth.me;
 
   protected readonly collapsed = signal(false);
   protected readonly menuOpen = signal(false);
+
+  /**
+   * Active-enrolment count for the "My Courses" sidebar pill (mockup L01).
+   * Fetched once on shell init off the paginated total (respecting the
+   * `status: ['active']` filter); stays `undefined` until resolved and on any
+   * failure so the badge simply never renders — it must never block the shell.
+   */
+  protected readonly activeCourseCount = signal<number | undefined>(undefined);
+
+  constructor() {
+    this.api
+      .getMyCourses({ status: ['active'] })
+      .then((res) => this.activeCourseCount.set(res.pagination.total))
+      .catch(() => {
+        /* Badge is best-effort chrome — swallow errors, leave it hidden. */
+      });
+  }
+
+  /**
+   * Resolves an item's optional sidebar badge to a live count. Reading the
+   * signal here keeps the pill reactive under OnPush/zoneless — no manual CD.
+   * Returns `undefined` (→ pill hidden) for items with no `badgeKey` and while
+   * the count is unresolved; a `0` also renders nothing (the `@if` is falsy).
+   */
+  protected badgeCount(item: NavItem): number | undefined {
+    if (item.badgeKey === 'activeCourses') return this.activeCourseCount();
+    return undefined;
+  }
 
   /**
    * Immersive routes (lesson runtime, quiz) render their own chrome: the shared
@@ -205,7 +244,7 @@ export class AppShellComponent {
 
   protected readonly navItems: NavItem[] = [
     { label: 'Home', path: '/', key: 'home', exact: true },
-    { label: 'My Courses', path: '/courses', key: 'courses' },
+    { label: 'My Courses', path: '/courses', key: 'courses', badgeKey: 'activeCourses' },
     { label: 'Browse', path: '/catalog', key: 'browse' },
     { label: 'Activity', path: '/activity', key: 'activity', disabled: true },
   ];
