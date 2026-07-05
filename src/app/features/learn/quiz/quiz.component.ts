@@ -1,8 +1,10 @@
 // src/app/features/learn/quiz/quiz.component.ts
+import { HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { MessageService } from 'primeng/api';
 import { CurriculumTreeComponent } from '../course/curriculum-tree.component';
 import { LearnerApiClient } from '../data/learner-api.client';
 import { CelebrationSparklesComponent } from '../shared/components/celebration-sparkles.component';
@@ -40,6 +42,7 @@ export class QuizComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(MessageService);
 
   private readonly params = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
   protected readonly enrolmentId = computed(() => this.params().get('enrolmentId') ?? '');
@@ -248,8 +251,8 @@ export class QuizComponent {
       this.quizTitle.set(lesson.content.quiz.title);
       this.quizMaxAttempts.set(lesson.content.quiz.max_attempts);
       await this.startFresh(lesson.content.quiz.id);
-    } catch {
-      this.phase.set('error');
+    } catch (err) {
+      await this.handleStartError(err);
     }
   }
 
@@ -259,6 +262,70 @@ export class QuizComponent {
     this.questions.set(res.questions);
     this.answers.set({});
     this.flagged.set(new Set());
+    this.currentIndex.set(0);
+    this.result.set(null);
+    this.expiredOpen.set(false);
+    this.retakeConfirmOpen.set(false);
+    this.bestScorePercent.set(null);
+    this.startTimer(res.attempt);
+    this.phase.set('active');
+  }
+
+  /**
+   * Recover from a failed startAttempt. A 409 `already_in_progress` (with the
+   * open attempt id in the error details) resumes that attempt in place (spec §4
+   * Resume); otherwise map the machine code to a recovery action. Anything
+   * unrecognised falls back to the generic error state.
+   */
+  private async handleStartError(err: unknown): Promise<void> {
+    const e = err as HttpErrorResponse;
+    const code = e?.error?.error as string | undefined;
+    const details = e?.error?.details as { attempt_id?: string } | undefined;
+
+    if (e?.status === 409 && code === 'already_in_progress' && details?.attempt_id) {
+      try {
+        await this.resumeAttempt(details.attempt_id);
+        return;
+      } catch {
+        // Couldn't hydrate the open attempt — fall through to the generic error.
+      }
+    }
+
+    switch (code) {
+      case 'max_attempts_exceeded':
+        this.toast.add({ severity: 'error', summary: 'You have no attempts remaining for this quiz.', life: 5000 });
+        // Keep the closed-assessment result if we have one; otherwise return to the
+        // lesson intro, which renders its own locked state.
+        if (this.result()) this.phase.set('result');
+        else void this.router.navigate(['/courses', this.enrolmentId(), 'lessons', this.lessonId()]);
+        return;
+      case 'enrolment_not_active':
+        this.toast.add({ severity: 'error', summary: 'This course is no longer active. Contact your admin.', life: 5000 });
+        void this.router.navigate(['/courses']);
+        return;
+      case 'lesson_locked':
+        this.toast.add({ severity: 'error', summary: 'This lesson is locked.', life: 5000 });
+        // The lesson route refetches and renders the locked viewer.
+        void this.router.navigate(['/courses', this.enrolmentId(), 'lessons', this.lessonId()]);
+        return;
+      default:
+        this.phase.set('error');
+    }
+  }
+
+  /** Rehydrate the runtime from an existing in-progress attempt (spec §4 Resume). */
+  private async resumeAttempt(attemptId: string): Promise<void> {
+    const res = await this.api.getAttempt(attemptId);
+    if (!('questions' in res) || res.attempt.status !== 'in_progress') {
+      this.phase.set('error');
+      return;
+    }
+    this.attempt.set(res.attempt);
+    this.questions.set(res.questions);
+    this.answers.set(
+      Object.fromEntries(res.questions.map((q) => [q.id, q.current_answer?.selected_option_ids ?? []])),
+    );
+    this.flagged.set(new Set(res.flagged_question_ids ?? []));
     this.currentIndex.set(0);
     this.result.set(null);
     this.expiredOpen.set(false);
@@ -424,8 +491,8 @@ export class QuizComponent {
     this.phase.set('loading');
     try {
       await this.startFresh(quizId);
-    } catch {
-      this.phase.set('error');
+    } catch (err) {
+      await this.handleStartError(err);
     }
   }
 

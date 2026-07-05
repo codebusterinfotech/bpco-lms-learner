@@ -221,14 +221,14 @@
         </div>
         <div class="done-grid">
           @for (d of completed(); track d.enrolment_id) {
-            <div class="done-row">
+            <a class="done-row" [routerLink]="['/courses', d.enrolment_id, 'complete']">
               <span class="done-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12" /></svg></span>
               <div class="done-main">
                 <span class="done-title">{{ d.course.title }}</span>
                 <span class="done-meta">Completed {{ d.completed_at | relativeTime }}</span>
               </div>
-              <a class="review-btn" [routerLink]="['/courses', d.enrolment_id]">Review</a>
-            </div>
+              <span class="review-btn">Review</span>
+            </a>
           }
         </div>
       </section>

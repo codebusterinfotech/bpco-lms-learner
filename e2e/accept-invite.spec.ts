@@ -97,11 +97,16 @@ test.describe('Accept invite', () => {
       .toBe('rgb(59, 130, 246)');
   });
 
-  test('an already signed-in visitor is blocked and offered a sign-out', async ({ page }) => {
+  test('an already signed-in visitor sees the preview with a warning + sign-out', async ({ page }) => {
     await loginTenant(page, ACCOUNTS.alice);
     await page.goto(`${TENANT}/accept-invite?token=welcome1`);
 
-    await expect(page.getByRole('heading', { name: "You're already signed in" })).toBeVisible();
+    // The invite preview still renders (not a full-screen replacement)…
+    await expect(page.getByRole('heading', { name: "You've been invited" })).toBeVisible();
+    // …behind a warning banner naming the signed-in user…
+    await expect(page.getByText(/You're signed in as/)).toBeVisible();
+    // …with the activation form disabled and a sign-out offered.
+    await expect(page.getByRole('button', { name: 'Activate account' })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   });
 });

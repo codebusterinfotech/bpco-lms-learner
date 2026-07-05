@@ -15,8 +15,6 @@ interface NavItem {
   exact?: boolean;
   /** M5 placeholder with no route yet — rendered greyed with a "Soon" pill. */
   disabled?: boolean;
-  /** Extra URL prefixes that should also light this tab (e.g. Profile ← /certificates). */
-  activeMatch?: string[];
 }
 
 /**
@@ -225,9 +223,9 @@ export class AppShellComponent {
     { label: 'Home', path: '/', key: 'home', exact: true },
     { label: 'Courses', path: '/courses', key: 'courses' },
     { label: 'Search', path: '/search', key: 'search' },
-    // Profile also owns the certificate library (mockup IA), so /certificates
-    // must light the Profile tab (M6-UI-LNR-209).
-    { label: 'Profile', path: '/profile', key: 'profile', activeMatch: ['/certificates'] },
+    // Profile also owns the certificate library (mockup IA) at /profile/certificates,
+    // which the segment-prefix match lights automatically (M6-UI-LNR-209).
+    { label: 'Profile', path: '/profile', key: 'profile' },
   ];
 
   /** Segment-prefix URL match mirroring routerLinkActive's default/exact behavior. */
@@ -238,11 +236,9 @@ export class AppShellComponent {
     return clean === path || clean.startsWith(path + '/');
   }
 
-  /** Active state for a bottom-nav tab, including any extra activeMatch prefixes. */
+  /** Active state for a bottom-nav tab (segment-prefix match). */
   protected isBottomTabActive(item: NavItem): boolean {
-    const url = this.currentUrl();
-    if (this.urlMatches(url, item.path, item.exact ?? false)) return true;
-    return (item.activeMatch ?? []).some((p) => this.urlMatches(url, p, false));
+    return this.urlMatches(this.currentUrl(), item.path, item.exact ?? false);
   }
 
   /** Tenant display name for the workspace pill. */

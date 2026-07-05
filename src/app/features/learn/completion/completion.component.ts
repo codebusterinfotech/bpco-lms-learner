@@ -1,8 +1,9 @@
 // src/app/features/learn/completion/completion.component.ts
+import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { openCertificate } from '../certificates/cert-certificate';
 import { CurriculumTreeComponent } from '../course/curriculum-tree.component';
@@ -31,6 +32,7 @@ import { formatDurationMinutes } from '../tokens/content-types';
 export class CompletionComponent {
   private readonly api = inject(LearnerApiClient);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
 
   private readonly params = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
@@ -103,7 +105,14 @@ export class CompletionComponent {
       // issued, so gating the lookup on that flag would show a real, downloadable
       // certificate as "coming soon". Fire-and-forget; the card carries its own state.
       void this.loadCertificate(summary.enrolment.course_id);
-    } catch {
+    } catch (e) {
+      // A course that isn't actually complete (a raced navigation into /complete)
+      // returns 409 not_completed — send the learner back to the course shell
+      // rather than showing a dead-end error screen (api-spec §9).
+      if ((e as HttpErrorResponse)?.error?.error === 'not_completed') {
+        void this.router.navigate(['/courses', eid]);
+        return;
+      }
       this.error.set(true);
     } finally {
       this.loading.set(false);

@@ -56,7 +56,7 @@ interface ValidationErrorBody extends ApiErrorBody {
              and bottom nav carry no Certificates tab. Placed above the profile card. -->
         <nav class="lp-content" aria-label="My content">
           <div class="lp-content__title">My content</div>
-          <a class="lp-content__row" routerLink="/certificates">
+          <a class="lp-content__row" routerLink="/profile/certificates">
             <span class="lp-content__ico" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6" /><path d="M8.2 13.6 7 22l5-2.8L17 22l-1.2-8.4" /></svg>
             </span>

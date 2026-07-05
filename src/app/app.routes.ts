@@ -78,8 +78,11 @@ export const routes: Routes = [
             (m) => m.ComingSoonComponent,
           ),
       },
+      // Certificates live UNDER My Profile (mockup IA) — a Profile sub-page,
+      // mirroring profile/change-password. Nesting also makes the shell's
+      // Profile nav/tab active on these routes via its prefix match.
       {
-        path: 'certificates',
+        path: 'profile/certificates',
         title: 'Certificates · Elevity Hub',
         data: { title: 'Certificates' },
         loadComponent: () =>
@@ -88,7 +91,7 @@ export const routes: Routes = [
           ),
       },
       {
-        path: 'certificates/:certId',
+        path: 'profile/certificates/:certId',
         title: 'Certificate · Elevity Hub',
         data: { title: 'Certificate' },
         loadComponent: () =>

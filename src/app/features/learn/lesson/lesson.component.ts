@@ -1,8 +1,10 @@
 // src/app/features/learn/lesson/lesson.component.ts
+import { HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { MessageService } from 'primeng/api';
 import { LearnerApiClient } from '../data/learner-api.client';
 import type {
   CompleteResponse,
@@ -65,6 +67,7 @@ export class LessonComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(MessageService);
 
   /** Pending mid-course auto-advance to the next lesson (see markComplete). Held
    *  so it can be cancelled on destroy / manual advance / a superseding load. */
@@ -322,7 +325,19 @@ export class LessonComponent {
     this.engagementPercent.update((cur) => Math.max(cur, Math.min(100, Math.round(pct))));
   }
   protected onPositionSave(body: PositionSaveBody): void {
-    void this.api.savePosition(this.enrolmentId(), this.lessonId(), body).catch(() => {});
+    void this.api.savePosition(this.enrolmentId(), this.lessonId(), body).catch((e) => {
+      // Position saves fire on a cadence for time-based viewers, so a blanket toast
+      // would spam. Surface only the external-link open/confirm 422 (the learner
+      // took a deliberate action that the server couldn't record/validate).
+      const isLinkSave = 'link_opened_at' in body || 'link_confirmed' in body;
+      if (isLinkSave && e instanceof HttpErrorResponse && e.status === 422) {
+        this.toast.add({
+          severity: 'warn',
+          summary: "We couldn't record your progress for this link. Please try again.",
+          life: 5000,
+        });
+      }
+    });
   }
 
   protected async markComplete(): Promise<void> {
@@ -350,8 +365,19 @@ export class LessonComponent {
           this.goTo(next);
         }, 800);
       }
-    } catch {
-      // leave button in ready state; a toast layer would surface the error
+    } catch (e) {
+      const code = (e as HttpErrorResponse)?.error?.error as string | undefined;
+      if (code === 'enrolment_not_active') {
+        this.toast.add({ severity: 'error', summary: 'This course is no longer active. Contact your admin.', life: 5000 });
+        void this.router.navigate(['/courses']);
+      } else if (code === 'lesson_locked') {
+        // Drip re-locked this lesson server-side — refetch so the locked viewer shows.
+        this.toast.add({ severity: 'warn', summary: 'This lesson is locked.', life: 5000 });
+        void this.load(this.enrolmentId(), this.lessonId());
+      } else {
+        this.toast.add({ severity: 'error', summary: "We couldn't mark this lesson complete. Please try again.", life: 5000 });
+      }
+      // Otherwise the button stays in its ready state so the learner can retry.
     } finally {
       this.marking.set(false);
     }

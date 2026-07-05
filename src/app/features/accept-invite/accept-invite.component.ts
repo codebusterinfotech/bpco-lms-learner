@@ -54,21 +54,17 @@ const TOKEN_ERROR_CODES = [
         </div>
       } @else if (state() === 'error') {
         <app-accept-invite-error [errorCode]="errorCode()" [tenant]="tenant()" />
-      } @else if (state() === 'signedIn') {
-        @if (invite(); as inv) {
-          <div class="invite-signedin">
-            <h1 class="page-title">You're already signed in</h1>
-            <p class="page-body">
-              You are signed in as <strong>{{ currentUser()?.email }}</strong>. Sign out to
-              accept this invite for <strong>{{ inv.email }}</strong>.
-            </p>
-            <button type="button" class="btn-primary" (click)="onSignOut()">Sign out</button>
-          </div>
-        }
       } @else {
-        <!-- preview / submitting: same form, disabled while submitting -->
+        <!-- preview / submitting / signed-in: same form. A signed-in visitor sees
+             the preview with a warning banner + disabled form + a sign-out CTA. -->
         @if (invite(); as inv) {
           @if (tenant(); as tn) {
+            @if (signedIn()) {
+              <div class="invite-warn" role="alert">
+                You're signed in as <strong>{{ currentUser()?.email }}</strong> — sign out to
+                accept this invite as <strong>{{ inv.email }}</strong>.
+              </div>
+            }
             <div class="invite-head">
               <div class="invite-tenant-tile">{{ tenantInitial() }}</div>
               <div class="invite-tenant-name">{{ tn.name }}</div>
@@ -163,7 +159,7 @@ const TOKEN_ERROR_CODES = [
                 <button
                   type="submit"
                   class="btn-primary"
-                  [disabled]="!canSubmit() || state() === 'submitting'"
+                  [disabled]="!canSubmit() || state() === 'submitting' || signedIn()"
                 >
                   @if (state() === 'submitting') {
                     <span class="btn-spinner"></span>
@@ -173,6 +169,12 @@ const TOKEN_ERROR_CODES = [
                   }
                 </button>
               </form>
+
+              @if (signedIn()) {
+                <button type="button" class="btn-secondary invite-signout" (click)="onSignOut()">
+                  Sign out
+                </button>
+              }
 
               <p class="invite-footnote">
                 Already have an account? <a class="auth-link" routerLink="/login">Sign in</a>
@@ -286,13 +288,26 @@ const TOKEN_ERROR_CODES = [
         margin-top: var(--space-5);
       }
 
-      /* Signed-in notice */
-      .invite-signedin {
-        text-align: center;
+      /* Signed-in warning banner (M2-LU-110): shown above the invite preview when
+         an already-authenticated visitor opens the invite. */
+      .invite-warn {
+        text-align: left;
+        background: #fffbeb;
+        border: 1px solid #fde68a;
+        border-radius: var(--radius-md, 10px);
+        color: #92400e;
+        font-size: var(--text-sm);
+        line-height: 1.5;
+        padding: var(--space-3) var(--space-4);
+        margin-bottom: var(--space-5);
       }
-      .invite-signedin .page-body strong {
-        color: var(--color-text);
+      .invite-warn strong {
+        color: #78350f;
         font-weight: var(--weight-semibold);
+      }
+      .invite-signout {
+        width: 100%;
+        margin-top: var(--space-3);
       }
     `,
   ],
@@ -317,6 +332,9 @@ export class AcceptInviteComponent implements OnInit {
   protected readonly tenant = signal<InviteTenantPreview | null>(null);
   protected readonly errorCode = signal<string>('INVITE_TOKEN_INVALID');
   protected readonly currentUser = this.auth.currentUser;
+  /** True while an already-signed-in visitor is viewing the invite (M2-LU-110):
+   *  the preview still renders, but behind a warning banner + disabled form. */
+  protected readonly signedIn = computed(() => this.state() === 'signedIn');
 
   protected readonly showPassword = signal(false);
   protected readonly showConfirm = signal(false);
@@ -378,7 +396,12 @@ export class AcceptInviteComponent implements OnInit {
           this.invite.set(r.invite);
           this.tenant.set(r.tenant);
           this.theme.applyTenantBrand(r.tenant.primaryColor);
-          this.state.set(this.auth.currentUser() ? 'signedIn' : 'preview');
+          const authed = !!this.auth.currentUser();
+          this.state.set(authed ? 'signedIn' : 'preview');
+          // Signed-in visitors see the preview with the activation form disabled;
+          // sign-out re-runs this with no session and re-enables it (M2-LU-112).
+          if (authed) this.form.disable({ emitEvent: false });
+          else this.form.enable({ emitEvent: false });
         },
         error: (err) => {
           this.errorCode.set(apiError(err).code || 'INVITE_TOKEN_INVALID');

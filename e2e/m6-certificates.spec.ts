@@ -11,7 +11,7 @@ import { TENANT, ACCOUNTS, loginTenant } from './helpers';
  *   - CERT-ACME-2025-000054  Financial Compliance and Reporting (revoked)
  */
 
-const cert = (id: string) => `${TENANT}/certificates/${id}`;
+const cert = (id: string) => `${TENANT}/profile/certificates/${id}`;
 const ID = {
   active: 'CERT-ACME-2026-000142',
   expired: 'CERT-ACME-2025-000098',
@@ -21,7 +21,7 @@ const ID = {
 test.describe('M6 · Certificate library', () => {
   test('renders the counts pills, status badges, and cards that link to detail', async ({ page }) => {
     await loginTenant(page, ACCOUNTS.alice);
-    await page.goto(`${TENANT}/certificates`);
+    await page.goto(`${TENANT}/profile/certificates`);
 
     await expect(page.getByRole('heading', { name: 'Certificates', level: 1 })).toBeVisible();
 
@@ -44,13 +44,13 @@ test.describe('M6 · Certificate library', () => {
     // Cards deep-link to the detail route.
     await expect(page.getByRole('link', { name: /Data Privacy and DPDPA/ })).toHaveAttribute(
       'href',
-      new RegExp(`/certificates/${ID.active}$`),
+      new RegExp(`/profile/certificates/${ID.active}$`),
     );
   });
 
   test('a status pill filters the list and can be cleared', async ({ page }) => {
     await loginTenant(page);
-    await page.goto(`${TENANT}/certificates`);
+    await page.goto(`${TENANT}/profile/certificates`);
 
     await page.getByRole('button', { name: /Expired/ }).click();
     await expect(page.getByText(/Showing.*expired/i)).toBeVisible();
@@ -120,6 +120,6 @@ test.describe('M6 · Completion certificate activation', () => {
 
     // "View all certificates" routes to the library.
     await page.getByRole('link', { name: /View all certificates/ }).click();
-    await expect(page).toHaveURL(`${TENANT}/certificates`);
+    await expect(page).toHaveURL(`${TENANT}/profile/certificates`);
   });
 });

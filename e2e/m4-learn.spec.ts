@@ -64,6 +64,35 @@ test.describe('M4 · Lesson viewers', () => {
     await expect(page.getByText('Data Fiduciary', { exact: false }).first()).toBeVisible();
   });
 
+  test('pdf lesson renders continuous pages and scrolling advances the pager', async ({ page }) => {
+    await loginTenant(page);
+    await page.goto(lessonUrl(L.pdf));
+
+    // Continuous mode is the default: one wrapper+canvas per page (mock sample = 3 pages).
+    const pages = page.locator('.pdf-doc--cont');
+    await expect(pages).toHaveCount(3);
+    // The first page paints for real — pdf.js gives the canvas non-zero pixel dimensions.
+    await expect
+      .poll(() =>
+        page
+          .locator('.pdf-doc--cont canvas')
+          .first()
+          .evaluate((c) => (c as HTMLCanvasElement).width),
+      )
+      .toBeGreaterThan(0);
+    await expect(page.locator('.pdf-pager__pill')).toContainText('Page 1 of 3');
+
+    // Scrolling to the end advances the current-page indicator to the last page
+    // (drives engagement = max_page/pages → 100 for completion).
+    await page.locator('.pdf-scroll').evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+    await expect(page.locator('.pdf-pager__pill')).toContainText('Page 3 of 3');
+
+    // The single-page toggle collapses the stack to one shared canvas.
+    await page.getByRole('button', { name: 'Single page' }).click();
+    await expect(page.locator('.pdf-doc--cont')).toHaveCount(0);
+    await expect(page.locator('.pdf-doc:not(.pdf-doc--cont) canvas')).toBeVisible();
+  });
+
   test('locked lesson shows the lock hero and prerequisites', async ({ page }) => {
     await loginTenant(page);
     await page.goto(lessonUrl(L.locked));

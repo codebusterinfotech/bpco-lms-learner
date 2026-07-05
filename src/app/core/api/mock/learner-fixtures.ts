@@ -194,10 +194,15 @@ const videoContent = (
     thumbnail_url: `https://picsum.photos/seed/${thumbSeed}/640/360`,
   },
 });
-const pdfContent = (name: string, pageCount: number): ContentPayload => ({
+// Mock PDF lessons all serve one committed 3-page sample so the pdf.js viewer
+// actually renders locally (the per-name sample files were never committed, so
+// these previously 404'd) and multi-page behaviour (continuous scroll) is
+// exercisable. page_count matches the sample.
+const PDF_SAMPLE_PAGES = 3;
+const pdfContent = (name: string, _pageCount: number): ContentPayload => ({
   pdf: {
-    storage_url: `/assets/samples/${name}.pdf`,
-    page_count: pageCount,
+    storage_url: `/assets/samples/lesson-sample.pdf`,
+    page_count: PDF_SAMPLE_PAGES,
     thumbnail_url: `https://picsum.photos/seed/${name}/480/640`,
   },
 });
@@ -1796,8 +1801,14 @@ export function startAttempt(quizId: string): LearnerResult {
   if (bank.questions.length === 0) {
     return err(422, 'quiz_has_no_questions', 'This quiz is being configured. Please try again later.');
   }
-  if (attemptsForQuiz(quizId).some((a) => a.status === 'in_progress')) {
-    return err(409, 'already_in_progress', 'You already have an attempt in progress.');
+  const openAttempt = attemptsForQuiz(quizId).find((a) => a.status === 'in_progress');
+  if (openAttempt) {
+    // Carry the open attempt id so the runtime can offer Resume (spec §4). The
+    // live backend must include the same `details.attempt_id` for live resume.
+    return err(409, 'already_in_progress', 'You already have an attempt in progress.', {
+      attempt_id: openAttempt.id,
+      attempt_number: openAttempt.attempt_number,
+    });
   }
   const used = attemptsForQuiz(quizId).length;
   if (bank.max_attempts !== null && used >= bank.max_attempts) {
