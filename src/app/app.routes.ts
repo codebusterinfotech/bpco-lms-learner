@@ -99,6 +99,11 @@ export const routes: Routes = [
             (m) => m.CertDetailComponent,
           ),
       },
+      // Certificates used to sit at the top level; redirect the old paths to the
+      // Profile sub-page so bookmarks/deep-links don't dead-end at the home
+      // fallback (params are carried through).
+      { path: 'certificates', redirectTo: 'profile/certificates', pathMatch: 'full' },
+      { path: 'certificates/:certId', redirectTo: 'profile/certificates/:certId' },
       {
         path: 'search',
         title: 'Search · Elevity Hub',

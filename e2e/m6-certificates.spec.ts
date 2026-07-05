@@ -48,6 +48,13 @@ test.describe('M6 · Certificate library', () => {
     );
   });
 
+  test('the legacy /certificates path redirects to the Profile sub-page', async ({ page }) => {
+    await loginTenant(page);
+    await page.goto(`${TENANT}/certificates`);
+    await expect(page).toHaveURL(`${TENANT}/profile/certificates`);
+    await expect(page.getByRole('heading', { name: 'Certificates', level: 1 })).toBeVisible();
+  });
+
   test('a status pill filters the list and can be cleared', async ({ page }) => {
     await loginTenant(page);
     await page.goto(`${TENANT}/profile/certificates`);
