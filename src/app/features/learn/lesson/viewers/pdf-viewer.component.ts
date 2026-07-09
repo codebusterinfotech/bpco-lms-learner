@@ -228,9 +228,15 @@ const FALLBACK_ASPECT = 1.294;
 
       /* ===== Mobile (M04): floating pill + fullscreen only ===== */
       @media (max-width: 767px) {
-        .pdf { border-radius: 12px; }
+        /* Fill the lesson's mobile content region instead of a fixed 420px box, so
+           the scroll area reaches the action row (no dead space below the page).
+           :host takes 100% of the definite-height .lm-stage; .pdf flex-fills :host
+           (flex, not height, so it doesn't fight .pdf--fs / :fullscreen height:100vh);
+           .pdf-stage then flex-grows to fill .pdf. */
+        :host { display: flex; flex-direction: column; height: 100%; }
+        .pdf { border-radius: 12px; flex: 1; min-height: 0; }
         .pdf-toolbar { display: none; }
-        .pdf-stage { height: 420px; background: #ece7dd; }
+        .pdf-stage { height: auto; background: #ece7dd; }
         .pdf-scroll { padding: 0.875rem; }
         .pdf-float { display: flex; }
       }
