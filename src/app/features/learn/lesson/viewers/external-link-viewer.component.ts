@@ -32,13 +32,12 @@ interface ExternalLinkContent { url: string; link_title: string }
           </div>
 
           <div class="link-card__body">
-            <div class="link-card__title">{{ content().link_title }}</div>
             @if (description()) { <div class="link-card__desc">{{ description() }}</div> }
             <div class="link-card__url">{{ content().url }}</div>
             @if (!opened()) {
               <a class="link-card__open" [href]="content().url" target="_blank" rel="noopener noreferrer" (click)="onOpen()">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-                Open link
+                {{ content().link_title }}
               </a>
             } @else {
               <a class="link-card__reopen" [href]="content().url" target="_blank" rel="noopener noreferrer" (click)="onOpen()">
@@ -78,12 +77,12 @@ interface ExternalLinkContent { url: string; link_title: string }
           </div>
 
           <div class="ext-card__body">
-            <h3 class="ext-card__title">{{ content().link_title }}</h3>
+            @if (description()) { <p class="ext-card__desc">{{ description() }}</p> }
             <p class="ext-card__url">{{ content().url }}</p>
 
             @if (!opened()) {
               <a class="ext-open" [href]="content().url" target="_blank" rel="noopener noreferrer" (click)="onOpen()">
-                Open resource
+                {{ content().link_title }}
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
               </a>
               <p class="ext-open-hint">Opens in a new tab and marks this lesson complete.</p>
@@ -132,8 +131,8 @@ interface ExternalLinkContent { url: string; link_title: string }
       .ext-card__tile { position: relative; z-index: 1; width: 84px; height: 84px; border-radius: 16px; display: grid; place-items: center; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.22); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2); svg { width: 36px; height: 36px; color: rgba(255, 255, 255, 0.95); } }
 
       .ext-card__body { padding: 20px 24px 22px; }
-      .ext-card__title { font-size: 1.2rem; font-weight: 700; color: var(--text, #0f172a); letter-spacing: -0.005em; line-height: 1.3; }
-      .ext-card__url { margin-top: 7px; font-size: 0.78rem; color: var(--text-muted, #64748b); font-family: 'Menlo', 'Consolas', monospace; word-break: break-all; }
+      .ext-card__desc { font-size: 0.9rem; color: var(--text-muted, #475569); line-height: 1.55; margin-bottom: 10px; }
+      .ext-card__url { font-size: 0.78rem; color: var(--text-muted, #64748b); font-family: 'Menlo', 'Consolas', monospace; word-break: break-all; }
 
       .ext-open { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 18px; padding: 12px 22px; background: var(--brand, #ea580c); color: #fff; font-weight: 700; font-size: 0.9rem; border-radius: 10px; box-shadow: var(--shadow-brand); svg { width: 17px; height: 17px; } &:hover { background: var(--brand-dark, #c2410c); } }
       .ext-open-hint { margin-top: 10px; font-size: 0.78rem; color: var(--text-soft, #94a3b8); }
@@ -153,7 +152,6 @@ interface ExternalLinkContent { url: string; link_title: string }
       .link-card__ext { flex: 0 0 auto; color: #94a3b8; display: inline-flex; svg { width: 12px; height: 12px; } }
 
       .link-card__body { padding: 16px 15px 15px; }
-      .link-card__title { font-size: 0.95rem; font-weight: 700; color: #0f172a; letter-spacing: -0.005em; line-height: 1.3; margin-bottom: 8px; }
       .link-card__desc { font-size: 0.75rem; color: #475569; line-height: 1.5; margin-bottom: 12px; }
       .link-card__url { font-size: 0.69rem; color: #64748b; font-family: 'Menlo', 'Consolas', monospace; margin-bottom: 14px; word-break: break-all; }
       .link-card__open { display: flex; width: 100%; align-items: center; justify-content: center; gap: 7px; padding: 11px 12px; background: var(--brand, #ea580c); color: #fff; border-radius: 9px; font-size: 0.8125rem; font-weight: 700; box-shadow: 0 4px 12px color-mix(in srgb, var(--brand, #ea580c) 30%, transparent); svg { width: 14px; height: 14px; } &:hover { background: var(--brand-dark, #c2410c); } }

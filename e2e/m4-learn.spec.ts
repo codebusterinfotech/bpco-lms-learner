@@ -107,9 +107,11 @@ test.describe('M4 · Lesson viewers', () => {
     await loginTenant(page);
     await page.goto(lessonUrl(L.link));
 
-    // Fresh state shows the "Open resource" CTA (no separate confirm step anymore).
-    const open = page.getByRole('link', { name: /Open resource/ });
+    // Fresh state shows the open CTA, whose label is the API-supplied link_title
+    // (product request: the button text comes from the API, not a generic string).
+    const open = page.locator('a.ext-open');
     await expect(open).toBeVisible();
+    await expect(open).toContainText('MeitY — Data Protection resources');
 
     // The "Open resource" anchor is target=_blank — capture the popup so it can't leak.
     const [popup] = await Promise.all([context.waitForEvent('page'), open.click()]);
