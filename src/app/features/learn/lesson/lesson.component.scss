@@ -140,9 +140,9 @@
 .ov-backdrop { position: fixed; inset: 0; z-index: 40; background: rgba(15, 23, 42, 0.5); animation: fade 180ms ease-out; }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 
-/* Curriculum drawer = bottom sheet (slides up, covers 3/4, rounded top) —
-   matches the .ov-sheet lesson-details pattern below (shared slideUp). */
-.ov-drawer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; height: 75vh; background: var(--card-bg, #fff); display: flex; flex-direction: column; border-radius: 20px 20px 0 0; overflow: hidden; box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.22); animation: slideUp 240ms ease-out; }
+/* Curriculum drawer = bottom sheet (slides up, covers most of the viewport,
+   rounded top) — matches the .ov-sheet lesson-details pattern below (shared slideUp). */
+.ov-drawer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; height: 80vh; background: var(--card-bg, #fff); display: flex; flex-direction: column; border-radius: 20px 20px 0 0; overflow: hidden; box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.22); animation: slideUp 240ms ease-out; }
 .ov-drawer-grip { flex: 0 0 auto; width: 40px; height: 4px; border-radius: 999px; background: var(--border-strong, #d6d3d1); margin: 8px auto 4px; }
 .ov-drawer-head { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 8px 16px 14px; border-bottom: 1px solid var(--border, #ece5d8); }
 .ov-drawer-title { font-size: 0.95rem; font-weight: 800; color: var(--text); }
