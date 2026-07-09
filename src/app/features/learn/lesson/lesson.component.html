@@ -32,7 +32,7 @@
         }
         @case ('audio') {
           @if (audioContent(); as x) {
-            <app-audio-viewer [content]="x" [progress]="unlocked()!.progress" [title]="m.title" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
+            <app-audio-viewer [content]="x" [progress]="unlocked()!.progress" [title]="m.title" [immersive]="isMobile()" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
           } @else { <ng-container [ngTemplateOutlet]="unavailable" /> }
         }
         @case ('pdf') {
@@ -42,7 +42,7 @@
         }
         @case ('text') {
           @if (textContent(); as x) {
-            <app-text-viewer [content]="x" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
+            <app-text-viewer [content]="x" [immersive]="isMobile()" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
           } @else { <ng-container [ngTemplateOutlet]="unavailable" /> }
         }
         @case ('gallery') {
@@ -82,7 +82,7 @@
         </button>
       </header>
 
-      <div class="lm-stage" [class.lm-stage--pad]="isPaddedStage()" [class.lm-stage--gallery]="isGalleryStage()" [class.lm-stage--link]="isLinkStage()">
+      <div class="lm-stage" [class.lm-stage--pad]="isPaddedStage()" [class.lm-stage--gallery]="isGalleryStage()" [class.lm-stage--link]="isLinkStage()" [class.lm-stage--audio]="isAudioStage()">
         <ng-container [ngTemplateOutlet]="stage" />
       </div>
 

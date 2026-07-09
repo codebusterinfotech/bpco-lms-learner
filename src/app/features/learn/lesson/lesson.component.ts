@@ -211,10 +211,21 @@ export class LessonComponent {
   protected readonly isLinkStage = computed(
     () => this.contentType() === 'external_link' && !!this.externalContent(),
   );
+  /** Audio mobile stage: the purple identity gradient goes edge-to-edge and the
+   *  viewer fills + centres the player (no padded cream surface / dead space). */
+  protected readonly isAudioStage = computed(
+    () => this.contentType() === 'audio' && !!this.audioContent(),
+  );
+  /** Text rides the padded (block, overflow-y:auto) stage — a bounded scroll
+   *  container — so the immersive reading card fills it and the prose scrolls
+   *  internally. (A flex stage would let the tall prose push the stage past the
+   *  viewport and shove the footer off-screen.) The immersive card itself goes
+   *  edge-to-edge white, covering the padded cream surface, so no gap remains. */
   protected readonly isPaddedStage = computed(() => {
     if (this.isLocked()) return true;
     const ct = this.contentType();
-    if (ct === 'text' || ct === 'pdf' || ct === 'quiz' || ct === 'audio') return true;
+    if (ct === 'text' || ct === 'pdf' || ct === 'quiz') return true;
+    if (ct === 'audio' && !this.audioContent()) return true; // unavailable placeholder
     if (ct === 'external_link' && !this.externalContent()) return true; // unavailable placeholder
     if (ct === 'video' && !this.videoContent()) return true;
     if (ct === 'gallery' && !this.galleryContent()) return true;

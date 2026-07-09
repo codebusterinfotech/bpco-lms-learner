@@ -20,6 +20,7 @@ interface AudioContent { storage_url: string; duration_seconds: number; waveform
 @Component({
   selector: 'app-audio-viewer',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.is-immersive]': 'immersive()' },
   template: `
     <div #card class="aud" [class.aud--fs]="isFullscreen()">
       <!-- Same-origin authed media: cookies are sent automatically; DO NOT add crossorigin. -->
@@ -115,6 +116,10 @@ interface AudioContent { storage_url: string; duration_seconds: number; waveform
   styles: [
     `
       :host { display: block; }
+      /* Mobile immersive: the viewer fills the whole stage; the purple gradient
+         goes edge-to-edge (no rounded card / drop shadow) with the player centred. */
+      :host(.is-immersive) { display: flex; height: 100%; }
+      :host(.is-immersive) .aud { flex: 1; width: 100%; margin: 0; border-radius: 0; box-shadow: none; display: flex; flex-direction: column; justify-content: center; }
       /* Immersive audio identity card (L06 / design-tokens §3.2 --viewer-audio-bg).
          Purple is a FIXED content-type identity color, never tenant-branded. */
       .aud { position: relative; overflow: hidden; margin: 0 auto; padding: var(--space-7, 28px) var(--space-6, 28px) var(--space-6, 24px); color: #fff; border-radius: 14px; background: linear-gradient(135deg, #6b21a8 0%, #7c3aed 50%, #a855f7 100%); box-shadow: 0 16px 40px rgba(107, 33, 168, 0.28); }
@@ -187,6 +192,8 @@ export class AudioViewerComponent {
   readonly content = input.required<AudioContent>();
   readonly progress = input<ProgressPayload | null>(null);
   readonly title = input('Audio lesson');
+  /** Mobile immersive stage: fill the stage edge-to-edge (no rounded card). */
+  readonly immersive = input(false);
   readonly engagementChange = output<number>();
   readonly positionSave = output<PositionSaveBody>();
 

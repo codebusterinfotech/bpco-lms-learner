@@ -106,7 +106,12 @@
 @keyframes pop { 0% { transform: translateX(-50%) scale(0.4); opacity: 0; } 30% { transform: translateX(-50%) scale(1.2); opacity: 1; } 100% { transform: translateX(-50%) translateY(-14px) scale(1); opacity: 0; } }
 
 /* ============================ MOBILE (immersive) ============================ */
-.ls-mobile { display: flex; flex-direction: column; height: 100%; background: #0b1220; }
+/* Immersive lesson container must be viewport-bounded (not height:100%, which
+   resolves to auto against a non-height-constrained ancestor and lets tall content
+   grow the whole column past the screen — pushing the footer off and defeating the
+   stage's internal scroll). A definite dvh height makes .lm-stage's flex:1/min-height:0
+   bound correctly so scroll regions (text prose, etc.) scroll inside the stage. */
+.ls-mobile { display: flex; flex-direction: column; height: 100vh; height: 100dvh; background: #0b1220; }
 .lm-top { flex: 0 0 auto; height: 52px; display: flex; align-items: center; gap: 8px; padding: 0 6px; background: #fff; border-bottom: 1px solid var(--border, #ece5d8); }
 .lm-icon { width: 40px; height: 40px; display: grid; place-items: center; border: none; background: none; color: var(--text, #0f172a); cursor: pointer; border-radius: 8px; svg { width: 22px; height: 22px; } }
 .lm-title { flex: 1; text-align: center; font-size: 0.95rem; font-weight: 700; color: var(--text, #0f172a); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -118,6 +123,9 @@
 .lm-stage--gallery { background: linear-gradient(160deg, #fce7f3 0%, #fbcfe8 55%, #f9a8d4 100%); overflow-y: auto; display: block; }
 /* External-link (M09): soft slate backdrop; the viewer fills + centres its compact card (stays display:flex). */
 .lm-stage--link { background: linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 100%); }
+/* Audio (L06/M06): the purple identity gradient fills the stage; the viewer paints
+   its own matching gradient edge-to-edge over this (stays display:flex). */
+.lm-stage--audio { background: linear-gradient(135deg, #6b21a8 0%, #7c3aed 50%, #a855f7 100%); }
 
 .lm-info { flex: 0 0 auto; background: #fff; padding: 12px 16px 10px; border-top: 1px solid var(--border, #ece5d8); }
 .lm-info-row { display: flex; align-items: center; gap: 10px; }
