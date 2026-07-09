@@ -313,8 +313,16 @@
         </button>
       </div>
       <div class="ov-drawer-prog"><span [style.width.%]="progressPercent()"></span></div>
-      <div class="ov-drawer-body" (click)="closeDrawer()">
-        <app-curriculum-tree [modules]="modules()" [enrolmentId]="enrolmentId()" [currentLessonId]="lessonId()" />
+      <!-- Close on lesson pick only (backdrop + X close it too). A blanket body
+           click-to-close would also fire on the module-collapse chevron. -->
+      <div class="ov-drawer-body">
+        <app-curriculum-tree
+          [modules]="modules()"
+          [enrolmentId]="enrolmentId()"
+          [currentLessonId]="lessonId()"
+          variant="drawer"
+          (lessonPicked)="closeDrawer()"
+        />
       </div>
     </div>
   }
