@@ -13,6 +13,7 @@ interface GalleryContent { images: GalleryImage[] }
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="gal" [class.gal--immersive]="immersive()">
+      <div class="gal-main">
       <figure class="gal-figure" (touchstart)="onTouchStart($event)" (touchend)="onTouchEnd($event)">
         @if (current(); as img) {
           <img [src]="img.thumbnail_large_url || img.storage_url" [alt]="img.caption || 'Gallery image ' + (index() + 1)" />
@@ -31,6 +32,7 @@ interface GalleryContent { images: GalleryImage[] }
       @if (current(); as img) {
         @if (img.caption) { <figcaption class="gal-cap">{{ img.caption }}</figcaption> }
       }
+      </div>
       @if (images().length <= 12) {
         <div class="gal-thumbs" aria-label="Gallery images">
           @for (img of images(); track img.id; let i = $index) {
@@ -85,6 +87,27 @@ interface GalleryContent { images: GalleryImage[] }
       .gal-thumb--unviewed { opacity: 0.55; }
       .gal-thumb--unviewed .gal-thumb__status { background: rgba(131, 24, 67, 0.5); }
       .gal-progress { height: 5px; max-width: 320px; margin: 16px auto 0; border-radius: 999px; background: rgba(157, 23, 77, 0.2); overflow: hidden; span { display: block; height: 100%; border-radius: 999px; background: #be185d; transition: width 200ms; } }
+
+      /* Mobile immersive (L07): fill the lesson stage, vertically center the image,
+         and PIN the carousel/progress to the bottom so it stays put regardless of
+         the selected image's height or caption (was shifting up/down with it). */
+      @media (max-width: 767px) {
+        :host { height: 100%; }
+        .gal--immersive { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+        .gal--immersive .gal-main {
+          flex: 1;
+          min-height: 0;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 12px;
+        }
+        .gal--immersive .gal-figure { width: 100%; max-height: 100%; margin: 0; }
+        .gal--immersive .gal-cap { margin: 0; }
+        .gal--immersive .gal-thumbs,
+        .gal--immersive .gal-progress { flex-shrink: 0; margin-top: 12px; }
+      }
     `,
   ],
 })
