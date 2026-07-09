@@ -36,35 +36,30 @@ type FilterKey = 'all' | 'active' | 'completed' | 'overdue';
       </div>
 
       @if (loading()) {
-        <div class="rows">
-          @for (s of [0, 1, 2, 3, 4]; track s) { <app-skeleton height="76px" radius="12px" /> }
+        <div class="mc-grid">
+          @for (s of [0, 1, 2, 3, 4, 5]; track s) { <app-skeleton height="192px" radius="14px" /> }
         </div>
       } @else if (error()) {
         <div class="state-box"><p>We couldn't load your courses.</p><button type="button" class="retry" (click)="reload()">Try again</button></div>
       } @else if (items().length === 0) {
         <div class="state-box"><p>No courses match your filters.</p>@if (filter() !== 'all' || search()) { <button type="button" class="retry" (click)="resetFilters()">Reset filters</button> }</div>
       } @else {
-        <div class="rows">
+        <div class="mc-grid">
           @for (c of items(); track c.enrolment_id) {
-            <a class="row" [routerLink]="['/courses', c.enrolment_id]">
-              <span class="tile" [class]="'grad-' + gradient(c.course.id)">
+            <a class="mc-card" [routerLink]="['/courses', c.enrolment_id]">
+              <div class="mc-card__cover" [class]="'grad-' + gradient(c.course.id)">
                 @if (coverOk(c.course)) {
                   <img class="card-cover-img" [src]="c.course.cover_image_url!" alt="" loading="lazy" (error)="onCoverError(c.course.id)" />
-                } @else {
-                  {{ initials(c.course.title) }}
                 }
-              </span>
-              <div class="row-main">
-                <div class="row-top">
-                  <span class="row-cat">{{ c.course.category.name }}</span>
-                  <span class="row-title">{{ c.course.title }}</span>
-                </div>
-                <div class="row-prog">
-                  <span class="mini-bar"><span [style.width.%]="c.progress_percent"></span></span>
-                  <span class="row-pct">{{ c.progress_percent }}% · {{ c.lessons_completed_count }}/{{ c.total_required_lessons }} lessons · {{ c.course.duration_estimate_minutes | learnerDuration }}</span>
-                </div>
+                <span class="mc-card__cat">{{ c.course.category.name }}</span>
+                <span class="mc-card__pct">{{ c.progress_percent }}%</span>
               </div>
-              <span class="row-status" [class]="'row-status--' + statusTone(c)">{{ statusLabel(c) }}</span>
+              <div class="mc-card__body">
+                <h3 class="mc-card__title">{{ c.course.title }}</h3>
+                <div class="mc-card__bar"><span [style.width.%]="c.progress_percent"></span></div>
+                <span class="mc-card__meta">{{ c.lessons_completed_count }}/{{ c.total_required_lessons }} lessons · {{ c.course.duration_estimate_minutes | learnerDuration }}</span>
+                <span class="mc-card__status" [class]="'mc-card__status--' + statusTone(c)">{{ statusLabel(c) }}</span>
+              </div>
             </a>
           }
         </div>
@@ -88,33 +83,37 @@ type FilterKey = 'all' | 'active' | 'completed' | 'overdue';
       .filters { display: flex; gap: 8px; margin-bottom: var(--space-5); overflow-x: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
       .filter { flex: 0 0 auto; padding: 7px 15px; border-radius: 999px; border: 1px solid var(--border); background: var(--card-bg); font-size: 0.82rem; font-weight: 600; color: var(--text-muted, #64748b); cursor: pointer; transition: all var(--transition-base, 150ms ease-out); }
       .filter--on { background: var(--brand, #ea580c); border-color: var(--brand, #ea580c); color: #fff; }
-      .rows { display: flex; flex-direction: column; gap: 10px; }
-      .row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: var(--card-bg, #fff); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-sm); transition: box-shadow var(--transition-base); &:hover { box-shadow: var(--shadow-md); } }
-      .tile { position: relative; overflow: hidden; flex: 0 0 auto; width: 46px; height: 46px; border-radius: 11px; display: grid; place-items: center; color: #fff; font-weight: 800; }
-      /* Real course cover photo (L01): fills the tile, else the branded gradient + initials. */
-      .card-cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; z-index: 0; }
+      /* Course cards — same visual language as the home-page cards (cover header
+         with category + percent over a branded gradient/photo, then a body with
+         title, progress bar, meta and a status chip). */
+      .mc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+      .mc-card { display: flex; flex-direction: column; background: var(--card-bg, #fff); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow-sm); transition: transform var(--transition-base, 150ms ease-out), box-shadow var(--transition-base); &:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); } }
+      .mc-card__cover { position: relative; min-height: 96px; padding: 10px 12px; display: flex; flex-direction: column; justify-content: space-between; color: #fff; }
+      /* Real course cover photo (L01) fills the cover; the branded gradient shows otherwise. */
+      .card-cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
+      /* Legibility scrim painted over a real photo only (the gradients are dark enough alone). */
+      .mc-card__cover:has(> img.card-cover-img)::after { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; background: linear-gradient(180deg, rgba(15, 23, 42, 0.42) 0%, rgba(15, 23, 42, 0.12) 45%, rgba(15, 23, 42, 0.5) 100%); }
       .grad-0 { background: linear-gradient(135deg, #4f46e5, #4338ca); }
       .grad-1 { background: linear-gradient(135deg, #059669, #047857); }
       .grad-2 { background: linear-gradient(135deg, #e11d48, #9f1239); }
       .grad-3 { background: linear-gradient(135deg, #2563eb, #1d4ed8); }
       .grad-4 { background: linear-gradient(135deg, #d97706, #b45309); }
       .grad-5 { background: linear-gradient(135deg, #0d9488, #0f766e); }
-      .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
-      .row-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-      .row-cat { font-size: 0.6rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-soft, #94a3b8); flex: 0 0 auto; }
-      .row-title { font-size: 0.95rem; font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .row-prog { display: flex; align-items: center; gap: 10px; }
-      .mini-bar { width: 90px; height: 4px; border-radius: 999px; background: var(--surface-alt, #f1f5f9); overflow: hidden; flex: 0 0 auto; span { display: block; height: 100%; background: var(--brand, #ea580c); } }
-      .row-pct { font-size: 0.74rem; color: var(--text-muted); }
-      .row-status { flex: 0 0 auto; font-size: 0.7rem; font-weight: 700; padding: 5px 11px; border-radius: 999px; }
-      .row-status--active { background: #dbeafe; color: #1e40af; }
-      .row-status--completed { background: #d1fae5; color: #047857; }
-      .row-status--overdue { background: #fee2e2; color: #b91c1c; }
-      .row-status--other { background: #f1f5f9; color: #475569; }
+      .mc-card__cat { position: relative; z-index: 1; align-self: flex-start; max-width: 100%; padding: 3px 8px; border-radius: 5px; background: rgba(255, 255, 255, 0.9); color: var(--text); font-size: 0.58rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .mc-card__pct { position: relative; z-index: 1; align-self: flex-end; font-size: 1.4rem; font-weight: 800; line-height: 1; letter-spacing: -0.015em; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.28); }
+      .mc-card__body { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px 13px 14px; }
+      .mc-card__title { font-size: 0.9rem; font-weight: 700; color: var(--text); line-height: 1.3; letter-spacing: -0.005em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+      .mc-card__bar { width: 100%; height: 4px; border-radius: 999px; background: var(--surface-alt, #f1f5f9); overflow: hidden; span { display: block; height: 100%; background: var(--brand, #ea580c); border-radius: 999px; } }
+      .mc-card__meta { max-width: 100%; font-size: 0.72rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .mc-card__status { margin-top: auto; font-size: 0.68rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
+      .mc-card__status--active { background: #dbeafe; color: #1e40af; }
+      .mc-card__status--completed { background: #d1fae5; color: #047857; }
+      .mc-card__status--overdue { background: #fee2e2; color: #b91c1c; }
+      .mc-card__status--other { background: #f1f5f9; color: #475569; }
       .load-more { margin: var(--space-5) auto 0; display: block; padding: 9px 22px; border-radius: 999px; border: 1px solid var(--border-strong, #d6d3d1); background: var(--card-bg); font-weight: 600; cursor: pointer; }
       .state-box { text-align: center; padding: var(--space-12) var(--space-4); color: var(--text-muted); }
       .retry { margin-top: var(--space-3); padding: 8px 18px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--card-bg); font-weight: 600; cursor: pointer; }
-      @media (max-width: 768px) { .mc { padding: var(--space-4) var(--space-4) var(--space-10); } .row-pct { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+      @media (max-width: 768px) { .mc { padding: var(--space-4) var(--space-4) var(--space-10); } .mc-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; } }
     `,
   ],
 })
@@ -228,10 +227,6 @@ export class MyCoursesComponent {
     let h = 0;
     for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
     return h % 6;
-  }
-  protected initials(title: string): string {
-    const w = title.trim().split(/\s+/).filter(Boolean);
-    return ((w[0]?.[0] ?? '') + (w.length > 1 ? (w[w.length - 1]?.[0] ?? '') : (w[0]?.[1] ?? ''))).toUpperCase() || '?';
   }
   protected statusTone(c: MyCoursesItem): 'active' | 'completed' | 'overdue' | 'other' {
     if (c.is_overdue) return 'overdue';
