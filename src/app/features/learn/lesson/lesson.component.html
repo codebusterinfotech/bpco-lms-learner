@@ -62,7 +62,7 @@
         }
         @case ('quiz') {
           @if (quizContent(); as x) {
-            <app-quiz-intro-viewer [content]="x" [enrolmentId]="enrolmentId()" [lessonId]="lessonId()" [readOnly]="accessEnded()" />
+            <app-quiz-intro-viewer [content]="x" [enrolmentId]="enrolmentId()" [lessonId]="lessonId()" [readOnly]="accessEnded()" [completed]="completed()" />
           } @else { <ng-container [ngTemplateOutlet]="unavailable" /> }
         }
       }

@@ -309,6 +309,10 @@ export class QuizIntroViewerComponent {
   readonly lessonId = input.required<string>();
   /** Enrolment access ended (cancelled/expired) → quiz start disabled, read-only. */
   readonly readOnly = input(false);
+  /** Whether the owning lesson is marked complete (backend truth). Quiz lessons
+   *  complete automatically on a passing attempt (completion_method 'quiz_pass');
+   *  this drives the "lesson complete" confirmation on the passed intro. */
+  readonly completed = input(false);
 
   /** Attempt-history enrichment. `null` = not-yet-loaded / unavailable → QuizMeta-only view. */
   private readonly historyItems = signal<AttemptHistoryItem[]>([]);
@@ -484,7 +488,10 @@ export class QuizIntroViewerComponent {
             : rem > 0
               ? `${rem} retake${rem === 1 ? '' : 's'} remaining if you want to improve your best score.`
               : 'No retakes remaining.';
-        return `${head} ${tail}`;
+        // Passing auto-completes the lesson (completion_method 'quiz_pass'); confirm
+        // it when the backend has recorded completion.
+        const done = this.completed() ? ' This lesson is complete.' : '';
+        return `${head} ${tail}${done}`;
       }
     }
   });
