@@ -156,8 +156,10 @@ export class ExternalLinkViewerComponent {
     this.positionSave.emit({ link_opened_at: now, time_spent_delta_seconds: 1 });
     if (firstConfirm) {
       this.positionSave.emit({ link_confirmed: true, time_spent_delta_seconds: 1 });
-      this.autoComplete.emit();
     }
+    // Auto-mark complete on any open of an incomplete lesson (the shell guards
+    // against a redundant call once it's actually complete).
+    if (!this.completed()) this.autoComplete.emit();
   }
 
   /** Engagement (design-tokens link_opened_and_confirmed): 0 → 50 (legacy opened-only) → 100 (reviewed). */
