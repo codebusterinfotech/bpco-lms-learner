@@ -59,9 +59,11 @@ function loadYouTubeApi(timeoutMs = 6000): Promise<YTNamespace> {
  * REAL watch engagement: it polls getCurrentTime()/getDuration() every 2s while
  * the video is actually PLAYING (M4LR-194) and stops advancing when paused
  * (M4LR-195), so max_percent reflects genuine watch progress — a learner can no
- * longer unlock Mark Complete without watching. If the API can't load (CSP /
- * offline), it falls back to a slow conservative timer so completion is never
- * hard-blocked. The poster/thumbnail shows until the learner starts.
+ * longer unlock Mark Complete without watching. If the API script can't load (CSP /
+ * adblock / slow), it still tracks real progress via the embed's postMessage events
+ * (also pause-aware), and only if THAT is blocked too does it fall back to a slow
+ * conservative timer so completion is never hard-blocked. The poster/thumbnail shows
+ * until the learner starts.
  */
 @Component({
   selector: 'app-youtube-viewer',
@@ -108,6 +110,12 @@ export class YoutubeViewerComponent {
   private timer: ReturnType<typeof setInterval> | null = null;
   private lastSaved = 0;
 
+  // Fallback (no iframe_api script) watch-tracking via the embed's postMessage events.
+  private msgListener: ((e: MessageEvent) => void) | null = null;
+  private handshakeTimer: ReturnType<typeof setInterval> | null = null;
+  private fallbackKickTimer: ReturnType<typeof setTimeout> | null = null;
+  private gotFallbackMsg = false;
+
   protected readonly posterUrl = computed(() => `url(https://i.ytimg.com/vi/${this.content().video_id}/hqdefault.jpg)`);
 
   constructor() {
@@ -146,7 +154,10 @@ export class YoutubeViewerComponent {
         host: 'https://www.youtube-nocookie.com',
         width: '100%',
         height: '100%',
-        playerVars: { autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1, origin: window.location.origin },
+        // rel:0 = keep end/pause suggestions to THIS channel only (YouTube removed
+        // full "no related videos" in 2018 — this is the most restrictive still allowed);
+        // iv_load_policy:3 hides annotation cards; modestbranding trims chrome.
+        playerVars: { autoplay: 1, rel: 0, modestbranding: 1, iv_load_policy: 3, playsinline: 1, origin: window.location.origin },
         events: {
           onStateChange: (e) => {
             if (e.data === YT.PlayerState.PLAYING) this.startPolling();
@@ -155,17 +166,60 @@ export class YoutubeViewerComponent {
         },
       });
     } catch {
-      // API blocked (CSP/offline): embed a plain iframe and advance slowly so the
-      // learner isn't hard-blocked from completing. ~1.7%/2s ≈ full in ~2 min.
+      // API script blocked (CSP/adblock) or slow (>6s timeout). Embed a plain iframe
+      // with enablejsapi=1 and track REAL watch progress from its postMessage
+      // infoDelivery events (currentTime/duration) — this is pause-aware because a
+      // paused video's currentTime is frozen and bump() is monotonic (fixes the
+      // blind-timer bug where progress advanced even while paused). Only if NO message
+      // ever arrives (postMessage also blocked) do we start a slow blind timer, so the
+      // learner is never hard-blocked from completing.
       inner.remove();
       const frame = document.createElement('iframe');
-      frame.src = `https://www.youtube-nocookie.com/embed/${this.content().video_id}?autoplay=1&rel=0`;
+      frame.id = `yt-fb-${this.content().video_id}`;
+      frame.src =
+        `https://www.youtube-nocookie.com/embed/${this.content().video_id}` +
+        `?autoplay=1&rel=0&modestbranding=1&iv_load_policy=3&playsinline=1&enablejsapi=1` +
+        `&origin=${encodeURIComponent(window.location.origin)}`;
       frame.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
       frame.setAttribute('allowfullscreen', '');
       frame.style.cssText = 'width:100%;height:100%;display:block;border:none;';
       container.appendChild(frame);
-      this.startFallback();
+      this.trackFallback(frame);
     }
+  }
+
+  /** Fallback watch-tracking without the iframe_api script: register for the embed's
+   *  postMessage events and drive max_percent from the real currentTime it reports.
+   *  Pause-aware for free — a paused video's currentTime is frozen so the monotonic
+   *  bump() no-ops. Blind timer only as a last resort if postMessage is also blocked. */
+  private trackFallback(frame: HTMLIFrameElement): void {
+    const origin = 'https://www.youtube-nocookie.com';
+    const listen = () =>
+      frame.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: frame.id, channel: 'widget' }), origin);
+
+    this.msgListener = (e: MessageEvent) => {
+      if (e.source !== frame.contentWindow) return;
+      let d: { event?: string; info?: { currentTime?: number; duration?: number } };
+      try { d = JSON.parse(e.data); } catch { return; }
+      const info = d?.event === 'infoDelivery' ? d.info : undefined;
+      if (!info || typeof info.currentTime !== 'number' || !info.duration || info.duration <= 0) return;
+      this.gotFallbackMsg = true;
+      this.stopPolling(); // a blind timer must never run alongside real tracking
+      this.bump(Math.min(100, Math.round((info.currentTime / info.duration) * 100)));
+    };
+    window.addEventListener('message', this.msgListener);
+
+    // The embed streams infoDelivery only after a "listening" handshake; the frame
+    // may not be ready on the first tick, so retry briefly until a message lands.
+    frame.addEventListener('load', listen);
+    let tries = 0;
+    this.handshakeTimer = setInterval(() => {
+      listen();
+      if (++tries >= 10 || this.gotFallbackMsg) { clearInterval(this.handshakeTimer!); this.handshakeTimer = null; }
+    }, 400);
+
+    // Last resort: postMessage also blocked → advance slowly so completion isn't hard-blocked.
+    this.fallbackKickTimer = setTimeout(() => { if (!this.gotFallbackMsg) this.startFallback(); }, 4500);
   }
 
   private startPolling(): void {
@@ -209,6 +263,9 @@ export class YoutubeViewerComponent {
 
   private teardown(): void {
     this.stopPolling();
+    if (this.msgListener) { window.removeEventListener('message', this.msgListener); this.msgListener = null; }
+    if (this.handshakeTimer) { clearInterval(this.handshakeTimer); this.handshakeTimer = null; }
+    if (this.fallbackKickTimer) { clearTimeout(this.fallbackKickTimer); this.fallbackKickTimer = null; }
     try { this.player?.destroy(); } catch { /* ignore */ }
     this.player = null;
   }
