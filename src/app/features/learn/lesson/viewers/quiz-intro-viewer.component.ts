@@ -341,9 +341,28 @@ export class QuizIntroViewerComponent {
   protected readonly introState = computed<IntroState>(() => {
     const q = this.content();
     if (q.attempts_used === 0) return 'fresh';
-    if (q.last_attempt_passed === true) return 'passed';
+    if (this.hasPassed()) return 'passed';
     if (q.max_attempts != null && q.attempts_used >= q.max_attempts) return 'locked';
     return 'retry';
+  });
+
+  /**
+   * Best-score-counts pass detection. A quiz is passed once ANY attempt meets the
+   * pass mark — NOT merely the most recent one. `last_attempt_passed` reflects only
+   * the latest attempt, so a 100% early attempt followed by a lower retake would
+   * wrongly read as "did not pass" and, once attempts are exhausted, fall through to
+   * the `locked` "did not meet threshold" banner. Prefer the summary's authoritative
+   * `passed_count`, then the last-attempt flag, then any passed history row, then the
+   * best score vs the pass mark.
+   */
+  protected readonly hasPassed = computed<boolean>(() => {
+    const q = this.content();
+    const s = this.summary();
+    if (s && s.passed_count > 0) return true;
+    if (q.last_attempt_passed === true) return true;
+    if (this.historyItems().some((a) => a.passed === true)) return true;
+    const best = this.bestScore();
+    return best != null && best >= q.pass_mark_percent;
   });
 
   protected readonly quizLink = computed(() => [
