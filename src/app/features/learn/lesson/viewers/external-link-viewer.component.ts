@@ -5,72 +5,126 @@ import type { PositionSaveBody, ProgressPayload } from '../../models/learner.mod
 interface ExternalLinkContent { url: string; link_title: string }
 
 /**
- * External link viewer (L09 / M09). A slate "resource card" — banner with the
- * domain strip + icon tile, then the title/URL and an Open button. Opening the
- * link records engagement AND (per product request) auto-marks the lesson
- * reviewed → the parent auto-completes it (see autoComplete output), so the
- * learner no longer has to click a separate confirm step.
+ * External link viewer (L09 desktop / M09 mobile). Desktop is a slate "resource
+ * card" (banner + icon tile + domain strip). Mobile (immersive) is the compact
+ * link-preview card — favicon header, title/description/URL — centred on a slate
+ * backdrop. Opening the link records engagement AND (product request) auto-marks
+ * the lesson reviewed → the shell auto-completes it (see autoComplete output),
+ * so there is no separate confirm step.
  */
 @Component({
   selector: 'app-external-link-viewer',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.is-immersive]': 'immersive()' },
   template: `
-    <div class="ext">
-      <div class="ext-card">
-        <div class="ext-card__banner" aria-hidden="true">
-          <span class="ext-card__domain">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10" /><line x1="2" y1="12" x2="22" y2="12" /><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></svg>
-            {{ hostname() }}
-          </span>
-          <div class="ext-card__tile">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
+    @if (immersive()) {
+      <!-- ============ MOBILE (M09): compact centred link-preview card ============ -->
+      <div class="ext ext--mobile">
+        <div class="link-card">
+          <div class="link-card__head">
+            <span class="link-card__favicon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10" /><line x1="2" y1="12" x2="22" y2="12" /><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></svg>
+            </span>
+            <span class="link-card__domain">{{ hostname() }}</span>
+            <span class="link-card__ext" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
+            </span>
           </div>
-        </div>
 
-        <div class="ext-card__body">
-          <h3 class="ext-card__title">{{ content().link_title }}</h3>
-          <p class="ext-card__url">{{ content().url }}</p>
+          <div class="link-card__body">
+            <div class="link-card__title">{{ content().link_title }}</div>
+            @if (description()) { <div class="link-card__desc">{{ description() }}</div> }
+            <div class="link-card__url">{{ content().url }}</div>
+            @if (!opened()) {
+              <a class="link-card__open" [href]="content().url" target="_blank" rel="noopener noreferrer" (click)="onOpen()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
+                Open link
+              </a>
+            } @else {
+              <a class="link-card__reopen" [href]="content().url" target="_blank" rel="noopener noreferrer" (click)="onOpen()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
+                Open link again
+              </a>
+            }
+          </div>
 
-          @if (!opened()) {
-            <a class="ext-open" [href]="content().url" target="_blank" rel="noopener noreferrer" (click)="onOpen()">
-              Open resource
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-            </a>
-            <p class="ext-open-hint">Opens in a new tab and marks this lesson complete.</p>
-          } @else {
-            <div class="ext-opened">
-              <span class="ext-opened__tick" aria-hidden="true">
+          @if (opened()) {
+            <div class="link-card__opened">
+              <span class="link-card__opened-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><polyline points="20 6 9 17 4 12" /></svg>
               </span>
-              <span class="ext-opened__text">Opened at {{ openedTime() }} in a new tab</span>
-              <a class="ext-reopen" [href]="content().url" target="_blank" rel="noopener noreferrer" (click)="onOpen()">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-                Open again
-              </a>
+              <span class="link-card__opened-text">Opened in browser</span>
+              <span class="link-card__opened-time">{{ openedTime() }}</span>
             </div>
-
-            <div class="ext-reviewed">
-              <span class="ext-reviewed__tick" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2"><polyline points="20 6 9 17 4 12" /></svg>
-              </span>
-              <span>{{ completed() ? 'Reviewed — this lesson is marked complete.' : 'Reviewed — you can mark this lesson complete.' }}</span>
+            <div class="link-card__reviewed">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+              {{ completed() ? 'Reviewed — lesson complete' : 'Reviewed' }}
             </div>
           }
         </div>
       </div>
+    } @else {
+      <!-- ============ DESKTOP (L09): slate banner resource card ============ -->
+      <div class="ext">
+        <div class="ext-card">
+          <div class="ext-card__banner" aria-hidden="true">
+            <span class="ext-card__domain">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10" /><line x1="2" y1="12" x2="22" y2="12" /><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></svg>
+              {{ hostname() }}
+            </span>
+            <div class="ext-card__tile">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
+            </div>
+          </div>
 
-      <span class="ext-attr">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-        External resource · {{ hostname() }}
-      </span>
-    </div>
+          <div class="ext-card__body">
+            <h3 class="ext-card__title">{{ content().link_title }}</h3>
+            <p class="ext-card__url">{{ content().url }}</p>
+
+            @if (!opened()) {
+              <a class="ext-open" [href]="content().url" target="_blank" rel="noopener noreferrer" (click)="onOpen()">
+                Open resource
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
+              </a>
+              <p class="ext-open-hint">Opens in a new tab and marks this lesson complete.</p>
+            } @else {
+              <div class="ext-opened">
+                <span class="ext-opened__tick" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><polyline points="20 6 9 17 4 12" /></svg>
+                </span>
+                <span class="ext-opened__text">Opened at {{ openedTime() }} in a new tab</span>
+                <a class="ext-reopen" [href]="content().url" target="_blank" rel="noopener noreferrer" (click)="onOpen()">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
+                  Open again
+                </a>
+              </div>
+              <div class="ext-reviewed">
+                <span class="ext-reviewed__tick" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2"><polyline points="20 6 9 17 4 12" /></svg>
+                </span>
+                <span>{{ completed() ? 'Reviewed — this lesson is marked complete.' : 'Reviewed — you can mark this lesson complete.' }}</span>
+              </div>
+            }
+          </div>
+        </div>
+
+        <span class="ext-attr">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
+          External resource · {{ hostname() }}
+        </span>
+      </div>
+    }
   `,
   styles: [
     `
       :host { display: block; }
-      .ext { width: 100%; }
+      /* Immersive/mobile: the shell paints the slate backdrop (.lm-stage--link); the
+         viewer fills it and vertically centres the compact card. */
+      :host(.is-immersive) { display: flex; height: 100%; }
+      .ext--mobile { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 20px; }
 
-      /* Resource card (L09/M09): slate banner + icon tile + domain strip, then body. */
+      /* ---- Desktop (L09) banner card ---- */
+      .ext { width: 100%; }
       .ext-card { background: var(--card-bg, #fff); border: 1.5px solid var(--border, #e2e8f0); border-radius: 14px; overflow: hidden; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06); }
       .ext-card__banner { position: relative; height: 190px; display: grid; place-items: center; background: linear-gradient(135deg, #334155 0%, #475569 60%, #64748b 100%); overflow: hidden; }
       .ext-card__banner::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.14), transparent 55%), radial-gradient(circle at 85% 90%, rgba(255, 255, 255, 0.06), transparent 45%); pointer-events: none; }
@@ -83,18 +137,33 @@ interface ExternalLinkContent { url: string; link_title: string }
 
       .ext-open { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 18px; padding: 12px 22px; background: var(--brand, #ea580c); color: #fff; font-weight: 700; font-size: 0.9rem; border-radius: 10px; box-shadow: var(--shadow-brand); svg { width: 17px; height: 17px; } &:hover { background: var(--brand-dark, #c2410c); } }
       .ext-open-hint { margin-top: 10px; font-size: 0.78rem; color: var(--text-soft, #94a3b8); }
-
-      /* Green "opened in a new tab" strip, shown once the link is opened. */
       .ext-opened { display: flex; align-items: center; gap: 12px; margin-top: 18px; padding: 10px 12px; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 9px; }
       .ext-opened__tick { flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%; background: #10b981; color: #fff; display: grid; place-items: center; svg { width: 12px; height: 12px; } }
       .ext-opened__text { flex: 1; font-size: 0.8125rem; font-weight: 600; color: #047857; }
       .ext-reopen { display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; padding: 5px 9px; background: transparent; border: 1px solid #a7f3d0; color: #047857; font-size: 0.69rem; font-weight: 700; border-radius: 6px; cursor: pointer; svg { width: 11px; height: 11px; } &:hover { background: rgba(255, 255, 255, 0.5); } }
-
       .ext-reviewed { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 12px 14px; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; font-size: 0.88rem; font-weight: 600; color: #047857; }
       .ext-reviewed__tick { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; background: #10b981; color: #fff; display: grid; place-items: center; svg { width: 13px; height: 13px; } }
-
-      /* Slate attribution chip below the card. */
       .ext-attr { display: inline-flex; align-items: center; gap: 7px; margin-top: 14px; padding: 5px 9px; background: #f1f5f9; border: 1px solid #cbd5e1; color: #334155; border-radius: 6px; font-size: 0.69rem; font-weight: 600; svg { width: 11px; height: 11px; } }
+
+      /* ---- Mobile (M09) compact link-preview card ---- */
+      .link-card { width: 100%; max-width: 320px; background: #fff; border-radius: 16px; box-shadow: 0 16px 36px rgba(15, 23, 42, 0.16), 0 4px 10px rgba(15, 23, 42, 0.06); overflow: hidden; }
+      .link-card__head { display: flex; align-items: center; gap: 9px; padding: 11px 14px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; }
+      .link-card__favicon { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 6px; background: #334155; color: #fff; display: grid; place-items: center; svg { width: 12px; height: 12px; } }
+      .link-card__domain { flex: 1; min-width: 0; font-size: 0.75rem; font-weight: 700; color: #334155; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .link-card__ext { flex: 0 0 auto; color: #94a3b8; display: inline-flex; svg { width: 12px; height: 12px; } }
+
+      .link-card__body { padding: 16px 15px 15px; }
+      .link-card__title { font-size: 0.95rem; font-weight: 700; color: #0f172a; letter-spacing: -0.005em; line-height: 1.3; margin-bottom: 8px; }
+      .link-card__desc { font-size: 0.75rem; color: #475569; line-height: 1.5; margin-bottom: 12px; }
+      .link-card__url { font-size: 0.69rem; color: #64748b; font-family: 'Menlo', 'Consolas', monospace; margin-bottom: 14px; word-break: break-all; }
+      .link-card__open { display: flex; width: 100%; align-items: center; justify-content: center; gap: 7px; padding: 11px 12px; background: var(--brand, #ea580c); color: #fff; border-radius: 9px; font-size: 0.8125rem; font-weight: 700; box-shadow: 0 4px 12px color-mix(in srgb, var(--brand, #ea580c) 30%, transparent); svg { width: 14px; height: 14px; } &:hover { background: var(--brand-dark, #c2410c); } }
+      .link-card__reopen { display: inline-flex; align-items: center; gap: 5px; padding: 8px 12px; background: #f1f5f9; border: 1px solid #cbd5e1; color: #334155; border-radius: 8px; font-size: 0.69rem; font-weight: 700; svg { width: 12px; height: 12px; } &:hover { background: #e2e8f0; } }
+
+      .link-card__opened { display: flex; align-items: center; gap: 9px; padding: 9px 14px; background: #ecfdf5; border-top: 1px solid #a7f3d0; }
+      .link-card__opened-icon { flex: 0 0 auto; width: 20px; height: 20px; border-radius: 50%; background: #10b981; color: #fff; display: grid; place-items: center; svg { width: 11px; height: 11px; } }
+      .link-card__opened-text { flex: 1; font-size: 0.69rem; font-weight: 700; color: #047857; }
+      .link-card__opened-time { flex: 0 0 auto; font-size: 0.625rem; color: #047857; font-weight: 600; opacity: 0.7; font-variant-numeric: tabular-nums; }
+      .link-card__reviewed { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: #ecfdf5; border-top: 1px solid #a7f3d0; font-size: 0.72rem; font-weight: 700; color: #047857; svg { flex: 0 0 auto; width: 14px; height: 14px; color: #10b981; } }
     `,
   ],
 })
@@ -102,10 +171,13 @@ export class ExternalLinkViewerComponent {
   readonly content = input.required<ExternalLinkContent>();
   readonly progress = input<ProgressPayload | null>(null);
   readonly completed = input(false);
+  readonly immersive = input(false);
+  /** Lesson description (mobile card blurb; omitted on desktop where the Overview shows it). */
+  readonly description = input('');
   readonly engagementChange = output<number>();
   readonly positionSave = output<PositionSaveBody>();
-  /** Emitted once when the learner opens the link — asks the shell to auto-mark
-   *  the lesson complete (product request: click the link → lesson done). */
+  /** Emitted when the learner opens the link — asks the shell to auto-mark the
+   *  lesson complete (product request: click the link → lesson done). */
   readonly autoComplete = output<void>();
 
   protected readonly opened = signal(false);

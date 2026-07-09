@@ -57,7 +57,7 @@
         }
         @case ('external_link') {
           @if (externalContent(); as x) {
-            <app-external-link-viewer [content]="x" [progress]="unlocked()!.progress" [completed]="completed()" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" (autoComplete)="onAutoComplete()" />
+            <app-external-link-viewer [content]="x" [progress]="unlocked()!.progress" [completed]="completed()" [immersive]="isMobile()" [description]="m.description ?? ''" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" (autoComplete)="onAutoComplete()" />
           } @else { <ng-container [ngTemplateOutlet]="unavailable" /> }
         }
         @case ('quiz') {
@@ -82,7 +82,7 @@
         </button>
       </header>
 
-      <div class="lm-stage" [class.lm-stage--pad]="isPaddedStage()" [class.lm-stage--gallery]="isGalleryStage()">
+      <div class="lm-stage" [class.lm-stage--pad]="isPaddedStage()" [class.lm-stage--gallery]="isGalleryStage()" [class.lm-stage--link]="isLinkStage()">
         <ng-container [ngTemplateOutlet]="stage" />
       </div>
 

@@ -116,6 +116,8 @@
 .lm-stage--pad { background: var(--page-bg, #fafaf7); overflow-y: auto; display: block; }
 /* Gallery identity backdrop (rose) — the gallery viewer rides a neutral/rose surface, not the dark video stage. */
 .lm-stage--gallery { background: linear-gradient(160deg, #fce7f3 0%, #fbcfe8 55%, #f9a8d4 100%); overflow-y: auto; display: block; }
+/* External-link (M09): soft slate backdrop; the viewer fills + centres its compact card (stays display:flex). */
+.lm-stage--link { background: linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 100%); }
 
 .lm-info { flex: 0 0 auto; background: #fff; padding: 12px 16px 10px; border-top: 1px solid var(--border, #ece5d8); }
 .lm-info-row { display: flex; align-items: center; gap: 10px; }

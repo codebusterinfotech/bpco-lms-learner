@@ -206,10 +206,16 @@ export class LessonComponent {
   protected readonly isGalleryStage = computed(
     () => this.contentType() === 'gallery' && !!this.galleryContent(),
   );
+  /** External-link mobile stage: a slate backdrop with a centred compact card (M09),
+   *  not the padded scroll surface. */
+  protected readonly isLinkStage = computed(
+    () => this.contentType() === 'external_link' && !!this.externalContent(),
+  );
   protected readonly isPaddedStage = computed(() => {
     if (this.isLocked()) return true;
     const ct = this.contentType();
-    if (ct === 'text' || ct === 'pdf' || ct === 'external_link' || ct === 'quiz' || ct === 'audio') return true;
+    if (ct === 'text' || ct === 'pdf' || ct === 'quiz' || ct === 'audio') return true;
+    if (ct === 'external_link' && !this.externalContent()) return true; // unavailable placeholder
     if (ct === 'video' && !this.videoContent()) return true;
     if (ct === 'gallery' && !this.galleryContent()) return true;
     if (ct === 'youtube' && !this.youtubeContent()) return true;
