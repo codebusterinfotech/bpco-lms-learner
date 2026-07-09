@@ -57,7 +57,7 @@
         }
         @case ('external_link') {
           @if (externalContent(); as x) {
-            <app-external-link-viewer [content]="x" [progress]="unlocked()!.progress" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
+            <app-external-link-viewer [content]="x" [progress]="unlocked()!.progress" [completed]="completed()" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" (autoComplete)="onAutoComplete()" />
           } @else { <ng-container [ngTemplateOutlet]="unavailable" /> }
         }
         @case ('quiz') {

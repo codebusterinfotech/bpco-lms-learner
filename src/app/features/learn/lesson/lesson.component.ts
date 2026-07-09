@@ -228,7 +228,11 @@ export class LessonComponent {
     const ct = this.contentType();
     if (!ct) return '';
     const verb =
-      ct === 'audio' ? 'Listened to' : ct === 'text' ? 'Read' : ct === 'pdf' || ct === 'gallery' ? 'Viewed' : 'Watched';
+      ct === 'audio' ? 'Listened to'
+      : ct === 'text' ? 'Read'
+      : ct === 'pdf' || ct === 'gallery' ? 'Viewed'
+      : ct === 'external_link' ? 'Reviewed'
+      : 'Watched';
     const pct = this.completed() ? 100 : this.engagementPercent();
     return `${verb} ${pct}% of this lesson`;
   });
@@ -340,8 +344,12 @@ export class LessonComponent {
     });
   }
 
-  protected async markComplete(): Promise<void> {
+  /** @param opts.advance when false (auto-complete on external-link open), stay on
+   *  the just-completed lesson — don't whisk the learner away while they're reading
+   *  the resource in the other tab. Defaults to true (normal button behaviour). */
+  protected async markComplete(opts?: { advance?: boolean }): Promise<void> {
     if (this.accessEnded() || this.markState() !== 'ready' || this.marking()) return;
+    const advance = opts?.advance !== false;
     this.marking.set(true);
     try {
       const res: CompleteResponse = await this.api.markComplete(this.enrolmentId(), this.lessonId(), {
@@ -353,7 +361,9 @@ export class LessonComponent {
       // Refresh the curriculum tree so the sidebar reflects the new completion
       // (checkmark + progress count) and any lessons this just unlocked (drip).
       void this.api.getCourse(this.enrolmentId()).then((c) => this.course.set(c)).catch(() => {});
-      if (res.course_completed) {
+      if (!advance) {
+        // Auto-complete on link-open: leave the learner on the completed lesson.
+      } else if (res.course_completed) {
         // Final required lesson: route to the course completion celebration.
         setTimeout(() => void this.router.navigate(['/courses', this.enrolmentId(), 'complete']), 900);
       } else if (res.next_lesson_id) {
@@ -381,6 +391,15 @@ export class LessonComponent {
     } finally {
       this.marking.set(false);
     }
+  }
+
+  /** The external-link viewer opened the resource → auto-mark the lesson complete
+   *  (engagement was just set to 100 synchronously, so markState is 'ready').
+   *  advance:false keeps the learner on this lesson instead of navigating away
+   *  while they read the link in the new tab. No-ops if already completed. */
+  protected onAutoComplete(): void {
+    if (this.completed() || this.markState() !== 'ready') return;
+    void this.markComplete({ advance: false });
   }
 
   /** Action-bar Mark Complete click. Pre-completion this marks the lesson

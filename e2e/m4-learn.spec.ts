@@ -100,29 +100,27 @@ test.describe('M4 · Lesson viewers', () => {
     await expect(page.getByText('Prerequisites', { exact: false })).toBeVisible();
   });
 
-  test('external link gate: open resource unlocks the confirm → mark complete', async ({
+  test('external link: opening the resource auto-reviews + auto-completes the lesson', async ({
     page,
     context,
   }) => {
     await loginTenant(page);
     await page.goto(lessonUrl(L.link));
 
-    // The confirm CTA (a card + button, not a checkbox) is disabled until the
-    // resource has been opened.
-    const confirm = page.locator('button.ext-confirm-btn');
-    await expect(confirm).toBeDisabled();
+    // Fresh state shows the "Open resource" CTA (no separate confirm step anymore).
+    const open = page.getByRole('link', { name: /Open resource/ });
+    await expect(open).toBeVisible();
 
     // The "Open resource" anchor is target=_blank — capture the popup so it can't leak.
-    const [popup] = await Promise.all([
-      context.waitForEvent('page'),
-      page.getByRole('link', { name: /Open resource/ }).click(),
-    ]);
+    const [popup] = await Promise.all([context.waitForEvent('page'), open.click()]);
     await popup.close();
 
-    await expect(confirm).toBeEnabled();
-    await confirm.click();
-    // The mark-complete button sets an aria-label per state, so target it by class.
-    await expect(page.locator('button.mc')).toBeEnabled();
+    // Opening auto-reviews (green "Opened at …" strip + reviewed row) …
+    await expect(page.locator('.ext-opened__text')).toBeVisible();
+    await expect(page.locator('.ext-reviewed')).toBeVisible();
+    // … and auto-marks the lesson complete (mark-complete button reaches its
+    // completed state; it exposes state via aria-label).
+    await expect(page.locator('button.mc')).toHaveAttribute('aria-label', /completed/i);
   });
 });
 
