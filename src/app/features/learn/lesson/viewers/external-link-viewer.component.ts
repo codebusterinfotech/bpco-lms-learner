@@ -25,21 +25,23 @@ interface ExternalLinkContent { url: string; link_title: string }
         </div>
       </div>
 
-      @if (!opened()) {
-        <a class="ext-open" [href]="content().url" target="_blank" rel="noopener noreferrer" (click)="onOpen()">
-          Open resource
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-        </a>
-      } @else {
+      <!-- Original "Open resource" button always shown; it also re-opens the link. -->
+      <a class="ext-open" [href]="content().url" target="_blank" rel="noopener noreferrer" (click)="onOpen()">
+        {{ content().link_title || 'Open resource' }}
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
+      </a>
+      @if (opened()) {
         <div class="ext-opened">
           <span class="ext-opened-tick" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><polyline points="20 6 9 17 4 12" /></svg>
           </span>
           <span class="ext-opened-text">Opened at {{ openedTime() }} in a new tab</span>
+          <!-- "Open again" button removed per request — the "Open resource" button above always shows and re-opens.
           <a class="ext-reopen" [href]="content().url" target="_blank" rel="noopener noreferrer" (click)="onOpen()">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
             Open again
           </a>
+          -->
         </div>
       }
 

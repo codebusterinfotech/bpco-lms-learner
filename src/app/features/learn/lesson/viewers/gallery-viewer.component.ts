@@ -1,5 +1,5 @@
 // src/app/features/learn/lesson/viewers/gallery-viewer.component.ts
-import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, effect, input, output, signal, untracked, viewChild } from '@angular/core';
 import type { GalleryImage, PositionSaveBody, ProgressPayload } from '../../models/learner.models';
 
 interface GalleryContent { images: GalleryImage[] }
@@ -29,7 +29,16 @@ interface GalleryContent { images: GalleryImage[] }
         </button>
       </figure>
       @if (current(); as img) {
-        @if (img.caption) { <figcaption class="gal-cap">{{ img.caption }}</figcaption> }
+        @if (img.caption) {
+          <figcaption class="gal-cap">
+            <span #cap class="gal-cap-text" [class.gal-cap-text--clamped]="!expanded()">{{ img.caption }}</span>
+            @if (capOverflow() || expanded()) {
+              <button type="button" class="gal-cap-toggle" (click)="expanded.set(!expanded())">
+                {{ expanded() ? 'Read less' : 'Read more' }}
+              </button>
+            }
+          </figcaption>
+        }
       }
       @if (images().length <= 12) {
         <div class="gal-thumbs" aria-label="Gallery images">
@@ -63,28 +72,35 @@ interface GalleryContent { images: GalleryImage[] }
   styles: [
     `
       :host { display: flex; flex-direction: column; justify-content: center; min-height: 0; }
-      /* Gallery content identity: rose gradient panel (L07 / design-tokens §3.2 --viewer-gallery-bg). */
-      .gal { width: 100%; padding: 20px; border-radius: 16px; background: linear-gradient(160deg, #fce7f3 0%, #fbcfe8 55%, #f9a8d4 100%); }
-      /* Mobile immersive: the lesson stage paints the rose backdrop, so the panel is transparent + full-bleed. */
+      /* Gallery panel tinted with the live tenant brand (--brand) instead of the
+         fixed rose identity, so it follows each workspace's theme colour. */
+      .gal { width: 100%; padding: 20px; border-radius: 16px; background: linear-gradient(160deg, color-mix(in srgb, var(--brand, #ea580c) 12%, #fff) 0%, color-mix(in srgb, var(--brand, #ea580c) 24%, #fff) 55%, color-mix(in srgb, var(--brand, #ea580c) 40%, #fff) 100%); }
+      /* Mobile immersive: the lesson stage paints the brand backdrop, so the panel is transparent + full-bleed. */
       .gal--immersive { padding: 8px 4px; border-radius: 0; background: transparent; }
-      .gal-figure { position: relative; margin: 0; background: #fff; border-radius: 14px; overflow: hidden; aspect-ratio: 4 / 3; box-shadow: 0 10px 28px rgba(190, 24, 93, 0.18); }
-      .gal-figure img { width: 100%; height: 100%; object-fit: cover; display: block; }
-      .gal-counter { position: absolute; top: 12px; left: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; background: rgba(190, 24, 93, 0.85); color: #fff; font-size: 0.78rem; font-weight: 700; font-variant-numeric: tabular-nums; backdrop-filter: blur(4px); svg { width: 14px; height: 14px; } }
-      .gal-arrow { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 999px; border: none; background: rgba(255, 255, 255, 0.92); color: #9d174d; display: grid; place-items: center; cursor: pointer; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18); svg { width: 20px; height: 20px; } &:disabled { opacity: 0; pointer-events: none; } }
+      .gal-figure { position: relative; margin: 0; background: #fff; border-radius: 14px; overflow: hidden; aspect-ratio: 4 / 3; box-shadow: 0 10px 28px color-mix(in srgb, var(--brand, #ea580c) 18%, transparent); }
+      /* Whole image visible (no crop) — letterboxed within the 4:3 frame. */
+      .gal-figure img { width: 100%; height: 100%; object-fit: contain; display: block; }
+      .gal-counter { position: absolute; top: 12px; left: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; background: color-mix(in srgb, var(--brand, #ea580c) 85%, transparent); color: #fff; font-size: 0.78rem; font-weight: 700; font-variant-numeric: tabular-nums; backdrop-filter: blur(4px); svg { width: 14px; height: 14px; } }
+      .gal-arrow { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 999px; border: none; background: rgba(255, 255, 255, 0.92); color: color-mix(in srgb, var(--brand, #ea580c) 78%, #000); display: grid; place-items: center; cursor: pointer; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18); svg { width: 20px; height: 20px; } &:disabled { opacity: 0; pointer-events: none; } }
       .gal-arrow--l { left: 12px; }
       .gal-arrow--r { right: 12px; }
-      .gal-cap { margin: 14px auto 0; max-width: 640px; padding: 12px 16px; background: rgba(255, 255, 255, 0.72); border: 1px solid rgba(190, 24, 93, 0.15); border-radius: 12px; font-size: 0.9rem; color: #831843; line-height: 1.5; text-align: center; }
+      .gal-cap { margin: 14px auto 0; max-width: 640px; padding: 12px 16px; background: rgba(255, 255, 255, 0.72); border: 1px solid color-mix(in srgb, var(--brand, #ea580c) 18%, transparent); border-radius: 12px; font-size: 0.9rem; color: color-mix(in srgb, var(--brand, #ea580c) 70%, #000); line-height: 1.5; text-align: center; }
+      .gal-cap-text { display: block; }
+      /* Collapsed caption: show 2 lines, then "Read more" reveals the rest. */
+      .gal-cap-text--clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+      .gal-cap-toggle { margin-top: 6px; padding: 2px 6px; background: none; border: none; color: var(--brand, #ea580c); font-size: 0.8rem; font-weight: 700; cursor: pointer; }
+      .gal-cap-toggle:hover { text-decoration: underline; }
       /* Thumbnail navigation strip (L07): per-image thumb with current ring, dimmed-until-viewed, green viewed-check + number. */
       .gal-thumbs { display: flex; gap: 8px; margin-top: 16px; padding: 2px 2px 6px; overflow-x: auto; justify-content: safe center; }
       .gal-thumb { position: relative; flex-shrink: 0; width: 84px; height: 60px; padding: 0; border: 2.5px solid transparent; border-radius: 9px; overflow: hidden; background: #fff; cursor: pointer; transition: transform 150ms, opacity 150ms; }
       .gal-thumb:hover { transform: translateY(-2px); }
       .gal-thumb__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-      .gal-thumb__num { position: absolute; bottom: 4px; right: 4px; padding: 1px 6px; border-radius: 4px; background: rgba(131, 24, 67, 0.82); color: #fff; font-size: 0.6rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+      .gal-thumb__num { position: absolute; bottom: 4px; right: 4px; padding: 1px 6px; border-radius: 4px; background: color-mix(in srgb, var(--brand, #ea580c) 82%, #000); color: #fff; font-size: 0.6rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
       .gal-thumb__status { position: absolute; top: 4px; left: 4px; width: 16px; height: 16px; border-radius: 999px; display: grid; place-items: center; background: #10b981; color: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); svg { width: 9px; height: 9px; } }
-      .gal-thumb--current { border-color: #be185d; box-shadow: 0 4px 14px rgba(190, 24, 93, 0.32); }
+      .gal-thumb--current { border-color: var(--brand, #ea580c); box-shadow: 0 4px 14px color-mix(in srgb, var(--brand, #ea580c) 32%, transparent); }
       .gal-thumb--unviewed { opacity: 0.55; }
-      .gal-thumb--unviewed .gal-thumb__status { background: rgba(131, 24, 67, 0.5); }
-      .gal-progress { height: 5px; max-width: 320px; margin: 16px auto 0; border-radius: 999px; background: rgba(157, 23, 77, 0.2); overflow: hidden; span { display: block; height: 100%; border-radius: 999px; background: #be185d; transition: width 200ms; } }
+      .gal-thumb--unviewed .gal-thumb__status { background: color-mix(in srgb, var(--brand, #ea580c) 50%, transparent); }
+      .gal-progress { height: 5px; max-width: 320px; margin: 16px auto 0; border-radius: 999px; background: color-mix(in srgb, var(--brand, #ea580c) 20%, transparent); overflow: hidden; span { display: block; height: 100%; border-radius: 999px; background: var(--brand, #ea580c); transition: width 200ms; } }
     `,
   ],
 })
@@ -100,7 +116,23 @@ export class GalleryViewerComponent {
   protected readonly images = computed(() => [...this.content().images].sort((a, b) => a.position - b.position));
   protected readonly current = computed(() => this.images()[this.index()] ?? null);
 
+  /** Caption "Read more" state + whether the (clamped) caption actually overflows 2 lines. */
+  protected readonly expanded = signal(false);
+  protected readonly capOverflow = signal(false);
+  private readonly capEl = viewChild<ElementRef<HTMLElement>>('cap');
+
   constructor() {
+    // Collapse the caption again whenever the visible image changes.
+    effect(() => { this.current(); untracked(() => this.expanded.set(false)); });
+    // After render, measure the clamped caption: overflow ⇒ show the "Read more" toggle.
+    // Only meaningful while collapsed (clamp active); keep the last value when expanded.
+    afterRenderEffect(() => {
+      const el = this.capEl()?.nativeElement;
+      this.current(); // re-measure when the caption text changes
+      if (!el) { this.capOverflow.set(false); return; }
+      if (!this.expanded()) this.capOverflow.set(el.scrollHeight - el.clientHeight > 1);
+    });
+
     // Seed carousel position/seen from saved progress. emit() reads seen()/images(),
     // so it MUST be untracked — otherwise navigating (jump() writes seen()) would
     // re-trigger this effect and snap the slide back to the saved position.

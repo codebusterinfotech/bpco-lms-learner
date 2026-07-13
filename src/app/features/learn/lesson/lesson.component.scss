@@ -114,8 +114,8 @@
 .lm-stage { flex: 1; min-height: 0; overflow: hidden; display: flex; background: #0b1220; }
 .lm-stage > * { flex: 1; min-width: 0; }
 .lm-stage--pad { background: var(--page-bg, #fafaf7); overflow-y: auto; display: block; }
-/* Gallery identity backdrop (rose) — the gallery viewer rides a neutral/rose surface, not the dark video stage. */
-.lm-stage--gallery { background: linear-gradient(160deg, #fce7f3 0%, #fbcfe8 55%, #f9a8d4 100%); overflow-y: auto; display: block; }
+/* Gallery backdrop tinted with the live tenant brand (--brand) — the gallery viewer rides this surface, not the dark video stage. */
+.lm-stage--gallery { background: linear-gradient(160deg, color-mix(in srgb, var(--brand, #ea580c) 12%, #fff) 0%, color-mix(in srgb, var(--brand, #ea580c) 24%, #fff) 55%, color-mix(in srgb, var(--brand, #ea580c) 40%, #fff) 100%); overflow-y: auto; display: block; }
 
 .lm-info { flex: 0 0 auto; background: #fff; padding: 12px 16px 10px; border-top: 1px solid var(--border, #ece5d8); }
 .lm-info-row { display: flex; align-items: center; gap: 10px; }

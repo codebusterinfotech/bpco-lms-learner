@@ -17,7 +17,12 @@ import { ContentPillComponent } from '../shared/components/content-pill.componen
 import { MarkCompleteButtonComponent } from '../shared/components/mark-complete-button.component';
 import { SkeletonComponent } from '../shared/components/skeleton.component';
 import { CONTENT_TYPE_META, formatDurationMinutes } from '../tokens/content-types';
-import { ENGAGEMENT_THRESHOLDS, ENGAGEMENT_TOOLTIP, markCompleteState } from '../tokens/engagement';
+import {
+  ENGAGEMENT_THRESHOLDS,
+  ENGAGEMENT_TOOLTIP,
+  effectiveThreshold,
+  markCompleteState,
+} from '../tokens/engagement';
 import { CurriculumTreeComponent } from '../course/curriculum-tree.component';
 import { AudioViewerComponent } from './viewers/audio-viewer.component';
 import { ExternalLinkViewerComponent } from './viewers/external-link-viewer.component';
@@ -164,7 +169,7 @@ export class LessonComponent {
   protected readonly markState = computed(() => {
     const ct = this.contentType();
     if (!ct) return 'locked' as const;
-    return markCompleteState(ct, this.engagementPercent(), this.completed());
+    return markCompleteState(ct, this.engagementPercent(), this.completed(), this.configuredThreshold());
   });
   /** Position (0–100) of the dashed unlock-point marker on the engagement bar,
    *  reusing the same ENGAGEMENT_THRESHOLDS source of truth that gates Mark
@@ -175,7 +180,8 @@ export class LessonComponent {
     if (!ct) return null;
     const t = ENGAGEMENT_THRESHOLDS[ct];
     if (!t) return null;
-    return t.threshold === true ? 100 : t.threshold;
+    if (t.threshold === true) return 100;
+    return effectiveThreshold(t.threshold, this.configuredThreshold());
   });
   protected readonly isQuiz = computed(() => this.contentType() === 'quiz');
   /** Whether the active lesson actually has a renderable content payload (vs. the
@@ -214,7 +220,15 @@ export class LessonComponent {
   });
   protected readonly engagementTooltip = computed(() => {
     const ct = this.contentType();
-    return ct ? ENGAGEMENT_TOOLTIP[ct] : '';
+    if (!ct) return '';
+    const cfg = this.configuredThreshold();
+    // Reflect the admin-configured threshold in the tooltip for numeric media
+    // (the static map wording assumes the frozen default).
+    if (cfg != null) {
+      if (ct === 'video' || ct === 'youtube') return `Watch at least ${cfg}% to mark complete`;
+      if (ct === 'audio') return `Listen to at least ${cfg}% to mark complete`;
+    }
+    return ENGAGEMENT_TOOLTIP[ct];
   });
   protected readonly typeLabel = computed(() => {
     const ct = this.contentType();
@@ -236,7 +250,8 @@ export class LessonComponent {
     if (!ct) return '';
     const t = ENGAGEMENT_THRESHOLDS[ct];
     if (!t || t.threshold === true) return 'Finish to unlock complete';
-    const remain = Math.max(0, (t.threshold as number) - this.engagementPercent());
+    const eff = effectiveThreshold(t.threshold, this.configuredThreshold());
+    const remain = Math.max(0, eff - this.engagementPercent());
     return `${remain}% more to unlock complete`;
   });
 
@@ -264,6 +279,18 @@ export class LessonComponent {
   protected readonly youtubeContent = computed(() => { const c = this.content(); return c && 'youtube' in c ? c.youtube : null; });
   protected readonly externalContent = computed(() => { const c = this.content(); return c && 'external_link' in c ? c.external_link : null; });
   protected readonly quizContent = computed(() => { const c = this.content(); return c && 'quiz' in c ? c.quiz : null; });
+  /** Admin-configured per-lesson unlock threshold for numeric-metric media
+   *  (video/audio/youtube min_watch/listen_percent). null → use the frozen
+   *  default in ENGAGEMENT_THRESHOLDS. Source of truth for both the Mark Complete
+   *  gate and the engagement-bar unlock marker. */
+  protected readonly configuredThreshold = computed<number | null>(() => {
+    switch (this.contentType()) {
+      case 'video': return this.videoContent()?.min_watch_percent ?? null;
+      case 'audio': return this.audioContent()?.min_listen_percent ?? null;
+      case 'youtube': return this.youtubeContent()?.min_watch_percent ?? null;
+      default: return null;
+    }
+  });
 
   constructor() {
     if (typeof window !== 'undefined' && window.matchMedia) {

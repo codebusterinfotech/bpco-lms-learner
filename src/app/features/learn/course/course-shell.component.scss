@@ -115,7 +115,7 @@
 .m-sec-head { display: block; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-soft, #94a3b8); margin-bottom: 10px; }
 .m-about { margin-top: var(--space-5); padding: 16px; background: var(--card-bg, #fff); border: 1px solid var(--border); border-radius: 14px; }
 .m-about-text { font-size: 0.88rem; color: var(--text-muted); line-height: 1.55; }
-.m-about-text--clamp { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.m-about-text--clamp { display: -webkit-box; -webkit-line-clamp: 5; line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
 .m-readmore { margin-top: 8px; background: none; border: none; padding: 0; color: var(--brand, #ea580c); font-weight: 700; font-size: 0.82rem; cursor: pointer; }
 .m-curric { margin-top: var(--space-5); padding: 4px 16px 8px; background: var(--card-bg, #fff); border: 1px solid var(--border); border-radius: 14px; }
 

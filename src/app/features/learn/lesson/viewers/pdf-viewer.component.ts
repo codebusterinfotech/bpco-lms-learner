@@ -67,9 +67,6 @@ const DPR_CAP = 2; // cap devicePixelRatio so huge/retina pages don't blow up ca
         <button type="button" class="pdf-tool-btn" [class.pdf-tool-btn--on]="fit()" [attr.aria-pressed]="fit()" (click)="toggleFit()" title="Fit to width" aria-label="Fit to width">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="15 3 21 3 21 9" /><polyline points="9 21 3 21 3 15" /><line x1="21" y1="3" x2="14" y2="10" /><line x1="3" y1="21" x2="10" y2="14" /></svg>
         </button>
-        <a class="pdf-tool-btn" [href]="content().storage_url" download target="_blank" rel="noopener noreferrer" title="Download PDF" aria-label="Download PDF">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
-        </a>
         <button type="button" class="pdf-tool-btn" [attr.aria-pressed]="isFs()" (click)="toggleFullscreen()" [title]="isFs() ? 'Exit fullscreen' : 'Fullscreen'" [attr.aria-label]="isFs() ? 'Exit fullscreen' : 'Fullscreen'">
           @if (isFs()) {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3" /></svg>

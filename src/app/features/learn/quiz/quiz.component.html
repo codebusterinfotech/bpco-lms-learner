@@ -42,10 +42,6 @@
             </button>
           }
         </div>
-        <button type="button" class="q-flag" [class.q-flag--on]="isFlagged(q.id)" (click)="toggleFlag(q.id)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /><line x1="4" y1="22" x2="4" y2="15" /></svg>
-          {{ isFlagged(q.id) ? 'Marked for review' : 'Mark for review' }}
-        </button>
       </div>
     }
   </ng-template>
@@ -373,7 +369,6 @@
         <div class="nav-summary">
           <div class="nav-summary-cell"><b>{{ answeredCount() }}</b><span>Answered</span></div>
           <div class="nav-summary-cell"><b>{{ unansweredCount() }}</b><span>Unanswered</span></div>
-          <div class="nav-summary-cell"><b>{{ flaggedCount() }}</b><span>Flagged</span></div>
         </div>
       }
       <div class="nav-grid">
@@ -381,9 +376,6 @@
           <button type="button" class="nav-cell" [class]="'nav-cell--' + navStatus(i)" (click)="jump(i)">
             <span class="nav-cell-num">{{ i + 1 }}</span>
             <span class="nav-cell-status">{{ navStatusLabel(i) }}</span>
-            @if (navStatus(i) === 'flagged') {
-              <span class="nav-cell-flag" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /></svg></span>
-            }
           </button>
         }
       </div>
@@ -391,7 +383,6 @@
         <span><i class="lg lg--answered"></i>Answered</span>
         <span><i class="lg lg--current"></i>Current</span>
         <span><i class="lg lg--empty"></i>Not yet answered</span>
-        <span><i class="lg lg--flag"></i>Marked for review</span>
       </div>
       <div class="nav-foot">
         <button type="button" class="nav-close-btn" (click)="navigatorOpen.set(false)">Close</button>
@@ -435,15 +426,6 @@
             </span>
             <span class="submit-summary-label">Unanswered</span>
             <span class="submit-summary-count">{{ unansweredCount() }}</span>
-          </div>
-        }
-        @if (flaggedCount() > 0) {
-          <div class="submit-summary-row submit-summary-row--warn">
-            <span class="submit-summary-ico submit-summary-ico--warn" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /><line x1="4" y1="22" x2="4" y2="15" /></svg>
-            </span>
-            <span class="submit-summary-label">Marked for review</span>
-            <span class="submit-summary-count">{{ flaggedCount() }}</span>
           </div>
         }
       </div>

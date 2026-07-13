@@ -2,5 +2,5 @@
 export const environment = {
   production: false,
   apiBaseUrl: '/api/v1',
-  enableMockApi: true, // toggle for Phase 0 before backend exists
+  enableMockApi: false, // toggle for Phase 0 before backend exists
 };
