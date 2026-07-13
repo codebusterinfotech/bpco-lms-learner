@@ -70,6 +70,16 @@
 
 .mods-overview { margin-top: var(--space-6); }
 .ov-head { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-soft, #94a3b8); margin-bottom: var(--space-4); }
+
+/* Course full_description below "Modules in this course": 5 lines, then Show more/less. */
+.full-desc-sect { margin-top: var(--space-6); }
+.full-desc { font-size: 0.9rem; color: var(--text-muted, #475569); line-height: 1.65; }
+.full-desc :first-child { margin-top: 0; }
+.full-desc p { margin: 0 0 0.6em; }
+.full-desc p:last-child { margin-bottom: 0; }
+.full-desc--clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; overflow: hidden; }
+.full-desc-toggle { margin-top: 8px; padding: 2px 0; background: none; border: none; color: var(--brand, #ea580c); font-size: 0.82rem; font-weight: 700; cursor: pointer; }
+.full-desc-toggle:hover { text-decoration: underline; }
 .mod-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-4); }
 /* A solo module shouldn't leave the second column empty — let it span the full row. */
 .mod-grid .ov-card:only-child { grid-column: 1 / -1; }
