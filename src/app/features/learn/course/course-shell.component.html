@@ -129,6 +129,16 @@
             }
           </div>
         </section>
+
+        @if (c.full_description_html) {
+          <section class="full-desc-sect">
+            <h3 class="ov-head">About this course</h3>
+            <div #fullDescEl class="full-desc" [class.full-desc--clamped]="!fullDescExpanded()" [innerHTML]="c.full_description_html"></div>
+            @if (fullDescOverflow() || fullDescExpanded()) {
+              <button type="button" class="full-desc-toggle" (click)="fullDescExpanded.set(!fullDescExpanded())">{{ fullDescExpanded() ? 'Show less ▴' : 'Show more ▾' }}</button>
+            }
+          </section>
+        }
       </main>
     </div>
   </div>
