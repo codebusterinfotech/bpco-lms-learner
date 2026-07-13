@@ -253,7 +253,7 @@ export type ContentPayload =
   | { audio: { storage_url: string; duration_seconds: number; waveform_peaks: number[]; min_listen_percent?: number | null; thumbnail_url?: string | null } }
   | { gallery: { images: GalleryImage[]; image_count?: number; min_images_viewed?: number | null } }
   | { youtube: { video_id: string; min_watch_percent?: number | null } }
-  | { external_link: { url: string; link_title: string } }
+  | { external_link: { url: string; link_title: string; short_description?: string | null } }
   | { quiz: QuizMeta };
 
 export type ProgressPayload =

@@ -1,8 +1,8 @@
 // src/app/features/learn/lesson/viewers/external-link-viewer.component.ts
-import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, effect, input, output, signal, untracked, viewChild } from '@angular/core';
 import type { PositionSaveBody, ProgressPayload } from '../../models/learner.models';
 
-interface ExternalLinkContent { url: string; link_title: string }
+interface ExternalLinkContent { url: string; link_title: string; short_description?: string | null }
 
 /**
  * External link viewer (L09 desktop / M09 mobile). Desktop is a slate "resource
@@ -32,7 +32,14 @@ interface ExternalLinkContent { url: string; link_title: string }
           </div>
 
           <div class="link-card__body">
-            @if (description()) { <div class="link-card__desc">{{ description() }}</div> }
+            @if (desc(); as d) {
+              <div class="link-card__desc-wrap">
+                <div #descEl class="link-card__desc" [class.is-clamped]="!descExpanded()">{{ d }}</div>
+                @if (descOverflow() || descExpanded()) {
+                  <button type="button" class="link-desc-toggle" (click)="descExpanded.set(!descExpanded())">{{ descExpanded() ? 'Show less' : 'Read more' }}</button>
+                }
+              </div>
+            }
             <div class="link-card__url">{{ content().url }}</div>
             @if (!opened()) {
               <a class="link-card__open" [href]="content().url" target="_blank" rel="noopener noreferrer" (click)="onOpen()">
@@ -77,7 +84,12 @@ interface ExternalLinkContent { url: string; link_title: string }
           </div>
 
           <div class="ext-card__body">
-            @if (description()) { <p class="ext-card__desc">{{ description() }}</p> }
+            @if (desc(); as d) {
+              <p #descEl class="ext-card__desc" [class.is-clamped]="!descExpanded()">{{ d }}</p>
+              @if (descOverflow() || descExpanded()) {
+                <button type="button" class="ext-desc-toggle" (click)="descExpanded.set(!descExpanded())">{{ descExpanded() ? 'Show less' : 'Read more' }}</button>
+              }
+            }
             <p class="ext-card__url">{{ content().url }}</p>
 
             @if (!opened()) {
@@ -131,7 +143,10 @@ interface ExternalLinkContent { url: string; link_title: string }
       .ext-card__tile { position: relative; z-index: 1; width: 84px; height: 84px; border-radius: 16px; display: grid; place-items: center; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.22); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2); svg { width: 36px; height: 36px; color: rgba(255, 255, 255, 0.95); } }
 
       .ext-card__body { padding: 20px 24px 22px; }
-      .ext-card__desc { font-size: 0.9rem; color: var(--text-muted, #475569); line-height: 1.55; margin-bottom: 10px; }
+      .ext-card__desc { font-size: 0.9rem; color: var(--text-muted, #475569); line-height: 1.55; margin-bottom: 4px; }
+      /* Short description: 5 lines by default, then Read more / Show less. */
+      .is-clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; overflow: hidden; }
+      .ext-desc-toggle { margin: 0 0 10px; padding: 2px 0; background: none; border: none; color: var(--brand, #ea580c); font-size: 0.82rem; font-weight: 700; cursor: pointer; &:hover { text-decoration: underline; } }
       .ext-card__url { font-size: 0.78rem; color: var(--text-muted, #64748b); font-family: 'Menlo', 'Consolas', monospace; word-break: break-all; }
 
       .ext-open { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 18px; padding: 12px 22px; background: var(--brand, #ea580c); color: #fff; font-weight: 700; font-size: 0.9rem; border-radius: 10px; box-shadow: var(--shadow-brand); svg { width: 17px; height: 17px; } &:hover { background: var(--brand-dark, #c2410c); } }
@@ -152,7 +167,9 @@ interface ExternalLinkContent { url: string; link_title: string }
       .link-card__ext { flex: 0 0 auto; color: #94a3b8; display: inline-flex; svg { width: 12px; height: 12px; } }
 
       .link-card__body { padding: 16px 15px 15px; }
-      .link-card__desc { font-size: 0.75rem; color: #475569; line-height: 1.5; margin-bottom: 12px; }
+      .link-card__desc-wrap { margin-bottom: 12px; }
+      .link-card__desc { font-size: 0.75rem; color: #475569; line-height: 1.5; }
+      .link-desc-toggle { margin-top: 3px; padding: 1px 0; background: none; border: none; color: var(--brand, #ea580c); font-size: 0.72rem; font-weight: 700; cursor: pointer; &:hover { text-decoration: underline; } }
       .link-card__url { font-size: 0.69rem; color: #64748b; font-family: 'Menlo', 'Consolas', monospace; margin-bottom: 14px; word-break: break-all; }
       .link-card__open { display: flex; width: 100%; align-items: center; justify-content: center; gap: 7px; padding: 11px 12px; background: var(--brand, #ea580c); color: #fff; border-radius: 9px; font-size: 0.8125rem; font-weight: 700; box-shadow: 0 4px 12px color-mix(in srgb, var(--brand, #ea580c) 30%, transparent); svg { width: 14px; height: 14px; } &:hover { background: var(--brand-dark, #c2410c); } }
       .link-card__reopen { display: inline-flex; align-items: center; gap: 5px; padding: 8px 12px; background: #f1f5f9; border: 1px solid #cbd5e1; color: #334155; border-radius: 8px; font-size: 0.69rem; font-weight: 700; svg { width: 12px; height: 12px; } &:hover { background: #e2e8f0; } }
@@ -193,7 +210,24 @@ export class ExternalLinkViewerComponent {
       : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
   });
 
+  /** Blurb shown on screen: the link's own short_description wins; falls back to
+   *  the lesson description passed by the shell. */
+  protected readonly desc = computed(() => this.content().short_description || this.description());
+  /** "Read more" state + whether the (5-line-clamped) description overflows. */
+  protected readonly descExpanded = signal(false);
+  protected readonly descOverflow = signal(false);
+  private readonly descEl = viewChild<ElementRef<HTMLElement>>('descEl');
+
   constructor() {
+    // Collapse the description again when the lesson (content) changes.
+    effect(() => { this.desc(); untracked(() => this.descExpanded.set(false)); });
+    // After render, measure the clamped description; overflow ⇒ show Read more/Show less.
+    afterRenderEffect(() => {
+      const el = this.descEl()?.nativeElement;
+      this.desc(); // re-measure when the text changes
+      if (!el) { this.descOverflow.set(false); return; }
+      if (!this.descExpanded()) this.descOverflow.set(el.scrollHeight - el.clientHeight > 1);
+    });
     // Restore opened()/confirmed() from saved progress (link_opened_at / link_confirmed
     // are in the payload). emit() reads opened()/confirmed(), so it MUST be untracked —
     // else a later state write would re-trigger this effect and snap state back.
