@@ -44,6 +44,11 @@
         <h1 class="course-title">{{ c.title }}</h1>
         <p class="course-desc">{{ c.short_description }}</p>
 
+        <!-- Issued certificate for this course, above the resume / "Continue where you left off" CTA. -->
+        @if (certificate(); as cert) {
+          <app-cert-card class="cs-cert-card" [cert]="cert" />
+        }
+
         <!-- ITEM #8: read-only "Access ended" banner replaces the resume CTA when the
              enrolment is cancelled/expired; "Review" banner when completed. -->
         @if (accessEnded()) {
@@ -168,6 +173,11 @@
           <div class="m-hero-bar"><span [style.width.%]="progressPercent()"></span><em>{{ progressPercent() }}%</em></div>
         </div>
       </div>
+
+      <!-- Issued certificate for this course (mobile). -->
+      @if (certificate(); as cert) {
+        <app-cert-card class="cs-cert-card" [cert]="cert" />
+      }
 
       <div class="m-tiles">
         <div class="m-tilebox">

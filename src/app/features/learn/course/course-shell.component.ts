@@ -2,8 +2,9 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { CertCardComponent } from '../certificates/cert-card.component';
 import { LearnerApiClient } from '../data/learner-api.client';
-import type { CourseDetailResponse, DripMode, EnrolmentStatus, LessonNode, ModuleNode } from '../models/learner.models';
+import type { CertificateListItem, CourseDetailResponse, DripMode, EnrolmentStatus, LessonNode, ModuleNode } from '../models/learner.models';
 import { SkeletonComponent } from '../shared/components/skeleton.component';
 import { DurationPipe } from '../shared/pipes/duration.pipe';
 import { CurriculumTreeComponent } from './curriculum-tree.component';
@@ -26,7 +27,7 @@ interface CurrentLessonRef {
 @Component({
   selector: 'app-course-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, RouterLink, SkeletonComponent, DurationPipe, CurriculumTreeComponent],
+  imports: [DatePipe, RouterLink, SkeletonComponent, DurationPipe, CurriculumTreeComponent, CertCardComponent],
   templateUrl: './course-shell.component.html',
   styleUrl: './course-shell.component.scss',
 })
@@ -46,6 +47,8 @@ export class CourseShellComponent {
   protected readonly fullDescExpanded = signal(false);
   protected readonly fullDescOverflow = signal(false);
   private readonly fullDescEl = viewChild<ElementRef<HTMLElement>>('fullDescEl');
+  /** Issued certificate for this course (shown above "Continue where you left off"). */
+  protected readonly certificate = signal<CertificateListItem | null>(null);
   protected readonly search = signal('');
 
   protected readonly course = computed(() => this.data()?.course ?? null);
@@ -158,11 +161,24 @@ export class CourseShellComponent {
     this.loading.set(true);
     this.error.set(false);
     try {
-      this.data.set(await this.api.getCourse(this.enrolmentId()));
+      const res = await this.api.getCourse(this.enrolmentId());
+      this.data.set(res);
+      void this.loadCertificate(res.course.id);
     } catch {
       this.error.set(true);
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  /** Best-effort: surface this course's issued certificate above the resume CTA.
+   *  Failures (certs disabled / none issued) are non-fatal — the card just stays hidden. */
+  private async loadCertificate(courseId: string): Promise<void> {
+    try {
+      const res = await this.api.getCertificates({ course_id: courseId, limit: 1 });
+      this.certificate.set(res.data.find((c) => c.course_id === courseId) ?? null);
+    } catch {
+      this.certificate.set(null);
     }
   }
 
