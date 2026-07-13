@@ -1,6 +1,6 @@
 // src/app/features/learn/course/course-shell.component.ts
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { LearnerApiClient } from '../data/learner-api.client';
 import type { CourseDetailResponse, DripMode, EnrolmentStatus, LessonNode, ModuleNode } from '../models/learner.models';
@@ -39,6 +39,9 @@ export class CourseShellComponent {
   protected readonly loading = signal(true);
   protected readonly error = signal(false);
   protected readonly aboutExpanded = signal(false);
+  /** Whether the (clamped) About text actually overflows 5 lines — gates the toggle. */
+  protected readonly aboutOverflow = signal(false);
+  private readonly aboutEl = viewChild<ElementRef<HTMLElement>>('aboutText');
   protected readonly search = signal('');
 
   protected readonly course = computed(() => this.data()?.course ?? null);
@@ -130,6 +133,14 @@ export class CourseShellComponent {
 
   constructor() {
     void this.load();
+    // After render, measure the clamped About text; overflow ⇒ show Read more/Show less.
+    // Only meaningful while collapsed (clamp active); keep the value while expanded.
+    afterRenderEffect(() => {
+      const el = this.aboutEl()?.nativeElement;
+      this.course(); // re-measure when the course/description changes
+      if (!el) { this.aboutOverflow.set(false); return; }
+      if (!this.aboutExpanded()) this.aboutOverflow.set(el.scrollHeight - el.clientHeight > 1);
+    });
   }
 
   protected async load(): Promise<void> {

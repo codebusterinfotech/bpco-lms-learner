@@ -48,12 +48,22 @@ export function markCompleteState(
   contentType: ContentType,
   engagementPercent: number,
   completed: boolean,
+  overrideThreshold?: number | null,
 ): MarkCompleteState {
   if (completed) return 'done';
   const t = ENGAGEMENT_THRESHOLDS[contentType];
   if (!t) return 'locked'; // quiz — no engagement path
   if (t.threshold === true) return engagementPercent >= 100 ? 'ready' : 'locked';
-  return engagementPercent >= t.threshold ? 'ready' : 'locked';
+  // Per-lesson admin config (e.g. lesson_video.min_watch_percent) overrides the
+  // frozen default for numeric metrics; falls back to the default when unset.
+  const eff = effectiveThreshold(t.threshold, overrideThreshold);
+  return engagementPercent >= eff ? 'ready' : 'locked';
+}
+
+/** Clamp a per-lesson override (1–100) over a numeric default; ignore null/invalid. */
+export function effectiveThreshold(fallback: number, override?: number | null): number {
+  if (override == null || !Number.isFinite(override)) return fallback;
+  return Math.max(1, Math.min(100, override));
 }
 
 /** Tooltip shown on a LOCKED Mark Complete button (flows.md §1). */

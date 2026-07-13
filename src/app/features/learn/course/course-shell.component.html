@@ -180,8 +180,10 @@
 
       <div class="m-about">
         <span class="m-sec-head">About this course</span>
-        <p class="m-about-text" [class.m-about-text--clamp]="!aboutExpanded()">{{ c.short_description }}</p>
-        <button type="button" class="m-readmore" (click)="toggleAbout()">{{ aboutExpanded() ? 'Show less ▴' : 'Read more ▾' }}</button>
+        <p #aboutText class="m-about-text" [class.m-about-text--clamp]="!aboutExpanded()">{{ c.short_description }}</p>
+        @if (aboutOverflow() || aboutExpanded()) {
+          <button type="button" class="m-readmore" (click)="toggleAbout()">{{ aboutExpanded() ? 'Show less ▴' : 'Read more ▾' }}</button>
+        }
       </div>
 
       <div class="m-curric">

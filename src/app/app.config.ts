@@ -22,6 +22,7 @@ import Aura from '@primeuix/themes/aura';
 import { routes } from './app.routes';
 import { tokenInterceptor } from './core/auth/token.interceptor';
 import { errorInterceptor } from './core/api/error.interceptor';
+import { loggingInterceptor } from './core/api/logging.interceptor';
 import { mockApiInterceptor } from './core/api/mock/mock-api.interceptor';
 import { AuthService } from './core/auth/auth.service';
 import {
@@ -51,6 +52,7 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(
       withFetch(),
       withInterceptors([
+        loggingInterceptor,
         tokenInterceptor,
         errorInterceptor,
         ...(environment.enableMockApi ? [mockApiInterceptor] : []),

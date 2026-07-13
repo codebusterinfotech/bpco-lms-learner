@@ -95,9 +95,10 @@ interface GalleryContent { images: GalleryImage[] }
   styles: [
     `
       :host { display: flex; flex-direction: column; justify-content: center; min-height: 0; }
-      /* Gallery content identity: rose gradient panel (L07 / design-tokens §3.2 --viewer-gallery-bg). */
-      .gal { width: 100%; padding: 20px; border-radius: 16px; background: linear-gradient(160deg, #fce7f3 0%, #fbcfe8 55%, #f9a8d4 100%); }
-      /* Mobile immersive: the lesson stage paints the rose backdrop, so the panel is transparent + full-bleed. */
+      /* Gallery panel tinted with the live tenant brand (--brand) instead of the
+         fixed rose identity, so it follows each workspace's theme colour. */
+      .gal { width: 100%; padding: 20px; border-radius: 16px; background: linear-gradient(160deg, color-mix(in srgb, var(--brand, #ea580c) 12%, #fff) 0%, color-mix(in srgb, var(--brand, #ea580c) 24%, #fff) 55%, color-mix(in srgb, var(--brand, #ea580c) 40%, #fff) 100%); }
+      /* Mobile immersive: the lesson stage paints the brand backdrop, so the panel is transparent + full-bleed. */
       .gal--immersive { padding: 8px 4px; border-radius: 0; background: transparent; }
       .gal-figure { position: relative; margin: 0; background: #fff; border-radius: 14px; overflow: hidden; aspect-ratio: 4 / 3; box-shadow: 0 10px 28px rgba(190, 24, 93, 0.18); }
       .gal-figure img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: zoom-in; }
@@ -117,9 +118,9 @@ interface GalleryContent { images: GalleryImage[] }
       .gal-thumb { position: relative; flex-shrink: 0; width: 84px; height: 60px; padding: 0; border: 2.5px solid transparent; border-radius: 9px; overflow: hidden; background: #fff; cursor: pointer; transition: transform 150ms, opacity 150ms; }
       .gal-thumb:hover { transform: translateY(-2px); }
       .gal-thumb__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-      .gal-thumb__num { position: absolute; bottom: 4px; right: 4px; padding: 1px 6px; border-radius: 4px; background: rgba(131, 24, 67, 0.82); color: #fff; font-size: 0.6rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+      .gal-thumb__num { position: absolute; bottom: 4px; right: 4px; padding: 1px 6px; border-radius: 4px; background: color-mix(in srgb, var(--brand, #ea580c) 82%, #000); color: #fff; font-size: 0.6rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
       .gal-thumb__status { position: absolute; top: 4px; left: 4px; width: 16px; height: 16px; border-radius: 999px; display: grid; place-items: center; background: #10b981; color: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); svg { width: 9px; height: 9px; } }
-      .gal-thumb--current { border-color: #be185d; box-shadow: 0 4px 14px rgba(190, 24, 93, 0.32); }
+      .gal-thumb--current { border-color: var(--brand, #ea580c); box-shadow: 0 4px 14px color-mix(in srgb, var(--brand, #ea580c) 32%, transparent); }
       .gal-thumb--unviewed { opacity: 0.55; }
       .gal-thumb--unviewed .gal-thumb__status { background: rgba(131, 24, 67, 0.5); }
       .gal-progress { height: 5px; max-width: 320px; margin: 16px auto 0; border-radius: 999px; background: rgba(157, 23, 77, 0.2); overflow: hidden; span { display: block; height: 100%; border-radius: 999px; background: #be185d; transition: width 200ms; } }

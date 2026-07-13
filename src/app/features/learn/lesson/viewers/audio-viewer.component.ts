@@ -2,7 +2,11 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import type { PositionSaveBody, ProgressPayload } from '../../models/learner.models';
 
-interface AudioContent { storage_url: string; duration_seconds: number; waveform_peaks: number[] }
+interface AudioContent { storage_url: string; duration_seconds: number; waveform_peaks: number[]; thumbnail_url?: string | null }
+
+/** Shipped default cover (public/audio-cover-default.svg) shown when a lesson has
+ *  no thumbnail, or when its thumbnail fails to load. */
+const DEFAULT_AUDIO_COVER = '/audio-cover-default.svg';
 
 /**
  * Audio/podcast viewer (L06 / M06). Real playback via a hidden <audio> element
@@ -39,7 +43,7 @@ interface AudioContent { storage_url: string; duration_seconds: number; waveform
 
       <div class="aud-head">
         <div class="aud-art" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><line x1="12" y1="19" x2="12" y2="23" /><line x1="8" y1="23" x2="16" y2="23" /></svg>
+          <img class="aud-art-img" [src]="artUrl()" alt="" (error)="onArtError()" />
         </div>
         <div class="aud-info">
           <div class="aud-eyebrow">Audio lesson</div>
@@ -132,8 +136,8 @@ interface AudioContent { storage_url: string; duration_seconds: number; waveform
       .aud--fs { display: flex; flex-direction: column; justify-content: center; height: 100vh; border-radius: 0; padding: 6vh 8vw; }
 
       .aud-head { display: flex; align-items: center; gap: 20px; margin-bottom: var(--space-6, 24px); text-align: left; }
-      .aud-art { width: 96px; height: 96px; flex-shrink: 0; border-radius: 14px; display: grid; place-items: center; background: linear-gradient(135deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.06) 100%); border: 1px solid rgba(255, 255, 255, 0.18); color: rgba(255, 255, 255, 0.92); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22); }
-      .aud-art svg { width: 42px; height: 42px; }
+      .aud-art { width: 96px; height: 96px; flex-shrink: 0; border-radius: 14px; overflow: hidden; display: grid; place-items: center; background: linear-gradient(135deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.06) 100%); border: 1px solid rgba(255, 255, 255, 0.18); color: rgba(255, 255, 255, 0.92); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22); }
+      .aud-art-img { width: 100%; height: 100%; object-fit: cover; display: block; }
       .aud-info { flex: 1; min-width: 0; }
       .aud-eyebrow { font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: rgba(255, 255, 255, 0.75); margin-bottom: 0.4375rem; }
       .aud-title { font-size: 1.25rem; font-weight: 800; line-height: 1.3; letter-spacing: -0.01em; color: #fff; }
@@ -206,6 +210,14 @@ export class AudioViewerComponent {
   protected readonly playing = signal(false);
   protected readonly isFullscreen = signal(false);
   protected readonly error = signal(false);
+  // Cover art: the lesson thumbnail when present, else the shipped default cover;
+  // an <img> load failure (broken thumbnail) also falls back to the default.
+  protected readonly artError = signal(false);
+  protected readonly artUrl = computed(() => {
+    const t = this.content().thumbnail_url;
+    return t && !this.artError() ? t : DEFAULT_AUDIO_COVER;
+  });
+  protected onArtError(): void { this.artError.set(true); }
   // Real element duration (source of truth — the backend sends duration_seconds:null).
   private readonly realDuration = signal(0);
 
