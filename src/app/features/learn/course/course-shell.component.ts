@@ -155,6 +155,23 @@ export class CourseShellComponent {
     }
   }
 
+  // ---- cover images ---------------------------------------------------------
+  /** Course ids whose cover image failed to load → fall back to the gradient tile. */
+  protected readonly coverFailed = signal<ReadonlySet<string>>(new Set<string>());
+  /** Show the cover photo only when a URL exists and hasn't previously failed. */
+  protected coverOk(course: { id: string; cover_image_url: string | null }): boolean {
+    return !!course.cover_image_url && !this.coverFailed().has(course.id);
+  }
+  /** (error) handler: record the failed course id so the gradient + initials show. */
+  protected onCoverError(id: string): void {
+    this.coverFailed.update((s) => {
+      if (s.has(id)) return s;
+      const next = new Set(s);
+      next.add(id);
+      return next;
+    });
+  }
+
   // ---- helpers --------------------------------------------------------------
   protected gradient(id: string): number {
     let h = 0;

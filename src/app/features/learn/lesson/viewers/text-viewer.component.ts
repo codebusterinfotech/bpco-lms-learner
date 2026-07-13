@@ -1,6 +1,7 @@
 // src/app/features/learn/lesson/viewers/text-viewer.component.ts
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, output, viewChild } from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
+import DOMPurify from 'dompurify';
 import type { PositionSaveBody } from '../../models/learner.models';
 
 interface TextContent { content_html: string }
@@ -18,6 +19,7 @@ interface TextContent { content_html: string }
 @Component({
   selector: 'app-text-viewer',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.is-immersive]': 'immersive()' },
   template: `
     <div class="card">
       <article #scroller class="prose" (scroll)="onScroll()">
@@ -29,6 +31,12 @@ interface TextContent { content_html: string }
   styles: [
     `
       :host { display: block; }
+      /* Mobile immersive: the reading card fills the whole stage edge-to-edge (no
+         rounded corners / side borders) so the prose scroll area uses all the height
+         instead of a 62vh cap that leaves a dead gap below. */
+      :host(.is-immersive) { display: flex; height: 100%; }
+      :host(.is-immersive) .card { flex: 1; display: flex; flex-direction: column; border: none; border-radius: 0; box-shadow: none; }
+      :host(.is-immersive) .prose { max-height: none; flex: 1; }
       /* Prose sits in a distinct white reading card (mockup L05 .text-article-container).
          overflow:hidden clips the inner scroller to the rounded corners. */
       .card { background: #fff; border: 1px solid var(--border, #ece5d8); border-radius: 14px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); overflow: hidden; }
@@ -52,6 +60,8 @@ interface TextContent { content_html: string }
 })
 export class TextViewerComponent {
   readonly content = input.required<TextContent>();
+  /** Mobile immersive stage: fill the stage edge-to-edge (no capped reading card). */
+  readonly immersive = input(false);
   readonly engagementChange = output<number>();
   readonly positionSave = output<PositionSaveBody>();
 
@@ -73,7 +83,12 @@ export class TextViewerComponent {
     // prose wraps at word boundaries on narrow screens — some authored HTML joins
     // every word with &nbsp;, which would otherwise force horizontal overflow.
     const normalized = this.content().content_html.replace(/&nbsp;|\u00A0/g, ' ');
-    return this.sanitizer.bypassSecurityTrustHtml(normalized);
+    // Sanitise admin-authored HTML with DOMPurify (M4LR-151) before trusting it:
+    // strips <script>, on* handlers, javascript:/data: URLs etc. while keeping safe
+    // rich prose. Only after DOMPurify has cleaned it do we bypass Angular's
+    // (now-redundant) sanitizer so the cleaned markup renders intact.
+    const clean = DOMPurify.sanitize(normalized, { USE_PROFILES: { html: true } });
+    return this.sanitizer.bypassSecurityTrustHtml(clean);
   });
 
   constructor() {

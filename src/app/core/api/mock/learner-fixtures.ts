@@ -194,10 +194,15 @@ const videoContent = (
     thumbnail_url: `https://picsum.photos/seed/${thumbSeed}/640/360`,
   },
 });
-const pdfContent = (name: string, pageCount: number): ContentPayload => ({
+// Mock PDF lessons all serve one committed 3-page sample so the pdf.js viewer
+// actually renders locally (the per-name sample files were never committed, so
+// these previously 404'd) and multi-page behaviour (continuous scroll) is
+// exercisable. page_count matches the sample.
+const PDF_SAMPLE_PAGES = 3;
+const pdfContent = (name: string, _pageCount: number): ContentPayload => ({
   pdf: {
-    storage_url: `/assets/samples/${name}.pdf`,
-    page_count: pageCount,
+    storage_url: `/assets/samples/lesson-sample.pdf`,
+    page_count: PDF_SAMPLE_PAGES,
     thumbnail_url: `https://picsum.photos/seed/${name}/480/640`,
   },
 });
@@ -567,7 +572,11 @@ export const ENROLMENTS: FxEnrolment[] = [
       short_description: 'Everyday security habits every employee needs: threats, passwords, and phishing.',
       full_description_html:
         '<p>Build the security instincts that keep you and the organisation safe: recognising threats, practising good password hygiene, spotting phishing, and reporting incidents.</p>',
-      cover_image_url: 'https://picsum.photos/seed/infosec-cover/1200/675',
+      // Intentionally null: exercises the branded-gradient fallback for course
+      // covers (the other three courses carry a real cover_image_url). This course
+      // appears in Continue Learning, My Courses, and the course shell, so the
+      // gradient path is visibly verifiable on every cover surface.
+      cover_image_url: null,
       duration_estimate_minutes: 34,
       drip_mode: 'free',
       completion_rule: 'all_required',
@@ -1441,6 +1450,7 @@ export function buildCourseDetail(enrolmentId: string): LearnerResult {
       completion_rule: enr.course.completion_rule,
       certificate_trigger: enr.course.certificate_trigger,
       validity_period_days: enr.course.validity_period_days,
+      category: enr.course.category,
     },
     modules,
   };
@@ -1795,8 +1805,14 @@ export function startAttempt(quizId: string): LearnerResult {
   if (bank.questions.length === 0) {
     return err(422, 'quiz_has_no_questions', 'This quiz is being configured. Please try again later.');
   }
-  if (attemptsForQuiz(quizId).some((a) => a.status === 'in_progress')) {
-    return err(409, 'already_in_progress', 'You already have an attempt in progress.');
+  const openAttempt = attemptsForQuiz(quizId).find((a) => a.status === 'in_progress');
+  if (openAttempt) {
+    // Carry the open attempt id so the runtime can offer Resume (spec §4). The
+    // live backend must include the same `details.attempt_id` for live resume.
+    return err(409, 'already_in_progress', 'You already have an attempt in progress.', {
+      attempt_id: openAttempt.id,
+      attempt_number: openAttempt.attempt_number,
+    });
   }
   const used = attemptsForQuiz(quizId).length;
   if (bank.max_attempts !== null && used >= bank.max_attempts) {
@@ -2216,14 +2232,19 @@ export function certificateDownload(certIdText: string): LearnerResult {
 // =============================================================================
 // §6 Notifications
 // =============================================================================
-export function buildNotifications(params: URLSearchParams): LearnerResult {
+export function buildNotifications(params: URLSearchParams, userId?: string): LearnerResult {
   const unreadOnly = params.get('unread_only') === 'true';
   const since = params.get('since');
   const eventKeys = params.getAll('event_keys');
   const page = Math.max(1, Number(params.get('page') ?? '1') || 1);
   const pageSize = 20;
 
-  let rows = NOTIFICATIONS.slice().sort((a, b) => b.created_at.localeCompare(a.created_at));
+  // The demo notifications belong to the primary demo learner (alice). Other
+  // users have none, so their bell badge stays 0 — consistent with /me's
+  // per-user unreadNotificationCount. (userId undefined = keep existing behaviour.)
+  const source = userId === undefined || userId === 'u-alice' ? NOTIFICATIONS : [];
+
+  let rows = source.slice().sort((a, b) => b.created_at.localeCompare(a.created_at));
   if (unreadOnly) rows = rows.filter((n) => !n.is_read);
   if (since) rows = rows.filter((n) => n.created_at > since);
   if (eventKeys.length > 0) rows = rows.filter((n) => eventKeys.includes(n.event_key));
@@ -2231,7 +2252,7 @@ export function buildNotifications(params: URLSearchParams): LearnerResult {
   const total = rows.length;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const pageRows = rows.slice((page - 1) * pageSize, page * pageSize);
-  const unreadCount = NOTIFICATIONS.filter((n) => !n.is_read).length;
+  const unreadCount = source.filter((n) => !n.is_read).length;
 
   const body: NotificationsResponse = {
     data: pageRows,

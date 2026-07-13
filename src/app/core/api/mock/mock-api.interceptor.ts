@@ -221,7 +221,16 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
   const learnerQuery = urlWithParams.includes('?')
     ? urlWithParams.slice(urlWithParams.indexOf('?') + 1)
     : '';
-  const learnerResult = matchLearner(path, req.method, req.body, new URLSearchParams(learnerQuery));
+  // Resolve the signed-in user so per-user routes (e.g. notifications) can scope
+  // their fixtures — the demo notifications belong to the primary demo learner.
+  const learnerSession = resolveSession(readCookie(SESSION_COOKIE), sub);
+  const learnerResult = matchLearner(
+    path,
+    req.method,
+    req.body,
+    new URLSearchParams(learnerQuery),
+    learnerSession?.user.id,
+  );
   if (learnerResult) return learnerResult;
 
   // --- POST /auth/login (tenant subdomain) ---------------------------------

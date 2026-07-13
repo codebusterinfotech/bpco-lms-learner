@@ -1,10 +1,13 @@
 // src/app/features/learn/quiz/quiz.component.ts
+import { HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { MessageService } from 'primeng/api';
 import { CurriculumTreeComponent } from '../course/curriculum-tree.component';
 import { LearnerApiClient } from '../data/learner-api.client';
+import { CelebrationSparklesComponent } from '../shared/components/celebration-sparkles.component';
 import type {
   AttemptCore,
   AttemptResult,
@@ -30,7 +33,7 @@ type Phase = 'loading' | 'active' | 'submitting' | 'result' | 'error';
 @Component({
   selector: 'app-quiz',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet, RouterLink, SkeletonComponent, ScoreRingComponent, CurriculumTreeComponent],
+  imports: [NgTemplateOutlet, RouterLink, SkeletonComponent, ScoreRingComponent, CurriculumTreeComponent, CelebrationSparklesComponent],
   templateUrl: './quiz.component.html',
   styleUrl: './quiz.component.scss',
 })
@@ -39,6 +42,7 @@ export class QuizComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(MessageService);
 
   private readonly params = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
   protected readonly enrolmentId = computed(() => this.params().get('enrolmentId') ?? '');
@@ -58,6 +62,8 @@ export class QuizComponent {
   protected readonly navigatorOpen = signal(false);
   protected readonly confirmOpen = signal(false);
   protected readonly expiredOpen = signal(false); // time-expired interstitial (P1)
+  // 'See results' CTA inside the expired interstitial — focus it when it opens (M4LR-496).
+  private readonly expiredCta = viewChild<ElementRef<HTMLButtonElement>>('expiredCta');
   protected readonly retakeConfirmOpen = signal(false); // re-attempt confirm (P4)
   protected readonly bestScorePercent = signal<number | null>(null); // from attempt history (P2)
   protected readonly isMobile = signal(false);
@@ -93,10 +99,10 @@ export class QuizComponent {
     const n = this.attempt()?.attempt_number;
     return max == null || n == null ? null : Math.max(0, max - n);
   });
-  // Two-tier timer thresholds (P3): amber WARN <=2min, red CRITICAL <=1min.
+  // Two-tier timer thresholds (P3): amber WARN <=2min, red CRITICAL <=30s.
   protected readonly timerCritical = computed(() => {
     const t = this.timeLeft();
-    return t != null && t <= 60;
+    return t != null && t <= 30;
   });
   protected readonly timerWarn = computed(() => {
     const t = this.timeLeft();
@@ -167,6 +173,53 @@ export class QuizComponent {
     return best != null && mark != null && best >= mark;
   });
 
+  /** Failed, no retries left (not merely a cooldown) and not already-passed: the
+   *  assessment is closed for good (L12d / M12d). */
+  protected readonly resultLocked = computed(() => {
+    const r = this.result();
+    if (!r || r.attempt.passed || this.alreadyPassed()) return false;
+    return !r.retry_info.can_retry && r.retry_info.reason !== 'cooldown_active';
+  });
+  /** Ring shows the BEST attempt once the assessment is locked (M4LR-391) — the
+   *  just-submitted attempt may be lower than an earlier best; else the last score. */
+  protected readonly ringScorePercent = computed(() => {
+    const r = this.result();
+    if (!r) return 0;
+    return this.resultLocked() ? Math.round(this.bestScorePercent() ?? r.attempt.score_percent) : r.attempt.score_percent;
+  });
+  protected readonly ringSublabel = computed(() => {
+    const r = this.result();
+    if (!r) return '';
+    if (r.attempt.passed) return 'Passed';
+    return this.resultLocked() ? 'Best score' : 'Not passed';
+  });
+  /** Result banner headline/sub — distinct "assessment closed" wording when locked (L12d). */
+  protected readonly bannerTitle = computed(() => {
+    const r = this.result();
+    if (!r) return '';
+    if (r.attempt.passed) return 'You passed!';
+    return this.resultLocked() ? 'You did not pass the assessment' : 'You did not pass this attempt';
+  });
+  protected readonly bannerSub = computed(() => {
+    const r = this.result();
+    if (!r) return '';
+    if (r.attempt.passed) return 'Great work — this lesson is now complete.';
+    if (this.resultLocked()) return 'All attempts have been used. Speak to your admin if you need this assessment re-opened.';
+    return `You need ${r.attempt.pass_mark_percent}% to pass. Your best score across all attempts is what counts.`;
+  });
+
+  // Exit-quiz confirmation (M4LR-261): guard against accidentally leaving mid-attempt.
+  protected readonly exitConfirmOpen = signal(false);
+  protected requestExit(): void {
+    if (this.phase() === 'active' || this.phase() === 'submitting') this.exitConfirmOpen.set(true);
+    else void this.router.navigate(['/courses', this.enrolmentId()]);
+  }
+  protected cancelExit(): void { this.exitConfirmOpen.set(false); }
+  protected confirmExit(): void {
+    this.exitConfirmOpen.set(false);
+    void this.router.navigate(['/courses', this.enrolmentId()]);
+  }
+
   constructor() {
     if (typeof window !== 'undefined' && window.matchMedia) {
       const mq = window.matchMedia('(max-width: 767px)');
@@ -177,6 +230,11 @@ export class QuizComponent {
       const eid = this.enrolmentId();
       const lid = this.lessonId();
       if (eid && lid) void this.init(eid, lid);
+    });
+    // Move focus to the 'See results' CTA when the time-expired overlay opens (M4LR-496).
+    effect(() => {
+      if (!this.expiredOpen()) return;
+      this.expiredCta()?.nativeElement.focus();
     });
     this.destroyRef.onDestroy(() => this.clearTimer());
   }
@@ -193,8 +251,8 @@ export class QuizComponent {
       this.quizTitle.set(lesson.content.quiz.title);
       this.quizMaxAttempts.set(lesson.content.quiz.max_attempts);
       await this.startFresh(lesson.content.quiz.id);
-    } catch {
-      this.phase.set('error');
+    } catch (err) {
+      await this.handleStartError(err);
     }
   }
 
@@ -204,6 +262,70 @@ export class QuizComponent {
     this.questions.set(res.questions);
     this.answers.set({});
     this.flagged.set(new Set());
+    this.currentIndex.set(0);
+    this.result.set(null);
+    this.expiredOpen.set(false);
+    this.retakeConfirmOpen.set(false);
+    this.bestScorePercent.set(null);
+    this.startTimer(res.attempt);
+    this.phase.set('active');
+  }
+
+  /**
+   * Recover from a failed startAttempt. A 409 `already_in_progress` (with the
+   * open attempt id in the error details) resumes that attempt in place (spec §4
+   * Resume); otherwise map the machine code to a recovery action. Anything
+   * unrecognised falls back to the generic error state.
+   */
+  private async handleStartError(err: unknown): Promise<void> {
+    const e = err as HttpErrorResponse;
+    const code = e?.error?.error as string | undefined;
+    const details = e?.error?.details as { attempt_id?: string } | undefined;
+
+    if (e?.status === 409 && code === 'already_in_progress' && details?.attempt_id) {
+      try {
+        await this.resumeAttempt(details.attempt_id);
+        return;
+      } catch {
+        // Couldn't hydrate the open attempt — fall through to the generic error.
+      }
+    }
+
+    switch (code) {
+      case 'max_attempts_exceeded':
+        this.toast.add({ severity: 'error', summary: 'You have no attempts remaining for this quiz.', life: 5000 });
+        // Keep the closed-assessment result if we have one; otherwise return to the
+        // lesson intro, which renders its own locked state.
+        if (this.result()) this.phase.set('result');
+        else void this.router.navigate(['/courses', this.enrolmentId(), 'lessons', this.lessonId()]);
+        return;
+      case 'enrolment_not_active':
+        this.toast.add({ severity: 'error', summary: 'This course is no longer active. Contact your admin.', life: 5000 });
+        void this.router.navigate(['/courses']);
+        return;
+      case 'lesson_locked':
+        this.toast.add({ severity: 'error', summary: 'This lesson is locked.', life: 5000 });
+        // The lesson route refetches and renders the locked viewer.
+        void this.router.navigate(['/courses', this.enrolmentId(), 'lessons', this.lessonId()]);
+        return;
+      default:
+        this.phase.set('error');
+    }
+  }
+
+  /** Rehydrate the runtime from an existing in-progress attempt (spec §4 Resume). */
+  private async resumeAttempt(attemptId: string): Promise<void> {
+    const res = await this.api.getAttempt(attemptId);
+    if (!('questions' in res) || res.attempt.status !== 'in_progress') {
+      this.phase.set('error');
+      return;
+    }
+    this.attempt.set(res.attempt);
+    this.questions.set(res.questions);
+    this.answers.set(
+      Object.fromEntries(res.questions.map((q) => [q.id, q.current_answer?.selected_option_ids ?? []])),
+    );
+    this.flagged.set(new Set(res.flagged_question_ids ?? []));
     this.currentIndex.set(0);
     this.result.set(null);
     this.expiredOpen.set(false);
@@ -274,7 +396,14 @@ export class QuizComponent {
   private persist(qid: string): void {
     const a = this.attempt();
     if (!a) return;
-    void this.api.saveAnswers(a.id, { answers: [{ question_id: qid, selected_option_ids: this.answers()[qid] ?? [] }] }).catch(() => {});
+    void this.api
+      .saveAnswers(a.id, { answers: [{ question_id: qid, selected_option_ids: this.answers()[qid] ?? [] }] })
+      .catch((err) => {
+        // A server-side time-limit breach (409 time_limit_exceeded) means the attempt
+        // has already expired — gate the result behind the expired interstitial instead
+        // of silently dropping the save. Other errors stay swallowed (best-effort persist).
+        if (err?.status === 409 && err?.error?.error === 'time_limit_exceeded') this.onTimeExpired();
+      });
   }
 
   protected isFlagged(qid: string): boolean {
@@ -362,8 +491,8 @@ export class QuizComponent {
     this.phase.set('loading');
     try {
       await this.startFresh(quizId);
-    } catch {
-      this.phase.set('error');
+    } catch (err) {
+      await this.handleStartError(err);
     }
   }
 

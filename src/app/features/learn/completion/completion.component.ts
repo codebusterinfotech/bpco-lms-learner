@@ -1,8 +1,9 @@
 // src/app/features/learn/completion/completion.component.ts
+import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { openCertificate } from '../certificates/cert-certificate';
 import { CurriculumTreeComponent } from '../course/curriculum-tree.component';
@@ -31,6 +32,7 @@ import { formatDurationMinutes } from '../tokens/content-types';
 export class CompletionComponent {
   private readonly api = inject(LearnerApiClient);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
 
   private readonly params = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
@@ -48,6 +50,11 @@ export class CompletionComponent {
   protected readonly issuedCert = signal<CertificateListItem | null>(null);
   /** True while the single issued-cert lookup is in flight (drives Preparing). */
   protected readonly certLoading = signal(false);
+  /** True ~30s after the cert lookup started without resolving — surfaces the
+   *  "taking longer than expected" helper + a retry (M6-UI-LNR-149/150/152). */
+  protected readonly certDelayed = signal(false);
+  private delayTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly modules = computed<ModuleNode[]>(() => this.course()?.modules ?? []);
   protected readonly totalLessons = computed(() => this.modules().reduce((n, m) => n + m.lessons.length, 0));
@@ -76,6 +83,9 @@ export class CompletionComponent {
       const eid = this.enrolmentId();
       if (eid) void this.load(eid);
     });
+    this.destroyRef.onDestroy(() => {
+      if (this.delayTimer) clearTimeout(this.delayTimer);
+    });
   }
 
   private async load(eid: string): Promise<void> {
@@ -95,7 +105,14 @@ export class CompletionComponent {
       // issued, so gating the lookup on that flag would show a real, downloadable
       // certificate as "coming soon". Fire-and-forget; the card carries its own state.
       void this.loadCertificate(summary.enrolment.course_id);
-    } catch {
+    } catch (e) {
+      // A course that isn't actually complete (a raced navigation into /complete)
+      // returns 409 not_completed — send the learner back to the course shell
+      // rather than showing a dead-end error screen (api-spec §9).
+      if ((e as HttpErrorResponse)?.error?.error === 'not_completed') {
+        void this.router.navigate(['/courses', eid]);
+        return;
+      }
       this.error.set(true);
     } finally {
       this.loading.set(false);
@@ -106,6 +123,12 @@ export class CompletionComponent {
    *  no infinite polling). Failure leaves issuedCert null → coming-soon card. */
   private async loadCertificate(courseId: string): Promise<void> {
     this.certLoading.set(true);
+    this.certDelayed.set(false);
+    // If the cert hasn't resolved within 30s, surface the delayed helper + retry.
+    if (this.delayTimer) clearTimeout(this.delayTimer);
+    this.delayTimer = setTimeout(() => {
+      if (!this.issuedCert()) this.certDelayed.set(true);
+    }, 30_000);
     try {
       const res = await this.api.getCertificates({
         course_id: courseId,
@@ -119,11 +142,21 @@ export class CompletionComponent {
         res.data.find((c) => c.course_id === courseId) ??
         (res.data.length === 1 ? res.data[0] : null);
       this.issuedCert.set(match);
+      if (match) {
+        this.certDelayed.set(false);
+        if (this.delayTimer) { clearTimeout(this.delayTimer); this.delayTimer = null; }
+      }
     } catch {
       // Leave issuedCert null — the card falls back to its coming-soon state.
     } finally {
       this.certLoading.set(false);
     }
+  }
+
+  /** Retry the issued-cert lookup (from the delayed helper). */
+  protected retryCertificate(): void {
+    const cid = this.summary()?.enrolment.course_id;
+    if (cid) void this.loadCertificate(cid);
   }
 
   /** Download PDF (M6): on live, open the backend-rendered branded PDF directly;

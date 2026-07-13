@@ -1,9 +1,11 @@
 // src/app/layout/app-shell/app-shell.component.ts
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
+import { LearnerApiClient } from '../../features/learn/data/learner-api.client';
 import { NotificationsBellComponent } from '../../features/learn/notifications/notifications-bell.component';
 import { NavIconComponent } from './nav-icon.component';
 
@@ -12,6 +14,14 @@ interface NavItem {
   path: string;
   key: string;
   exact?: boolean;
+  /** M5 placeholder with no route yet — rendered greyed with a "Soon" pill. */
+  disabled?: boolean;
+  /**
+   * Optional count-pill on the desktop sidebar. Resolved to a live number via
+   * {@link AppShellComponent.badgeCount} — `'activeCourses'` reads the learner's
+   * active-enrolment total. Desktop-only; the mobile bottom nav stays clean.
+   */
+  badgeKey?: 'activeCourses';
 }
 
 /**
@@ -23,7 +33,14 @@ interface NavItem {
  */
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NavIconComponent, NotificationsBellComponent],
+  imports: [
+    NgTemplateOutlet,
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    NavIconComponent,
+    NotificationsBellComponent,
+  ],
   template: `
     <div class="shell" [class.shell--collapsed]="collapsed()" [class.shell--immersive]="isImmersive()">
       <!-- ===== Sidebar (desktop) ===================================== -->
@@ -33,8 +50,18 @@ interface NavItem {
           <span class="brand-name">Elevity Hub</span>
         </a>
 
-        <nav class="side-nav" aria-label="Primary">
-          @for (item of navItems; track item.path) {
+        <ng-template #sideLink let-item>
+          @if (item.disabled) {
+            <span
+              class="side-link side-link--disabled"
+              aria-disabled="true"
+              [attr.title]="collapsed() ? item.label : null"
+            >
+              <span class="side-icon"><app-nav-icon [name]="item.key" /></span>
+              <span class="side-label">{{ item.label }}</span>
+              <span class="side-soon">Soon</span>
+            </span>
+          } @else {
             <a
               class="side-link"
               [routerLink]="item.path"
@@ -44,7 +71,21 @@ interface NavItem {
             >
               <span class="side-icon"><app-nav-icon [name]="item.key" /></span>
               <span class="side-label">{{ item.label }}</span>
+              @if (badgeCount(item); as count) {
+                <span class="side-badge" aria-hidden="true">{{ count }}</span>
+              }
             </a>
+          }
+        </ng-template>
+
+        <nav class="side-nav" aria-label="Primary">
+          @for (item of navItems; track item.path) {
+            <ng-container [ngTemplateOutlet]="sideLink" [ngTemplateOutletContext]="{ $implicit: item }" />
+          }
+
+          <div class="side-section-label">Settings</div>
+          @for (item of settingsNavItems; track item.path) {
+            <ng-container [ngTemplateOutlet]="sideLink" [ngTemplateOutletContext]="{ $implicit: item }" />
           }
         </nav>
 
@@ -134,8 +175,7 @@ interface NavItem {
           <a
             class="tab"
             [routerLink]="item.path"
-            routerLinkActive="is-active"
-            [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
+            [class.is-active]="isBottomTabActive(item)"
           >
             <span class="tab-icon"><app-nav-icon [name]="item.key" /></span>
             <span class="tab-label">{{ item.label }}</span>
@@ -149,12 +189,41 @@ interface NavItem {
 export class AppShellComponent {
   private auth = inject(AuthService);
   private router = inject(Router);
+  private api = inject(LearnerApiClient);
 
   protected readonly user = this.auth.currentUser;
   protected readonly me = this.auth.me;
 
   protected readonly collapsed = signal(false);
   protected readonly menuOpen = signal(false);
+
+  /**
+   * Active-enrolment count for the "My Courses" sidebar pill (mockup L01).
+   * Fetched once on shell init off the paginated total (respecting the
+   * `status: ['active']` filter); stays `undefined` until resolved and on any
+   * failure so the badge simply never renders — it must never block the shell.
+   */
+  protected readonly activeCourseCount = signal<number | undefined>(undefined);
+
+  constructor() {
+    this.api
+      .getMyCourses({ status: ['active'] })
+      .then((res) => this.activeCourseCount.set(res.pagination.total))
+      .catch(() => {
+        /* Badge is best-effort chrome — swallow errors, leave it hidden. */
+      });
+  }
+
+  /**
+   * Resolves an item's optional sidebar badge to a live count. Reading the
+   * signal here keeps the pill reactive under OnPush/zoneless — no manual CD.
+   * Returns `undefined` (→ pill hidden) for items with no `badgeKey` and while
+   * the count is unresolved; a `0` also renders nothing (the `@if` is falsy).
+   */
+  protected badgeCount(item: NavItem): number | undefined {
+    if (item.badgeKey === 'activeCourses') return this.activeCourseCount();
+    return undefined;
+  }
 
   /**
    * Immersive routes (lesson runtime, quiz) render their own chrome: the shared
@@ -175,17 +244,41 @@ export class AppShellComponent {
 
   protected readonly navItems: NavItem[] = [
     { label: 'Home', path: '/', key: 'home', exact: true },
-    { label: 'My Courses', path: '/courses', key: 'courses' },
-    { label: 'Catalog', path: '/catalog', key: 'catalog' },
-    { label: 'Certificates', path: '/certificates', key: 'certificates' },
+    { label: 'My Courses', path: '/courses', key: 'courses', badgeKey: 'activeCourses' },
+    { label: 'Browse', path: '/catalog', key: 'browse' },
+    { label: 'Activity', path: '/activity', key: 'activity', disabled: true },
+  ];
+
+  /**
+   * Settings group (mockup IA). Certificates now live under My Profile
+   * ("My content"), not the top-level nav; Preferences has no M5 route yet.
+   */
+  protected readonly settingsNavItems: NavItem[] = [
+    { label: 'My Profile', path: '/profile', key: 'profile' },
+    { label: 'Preferences', path: '/preferences', key: 'preferences', disabled: true },
   ];
 
   protected readonly bottomNavItems: NavItem[] = [
     { label: 'Home', path: '/', key: 'home', exact: true },
     { label: 'Courses', path: '/courses', key: 'courses' },
     { label: 'Search', path: '/search', key: 'search' },
+    // Profile also owns the certificate library (mockup IA) at /profile/certificates,
+    // which the segment-prefix match lights automatically (M6-UI-LNR-209).
     { label: 'Profile', path: '/profile', key: 'profile' },
   ];
+
+  /** Segment-prefix URL match mirroring routerLinkActive's default/exact behavior. */
+  private urlMatches(url: string, path: string, exact: boolean): boolean {
+    const clean = url.split('?')[0].split('#')[0];
+    if (exact) return clean === path;
+    if (path === '/') return clean === '/';
+    return clean === path || clean.startsWith(path + '/');
+  }
+
+  /** Active state for a bottom-nav tab (segment-prefix match). */
+  protected isBottomTabActive(item: NavItem): boolean {
+    return this.urlMatches(this.currentUrl(), item.path, item.exact ?? false);
+  }
 
   /** Tenant display name for the workspace pill. */
   protected readonly tenantName = computed(() => {
@@ -222,7 +315,9 @@ export class AppShellComponent {
 
   protected async onLogout(): Promise<void> {
     this.closeMenu();
-    await this.auth.logout();
-    void this.router.navigate(['/login']);
+    // Navigate FIRST so a dirty-form CanDeactivate guard can prompt before we
+    // tear down the session (M2-LU-040). Only sign out once nav resolves true.
+    const ok = await this.router.navigate(['/login']);
+    if (ok) await this.auth.logout();
   }
 }

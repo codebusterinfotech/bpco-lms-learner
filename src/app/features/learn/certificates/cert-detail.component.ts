@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } 
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { format } from 'date-fns';
+import { MessageService } from 'primeng/api';
 import { AuthService } from '../../../core/auth/auth.service';
 import { LearnerApiClient } from '../data/learner-api.client';
 import type { CertificateDetail } from '../models/learner.models';
@@ -33,6 +34,7 @@ export class CertDetailComponent {
   private readonly api = inject(LearnerApiClient);
   private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(AuthService);
+  private readonly toast = inject(MessageService);
 
   private readonly params = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
   protected readonly certId = computed(() => this.params().get('certId') ?? '');
@@ -106,7 +108,7 @@ export class CertDetailComponent {
       this.copied.set(target);
       setTimeout(() => {
         if (this.copied() === target) this.copied.set(null);
-      }, 1600);
+      }, 2000);
     } catch {
       // Clipboard blocked (insecure context / permission) — silently ignore.
     }
@@ -149,6 +151,13 @@ export class CertDetailComponent {
     } catch (e) {
       if (e instanceof HttpErrorResponse && e.status === 410) {
         this.downloadBlocked.set(true);
+        this.toast.add({
+          severity: 'error',
+          summary: 'This certificate has been revoked and can no longer be downloaded.',
+          life: 5000,
+        });
+        // Re-fetch so the status badge refreshes to Revoked.
+        void this.load(cert.cert_id_text);
       } else if (e instanceof HttpErrorResponse && e.status === 404) {
         this.downloadError.set("We couldn't find this certificate to download. It may have been removed.");
       } else {

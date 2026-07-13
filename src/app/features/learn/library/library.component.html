@@ -62,6 +62,9 @@
     @if (hero(); as h) {
       @if (sectionVisible('in_progress')) {
       <a class="hero" [class]="'grad-' + gradient(h.course.id)" [routerLink]="['/courses', h.enrolment_id, 'lessons', h.current_lesson.id]">
+        @if (coverOk(h.course)) {
+          <img class="card-cover-img" [src]="h.course.cover_image_url!" alt="" loading="lazy" (error)="onCoverError(h.course.id)" />
+        }
         <div class="hero-top">
           <span class="hero-eyebrow">▸ Pick up where you left off</span>
           <span class="hero-pct">{{ h.progress_percent }}%</span>
@@ -104,13 +107,16 @@
     @if (continueLearning().length && sectionVisible('in_progress')) {
       <section class="sec">
         <div class="sec-head">
-          <h2>Continue learning <span class="sec-count">{{ continueLearning().length }} in progress</span></h2>
-          <a class="see-all" routerLink="/courses">See all →</a>
+          <h2>Continue learning <span class="sec-count">{{ continueLearning().length }} {{ continueLearning().length === 1 ? 'course' : 'courses' }} in progress</span></h2>
+          <a class="see-all" routerLink="/courses" [queryParams]="{ filter: 'active' }">See all →</a>
         </div>
         <div class="cards continue">
           @for (c of continueLearning(); track c.enrolment_id) {
             <a class="cl-card" [routerLink]="['/courses', c.enrolment_id, 'lessons', c.current_lesson.id]">
               <div class="cl-head" [class]="'grad-' + gradient(c.course.id)">
+                @if (coverOk(c.course)) {
+                  <img class="card-cover-img" [src]="c.course.cover_image_url!" alt="" loading="lazy" (error)="onCoverError(c.course.id)" />
+                }
                 @if (mc(c.enrolment_id)?.course?.category; as cat) {
                   <span class="cat-pill">{{ cat.name }}</span>
                 }
@@ -144,6 +150,9 @@
           @for (c of continueLearning(); track c.enrolment_id) {
             <a class="mini-card" [routerLink]="['/courses', c.enrolment_id, 'lessons', c.current_lesson.id]">
               <div class="mini-card__cover" [class]="'grad-' + gradient(c.course.id)">
+                @if (coverOk(c.course)) {
+                  <img class="card-cover-img" [src]="c.course.cover_image_url!" alt="" loading="lazy" (error)="onCoverError(c.course.id)" />
+                }
                 @if (mc(c.enrolment_id)?.course?.category; as cat) {
                   <span class="mini-card__cat">{{ cat.name }}</span>
                 }
@@ -167,12 +176,18 @@
       <section class="sec">
         <div class="sec-head">
           <h2>Due soon <span class="sec-count">{{ visibleDueSoon().length }} {{ visibleDueSoon().length === 1 ? 'course' : 'courses' }}</span></h2>
-          <a class="see-all" routerLink="/courses">See all →</a>
+          <a class="see-all" routerLink="/courses" [queryParams]="{ filter: 'overdue' }">See all →</a>
         </div>
         <div class="due-grid">
           @for (d of visibleDueSoon(); track d.enrolment_id) {
             <a class="due-row" [class.due-row--overdue]="d.is_overdue" [routerLink]="['/courses', d.enrolment_id]">
-              <span class="tile" [class]="'grad-' + gradient(d.course.id)">{{ initials(d.course.title) }}</span>
+              <span class="tile" [class]="'grad-' + gradient(d.course.id)">
+                @if (coverOk(d.course)) {
+                  <img class="card-cover-img" [src]="d.course.cover_image_url!" alt="" loading="lazy" (error)="onCoverError(d.course.id)" />
+                } @else {
+                  {{ initials(d.course.title) }}
+                }
+              </span>
               <div class="due-main">
                 <span class="due-title">{{ d.course.title }}</span>
                 <div class="due-prog">
@@ -197,7 +212,13 @@
         <div class="cards enrolled">
           @for (r of recentlyEnrolled(); track r.enrolment_id) {
             <a class="en-card" [routerLink]="['/courses', r.enrolment_id]">
-              <span class="tile" [class]="'grad-' + gradient(r.course.id)">{{ initials(r.course.title) }}</span>
+              <span class="tile" [class]="'grad-' + gradient(r.course.id)">
+                @if (coverOk(r.course)) {
+                  <img class="card-cover-img" [src]="r.course.cover_image_url!" alt="" loading="lazy" (error)="onCoverError(r.course.id)" />
+                } @else {
+                  {{ initials(r.course.title) }}
+                }
+              </span>
               <div class="en-main">
                 @if (mc(r.enrolment_id)?.course?.category; as cat) {
                   <span class="en-cat">{{ cat.name }}</span>
@@ -217,18 +238,18 @@
       <section class="sec">
         <div class="sec-head">
           <h2>Recently completed <span class="sec-count">{{ completedCount() }} total</span></h2>
-          <a class="see-all" routerLink="/courses">See all →</a>
+          <a class="see-all" routerLink="/courses" [queryParams]="{ filter: 'completed' }">See all →</a>
         </div>
         <div class="done-grid">
           @for (d of completed(); track d.enrolment_id) {
-            <div class="done-row">
+            <a class="done-row" [routerLink]="['/courses', d.enrolment_id, 'complete']">
               <span class="done-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12" /></svg></span>
               <div class="done-main">
                 <span class="done-title">{{ d.course.title }}</span>
                 <span class="done-meta">Completed {{ d.completed_at | relativeTime }}</span>
               </div>
-              <a class="review-btn" [routerLink]="['/courses', d.enrolment_id]">Review</a>
-            </div>
+              <span class="review-btn">Review</span>
+            </a>
           }
         </div>
       </section>

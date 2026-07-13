@@ -1,6 +1,7 @@
 // src/app/features/learn/notifications/notifications-bell.component.ts
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { AuthService } from '../../../core/auth/auth.service';
 import { LearnerApiClient } from '../data/learner-api.client';
 import type { Notification } from '../models/learner.models';
 import { RelativeTimePipe } from '../shared/pipes/relative-time.pipe';
@@ -36,7 +37,12 @@ import { RelativeTimePipe } from '../shared/pipes/relative-time.pipe';
         <div class="nb-panel" role="dialog" aria-label="Notifications">
           <div class="nb-head">
             <span class="nb-title">Notifications</span>
-            @if (unread() > 0) { <button type="button" class="nb-markall" (click)="markAll()">Mark all read</button> }
+            <span class="nb-head-actions">
+              @if (unread() > 0) { <button type="button" class="nb-markall" (click)="markAll()">Mark all read</button> }
+              <button type="button" class="nb-close" (click)="close()" aria-label="Close notifications">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+              </button>
+            </span>
           </div>
 
           <div class="nb-list">
@@ -63,6 +69,27 @@ import { RelativeTimePipe } from '../shared/pipes/relative-time.pipe';
           </div>
         </div>
       }
+
+      @if (selected(); as n) {
+        <div class="nb-modal-backdrop" (click)="closeDetail()"></div>
+        <div class="nb-modal" role="dialog" aria-modal="true" aria-label="Notification detail">
+          <div class="nb-modal-head">
+            <span class="nb-modal-ico" [class]="'accent-' + accent(n)">{{ glyph(n) }}</span>
+            <button type="button" class="nb-modal-close" (click)="closeDetail()" aria-label="Close">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+            </button>
+          </div>
+          <h3 class="nb-modal-title">{{ n.title }}</h3>
+          <span class="nb-modal-time">{{ n.created_at | relativeTime }}</span>
+          <p class="nb-modal-body">{{ n.body }}</p>
+          <div class="nb-modal-actions">
+            <button type="button" class="nb-modal-btn nb-modal-btn--ghost" (click)="closeDetail()">Close</button>
+            @if (n.action_url) {
+              <button type="button" class="nb-modal-btn nb-modal-btn--primary" (click)="goToAction(n)">{{ actionLabel(n) }}</button>
+            }
+          </div>
+        </div>
+      }
     </div>
   `,
   styleUrl: './notifications-bell.component.scss',
@@ -70,13 +97,22 @@ import { RelativeTimePipe } from '../shared/pipes/relative-time.pipe';
 export class NotificationsBellComponent {
   private readonly api = inject(LearnerApiClient);
   private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
 
   protected readonly open = signal(false);
   protected readonly loading = signal(false);
   protected readonly items = signal<Notification[]>([]);
-  protected readonly unread = computed(() => this.items().filter((n) => !n.is_read).length);
-
-  private fetched = false;
+  /** The notification whose detail modal is open (null = closed). */
+  protected readonly selected = signal<Notification | null>(null);
+  private readonly fetched = signal(false);
+  /** Badge count: the fetched list once loaded, else seed from /me's
+   *  unreadNotificationCount so a suspicious-login badge still shows when the
+   *  notifications list is empty/absent (M1-LU-043). */
+  protected readonly unread = computed(() =>
+    this.fetched()
+      ? this.items().filter((n) => !n.is_read).length
+      : this.auth.unreadNotificationCount(),
+  );
 
   constructor() {
     void this.fetch();
@@ -87,7 +123,7 @@ export class NotificationsBellComponent {
     try {
       const res = await this.api.getNotifications();
       this.items.set(res.data);
-      this.fetched = true;
+      this.fetched.set(true);
     } catch {
       // keep whatever we have; badge stays at last known value
     } finally {
@@ -98,7 +134,7 @@ export class NotificationsBellComponent {
   protected toggle(): void {
     const next = !this.open();
     this.open.set(next);
-    if (next && !this.fetched) void this.fetch();
+    if (next && !this.fetched()) void this.fetch();
   }
   protected close(): void { this.open.set(false); }
 
@@ -107,15 +143,46 @@ export class NotificationsBellComponent {
     try { await this.api.markAllNotificationsRead(); } catch { /* optimistic */ }
   }
 
-  protected async onClick(n: Notification): Promise<void> {
+  protected onClick(n: Notification): void {
     if (!n.is_read) {
       this.items.update((list) => list.map((x) => (x.id === n.id ? { ...x, is_read: true } : x)));
       this.api.markNotificationRead(n.id).catch(() => {});
     }
-    this.close();
+    // Open the detail modal instead of navigating away immediately; the list panel
+    // closes so the modal owns focus (and the mobile left-drawer slides away).
+    this.open.set(false);
+    this.selected.set({ ...n, is_read: true });
+  }
+
+  protected closeDetail(): void {
+    this.selected.set(null);
+  }
+
+  /** Detail-modal primary CTA: navigate to the notification's target, then close. */
+  protected goToAction(n: Notification): void {
+    this.selected.set(null);
     if (n.action_url) {
       const path = n.action_url.replace(/^https?:\/\/[^/]+/, '');
       void this.router.navigateByUrl(path);
+    }
+  }
+
+  /** Contextual label for the detail-modal CTA, derived from the event type. */
+  protected actionLabel(n: Notification): string {
+    switch (n.event_key) {
+      case 'course_completed':
+      case 'quiz_passed':
+        return 'View course';
+      case 'overdue':
+      case 'due_today':
+      case 'due_in_2_days':
+      case 'due_in_7_days':
+        return 'Resume course';
+      case 'enrolment_created':
+      case 're_enrolled':
+        return 'Start course';
+      default:
+        return 'View details';
     }
   }
 

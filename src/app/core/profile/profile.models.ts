@@ -28,7 +28,7 @@ export interface ChangePasswordResult {
 }
 
 const ROLE_LABELS: Record<string, string> = {
-  tenant_admin: 'Admin',
+  tenant_admin: 'Tenant Admin',
   instructor: 'Instructor',
   learner: 'Learner',
 };

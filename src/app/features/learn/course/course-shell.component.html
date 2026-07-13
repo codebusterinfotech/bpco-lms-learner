@@ -144,7 +144,13 @@
       </a>
 
       <div class="m-hero">
-        <span class="m-tile" [class]="'grad-' + gradient(c.id)">{{ initials(c.title) }}</span>
+        <span class="m-tile" [class]="'grad-' + gradient(c.id)">
+          @if (coverOk(c)) {
+            <img class="card-cover-img" [src]="c.cover_image_url!" alt="" loading="lazy" (error)="onCoverError(c.id)" />
+          } @else {
+            {{ initials(c.title) }}
+          }
+        </span>
         <div class="m-hero-info">
           @if (c.category?.name; as cat) { <span class="m-cat">{{ cat }}</span> }
           <h1 class="m-hero-title">{{ c.title }}</h1>

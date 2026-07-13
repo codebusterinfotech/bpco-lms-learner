@@ -32,8 +32,9 @@ test.describe('M4 · Library home', () => {
       page.getByRole('link', { name: /Data Privacy & DPDPA Fundamentals/ }).first(),
     ).toBeVisible();
 
+    // "See all" now deep-links to My Courses with the matching status filter.
     await page.getByRole('link', { name: 'See all →' }).first().click();
-    await expect(page).toHaveURL(`${TENANT}/courses`);
+    await expect(page).toHaveURL(/\/courses\?filter=active/);
     await expect(page.getByRole('heading', { name: 'My Courses' })).toBeVisible();
   });
 });
@@ -63,6 +64,35 @@ test.describe('M4 · Lesson viewers', () => {
     await expect(page.getByText('Data Fiduciary', { exact: false }).first()).toBeVisible();
   });
 
+  test('pdf lesson renders continuous pages and scrolling advances the pager', async ({ page }) => {
+    await loginTenant(page);
+    await page.goto(lessonUrl(L.pdf));
+
+    // Continuous mode is the default: one wrapper+canvas per page (mock sample = 3 pages).
+    const pages = page.locator('.pdf-doc--cont');
+    await expect(pages).toHaveCount(3);
+    // The first page paints for real — pdf.js gives the canvas non-zero pixel dimensions.
+    await expect
+      .poll(() =>
+        page
+          .locator('.pdf-doc--cont canvas')
+          .first()
+          .evaluate((c) => (c as HTMLCanvasElement).width),
+      )
+      .toBeGreaterThan(0);
+    await expect(page.locator('.pdf-pager__pill')).toContainText('Page 1 of 3');
+
+    // Scrolling to the end advances the current-page indicator to the last page
+    // (drives engagement = max_page/pages → 100 for completion).
+    await page.locator('.pdf-scroll').evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+    await expect(page.locator('.pdf-pager__pill')).toContainText('Page 3 of 3');
+
+    // The single-page toggle collapses the stack to one shared canvas.
+    await page.getByRole('button', { name: 'Single page' }).click();
+    await expect(page.locator('.pdf-doc--cont')).toHaveCount(0);
+    await expect(page.locator('.pdf-doc:not(.pdf-doc--cont) canvas')).toBeVisible();
+  });
+
   test('locked lesson shows the lock hero and prerequisites', async ({ page }) => {
     await loginTenant(page);
     await page.goto(lessonUrl(L.locked));
@@ -70,27 +100,29 @@ test.describe('M4 · Lesson viewers', () => {
     await expect(page.getByText('Prerequisites', { exact: false })).toBeVisible();
   });
 
-  test('external link gate: open resource unlocks the confirm → mark complete', async ({
+  test('external link: opening the resource auto-reviews + auto-completes the lesson', async ({
     page,
     context,
   }) => {
     await loginTenant(page);
     await page.goto(lessonUrl(L.link));
 
-    const confirm = page.getByRole('checkbox');
-    await expect(confirm).toBeDisabled();
+    // Fresh state shows the open CTA, whose label is the API-supplied link_title
+    // (product request: the button text comes from the API, not a generic string).
+    const open = page.locator('a.ext-open');
+    await expect(open).toBeVisible();
+    await expect(open).toContainText('MeitY — Data Protection resources');
 
     // The "Open resource" anchor is target=_blank — capture the popup so it can't leak.
-    const [popup] = await Promise.all([
-      context.waitForEvent('page'),
-      page.getByRole('link', { name: /Open resource/ }).click(),
-    ]);
+    const [popup] = await Promise.all([context.waitForEvent('page'), open.click()]);
     await popup.close();
 
-    await expect(confirm).toBeEnabled();
-    await confirm.check();
-    // The mark-complete button sets an aria-label per state, so target it by class.
-    await expect(page.locator('button.mc')).toBeEnabled();
+    // Opening auto-reviews (green "Opened at …" strip + reviewed row) …
+    await expect(page.locator('.ext-opened__text')).toBeVisible();
+    await expect(page.locator('.ext-reviewed')).toBeVisible();
+    // … and auto-marks the lesson complete (mark-complete button reaches its
+    // completed state; it exposes state via aria-label).
+    await expect(page.locator('button.mc')).toHaveAttribute('aria-label', /completed/i);
   });
 });
 
