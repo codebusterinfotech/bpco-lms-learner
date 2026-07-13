@@ -312,6 +312,18 @@ export class LessonComponent {
       case 'video': return this.videoContent()?.min_watch_percent ?? null;
       case 'audio': return this.audioContent()?.min_listen_percent ?? null;
       case 'youtube': return this.youtubeContent()?.min_watch_percent ?? null;
+      case 'pdf': {
+        // min_pages_read (page count) → percent of the document.
+        const p = this.pdfContent();
+        const pages = p?.page_count ?? 0;
+        return p?.min_pages_read != null && pages > 0 ? (p.min_pages_read / pages) * 100 : null;
+      }
+      case 'gallery': {
+        // min_images_viewed (image count) → percent of the gallery.
+        const g = this.galleryContent();
+        const total = g?.image_count ?? g?.images?.length ?? 0;
+        return g?.min_images_viewed != null && total > 0 ? (g.min_images_viewed / total) * 100 : null;
+      }
       default: return null;
     }
   });
