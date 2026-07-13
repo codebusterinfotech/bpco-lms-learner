@@ -2,7 +2,7 @@
 
   <!-- Page head: back to library + heading -->
   <div class="page-head">
-    <a class="back-btn" routerLink="/certificates" title="Back to Certificates" aria-label="Back to Certificates">
+    <a class="back-btn" routerLink="/profile/certificates" title="Back to Certificates" aria-label="Back to Certificates">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
     </a>
     <h1>Certificate details</h1>
@@ -36,7 +36,7 @@
       </span>
       <h2 class="cd-empty-title">This certificate isn't available</h2>
       <p class="cd-empty-copy">We couldn't find this certificate. It may have been removed, or the link may be out of date.</p>
-      <a class="cd-empty-link" routerLink="/certificates">‹ Back to certificates</a>
+      <a class="cd-empty-link" routerLink="/profile/certificates">‹ Back to certificates</a>
     </div>
 
   } @else if (cert(); as c) {

@@ -54,7 +54,7 @@ type IntroState = 'fresh' | 'retry' | 'locked' | 'passed';
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="12 2 15 8 22 9 17 14 18 21 12 18 6 21 7 14 2 9 9 8 12 2" /></svg>
               </span>
               <span class="qi-val">{{ q.pass_mark_percent }}%</span>
-              <span class="qi-label">Pass mark</span>
+              <span class="qi-label">Passing score</span>
             </div>
             <div class="qi-stat">
               <span class="qi-stat-icon" aria-hidden="true">
@@ -200,7 +200,7 @@ type IntroState = 'fresh' | 'retry' | 'locked' | 'passed';
         <div class="qi-rules">
           <div class="qi-rules-h">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="9" y1="13" x2="15" y2="13" /><line x1="9" y1="17" x2="15" y2="17" /></svg>
-            Rules &amp; guidelines
+            Rules and guidelines
           </div>
           <ul class="qi-rules-list">
             @for (rule of rules(); track rule) {
@@ -309,6 +309,10 @@ export class QuizIntroViewerComponent {
   readonly lessonId = input.required<string>();
   /** Enrolment access ended (cancelled/expired) → quiz start disabled, read-only. */
   readonly readOnly = input(false);
+  /** Whether the owning lesson is marked complete (backend truth). Quiz lessons
+   *  complete automatically on a passing attempt (completion_method 'quiz_pass');
+   *  this drives the "lesson complete" confirmation on the passed intro. */
+  readonly completed = input(false);
 
   /** Attempt-history enrichment. `null` = not-yet-loaded / unavailable → QuizMeta-only view. */
   private readonly historyItems = signal<AttemptHistoryItem[]>([]);
@@ -341,9 +345,28 @@ export class QuizIntroViewerComponent {
   protected readonly introState = computed<IntroState>(() => {
     const q = this.content();
     if (q.attempts_used === 0) return 'fresh';
-    if (q.last_attempt_passed === true) return 'passed';
+    if (this.hasPassed()) return 'passed';
     if (q.max_attempts != null && q.attempts_used >= q.max_attempts) return 'locked';
     return 'retry';
+  });
+
+  /**
+   * Best-score-counts pass detection. A quiz is passed once ANY attempt meets the
+   * pass mark — NOT merely the most recent one. `last_attempt_passed` reflects only
+   * the latest attempt, so a 100% early attempt followed by a lower retake would
+   * wrongly read as "did not pass" and, once attempts are exhausted, fall through to
+   * the `locked` "did not meet threshold" banner. Prefer the summary's authoritative
+   * `passed_count`, then the last-attempt flag, then any passed history row, then the
+   * best score vs the pass mark.
+   */
+  protected readonly hasPassed = computed<boolean>(() => {
+    const q = this.content();
+    const s = this.summary();
+    if (s && s.passed_count > 0) return true;
+    if (q.last_attempt_passed === true) return true;
+    if (this.historyItems().some((a) => a.passed === true)) return true;
+    const best = this.bestScore();
+    return best != null && best >= q.pass_mark_percent;
   });
 
   protected readonly quizLink = computed(() => [
@@ -465,7 +488,10 @@ export class QuizIntroViewerComponent {
             : rem > 0
               ? `${rem} retake${rem === 1 ? '' : 's'} remaining if you want to improve your best score.`
               : 'No retakes remaining.';
-        return `${head} ${tail}`;
+        // Passing auto-completes the lesson (completion_method 'quiz_pass'); confirm
+        // it when the backend has recorded completion.
+        const done = this.completed() ? ' This lesson is complete.' : '';
+        return `${head} ${tail}${done}`;
       }
     }
   });
@@ -508,6 +534,13 @@ export class QuizIntroViewerComponent {
 
     if (q.time_limit_minutes) {
       lines.push(`The ${q.time_limit_minutes}-minute timer runs continuously once you start and can't be paused.`);
+    }
+
+    lines.push('You can change your answers and move back to earlier questions during an attempt.');
+    lines.push("Once you submit, that attempt is locked and can't be changed.");
+
+    if (q.time_limit_minutes) {
+      lines.push('If the timer runs out, your answers are submitted automatically with whatever you have selected.');
     }
 
     lines.push('Your answers autosave as you go.');

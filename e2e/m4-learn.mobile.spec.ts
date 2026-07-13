@@ -33,6 +33,28 @@ test.describe('M4 mobile · Immersive lesson chrome', () => {
     await expect(page.getByText('Data Principal Rights').first()).toBeVisible();
   });
 
+  test('toggling a module only collapses it; picking a lesson closes the drawer', async ({ page }) => {
+    await loginTenant(page);
+    await page.goto(lessonUrl('les-6'));
+
+    await page.getByRole('button', { name: 'Open curriculum' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Course curriculum' });
+    await expect(drawer).toBeVisible();
+
+    // Regression: the drawer body used to close on ANY click, so tapping a module
+    // header's collapse chevron dismissed the whole sheet. It must only toggle the
+    // module — the drawer stays open.
+    const modHead = drawer.locator('.mod-head').nth(1);
+    await modHead.click(); // expand a second module
+    await expect(drawer).toBeVisible();
+    await modHead.click(); // collapse it again
+    await expect(drawer).toBeVisible();
+
+    // Picking an actual lesson navigates and closes the drawer.
+    await drawer.locator('a.lrow').first().click();
+    await expect(drawer).toBeHidden();
+  });
+
   test('the info button opens the Overview bottom-sheet', async ({ page }) => {
     await loginTenant(page);
     await page.goto(lessonUrl('les-6'));

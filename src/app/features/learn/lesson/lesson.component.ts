@@ -1,8 +1,10 @@
 // src/app/features/learn/lesson/lesson.component.ts
+import { HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { MessageService } from 'primeng/api';
 import { LearnerApiClient } from '../data/learner-api.client';
 import type {
   CompleteResponse,
@@ -70,6 +72,7 @@ export class LessonComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(MessageService);
 
   /** Pending mid-course auto-advance to the next lesson (see markComplete). Held
    *  so it can be cancelled on destroy / manual advance / a superseding load. */
@@ -209,10 +212,27 @@ export class LessonComponent {
   protected readonly isGalleryStage = computed(
     () => this.contentType() === 'gallery' && !!this.galleryContent(),
   );
+  /** External-link mobile stage: a slate backdrop with a centred compact card (M09),
+   *  not the padded scroll surface. */
+  protected readonly isLinkStage = computed(
+    () => this.contentType() === 'external_link' && !!this.externalContent(),
+  );
+  /** Audio mobile stage: the purple identity gradient goes edge-to-edge and the
+   *  viewer fills + centres the player (no padded cream surface / dead space). */
+  protected readonly isAudioStage = computed(
+    () => this.contentType() === 'audio' && !!this.audioContent(),
+  );
+  /** Text rides the padded (block, overflow-y:auto) stage — a bounded scroll
+   *  container — so the immersive reading card fills it and the prose scrolls
+   *  internally. (A flex stage would let the tall prose push the stage past the
+   *  viewport and shove the footer off-screen.) The immersive card itself goes
+   *  edge-to-edge white, covering the padded cream surface, so no gap remains. */
   protected readonly isPaddedStage = computed(() => {
     if (this.isLocked()) return true;
     const ct = this.contentType();
-    if (ct === 'text' || ct === 'pdf' || ct === 'external_link' || ct === 'quiz' || ct === 'audio') return true;
+    if (ct === 'text' || ct === 'pdf' || ct === 'quiz') return true;
+    if (ct === 'audio' && !this.audioContent()) return true; // unavailable placeholder
+    if (ct === 'external_link' && !this.externalContent()) return true; // unavailable placeholder
     if (ct === 'video' && !this.videoContent()) return true;
     if (ct === 'gallery' && !this.galleryContent()) return true;
     if (ct === 'youtube' && !this.youtubeContent()) return true;
@@ -239,7 +259,11 @@ export class LessonComponent {
     const ct = this.contentType();
     if (!ct) return '';
     const verb =
-      ct === 'audio' ? 'Listened to' : ct === 'text' ? 'Read' : ct === 'pdf' || ct === 'gallery' ? 'Viewed' : 'Watched';
+      ct === 'audio' ? 'Listened to'
+      : ct === 'text' ? 'Read'
+      : ct === 'pdf' || ct === 'gallery' ? 'Viewed'
+      : ct === 'external_link' ? 'Reviewed'
+      : 'Watched';
     const pct = this.completed() ? 100 : this.engagementPercent();
     return `${verb} ${pct}% of this lesson`;
   });
@@ -349,11 +373,27 @@ export class LessonComponent {
     this.engagementPercent.update((cur) => Math.max(cur, Math.min(100, Math.round(pct))));
   }
   protected onPositionSave(body: PositionSaveBody): void {
-    void this.api.savePosition(this.enrolmentId(), this.lessonId(), body).catch(() => {});
+    void this.api.savePosition(this.enrolmentId(), this.lessonId(), body).catch((e) => {
+      // Position saves fire on a cadence for time-based viewers, so a blanket toast
+      // would spam. Surface only the external-link open/confirm 422 (the learner
+      // took a deliberate action that the server couldn't record/validate).
+      const isLinkSave = 'link_opened_at' in body || 'link_confirmed' in body;
+      if (isLinkSave && e instanceof HttpErrorResponse && e.status === 422) {
+        this.toast.add({
+          severity: 'warn',
+          summary: "We couldn't record your progress for this link. Please try again.",
+          life: 5000,
+        });
+      }
+    });
   }
 
-  protected async markComplete(): Promise<void> {
+  /** @param opts.advance when false (auto-complete on external-link open), stay on
+   *  the just-completed lesson — don't whisk the learner away while they're reading
+   *  the resource in the other tab. Defaults to true (normal button behaviour). */
+  protected async markComplete(opts?: { advance?: boolean }): Promise<void> {
     if (this.accessEnded() || this.markState() !== 'ready' || this.marking()) return;
+    const advance = opts?.advance !== false;
     this.marking.set(true);
     try {
       const res: CompleteResponse = await this.api.markComplete(this.enrolmentId(), this.lessonId(), {
@@ -365,7 +405,9 @@ export class LessonComponent {
       // Refresh the curriculum tree so the sidebar reflects the new completion
       // (checkmark + progress count) and any lessons this just unlocked (drip).
       void this.api.getCourse(this.enrolmentId()).then((c) => this.course.set(c)).catch(() => {});
-      if (res.course_completed) {
+      if (!advance) {
+        // Auto-complete on link-open: leave the learner on the completed lesson.
+      } else if (res.course_completed) {
         // Final required lesson: route to the course completion celebration.
         setTimeout(() => void this.router.navigate(['/courses', this.enrolmentId(), 'complete']), 900);
       } else if (res.next_lesson_id) {
@@ -377,11 +419,31 @@ export class LessonComponent {
           this.goTo(next);
         }, 800);
       }
-    } catch {
-      // leave button in ready state; a toast layer would surface the error
+    } catch (e) {
+      const code = (e as HttpErrorResponse)?.error?.error as string | undefined;
+      if (code === 'enrolment_not_active') {
+        this.toast.add({ severity: 'error', summary: 'This course is no longer active. Contact your admin.', life: 5000 });
+        void this.router.navigate(['/courses']);
+      } else if (code === 'lesson_locked') {
+        // Drip re-locked this lesson server-side — refetch so the locked viewer shows.
+        this.toast.add({ severity: 'warn', summary: 'This lesson is locked.', life: 5000 });
+        void this.load(this.enrolmentId(), this.lessonId());
+      } else {
+        this.toast.add({ severity: 'error', summary: "We couldn't mark this lesson complete. Please try again.", life: 5000 });
+      }
+      // Otherwise the button stays in its ready state so the learner can retry.
     } finally {
       this.marking.set(false);
     }
+  }
+
+  /** The external-link viewer opened the resource → auto-mark the lesson complete
+   *  (engagement was just set to 100 synchronously, so markState is 'ready').
+   *  advance:false keeps the learner on this lesson instead of navigating away
+   *  while they read the link in the new tab. No-ops if already completed. */
+  protected onAutoComplete(): void {
+    if (this.completed() || this.markState() !== 'ready') return;
+    void this.markComplete({ advance: false });
   }
 
   /** Action-bar Mark Complete click. Pre-completion this marks the lesson
@@ -403,8 +465,30 @@ export class LessonComponent {
   protected readonly infoOpen = signal(false);
   protected openDrawer(): void { this.drawerOpen.set(true); }
   protected closeDrawer(): void { this.drawerOpen.set(false); }
-  protected openInfo(): void { this.infoOpen.set(true); }
-  protected closeInfo(): void { this.infoOpen.set(false); }
+
+  /** The ⓘ button that opened the info sheet, so focus returns to it on close. */
+  private infoTrigger: HTMLElement | null = null;
+  private infoTouchStartY = 0;
+  protected openInfo(ev?: Event): void {
+    const t = ev?.currentTarget;
+    this.infoTrigger = t instanceof HTMLElement ? t : null;
+    this.infoOpen.set(true);
+  }
+  protected closeInfo(): void {
+    this.infoOpen.set(false);
+    const t = this.infoTrigger;
+    this.infoTrigger = null;
+    // Return focus to the ⓘ trigger after the sheet leaves the DOM (a11y).
+    if (t) setTimeout(() => t.focus());
+  }
+  /** Swipe-down-to-close on the sheet grip: close if dragged down > ~60px. */
+  protected onInfoTouchStart(e: TouchEvent): void {
+    this.infoTouchStartY = e.touches[0]?.clientY ?? 0;
+  }
+  protected onInfoTouchEnd(e: TouchEvent): void {
+    const endY = e.changedTouches[0]?.clientY ?? 0;
+    if (endY - this.infoTouchStartY > 60) this.closeInfo();
+  }
 }
 
 /** Seed the engagement bar from saved progress so a returning learner isn't at 0%. */

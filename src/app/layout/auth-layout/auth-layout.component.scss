@@ -50,10 +50,12 @@
   color: var(--color-text-light);
 
   a {
-    color: var(--color-text-muted);
+    // Mockup spec: footer Privacy/Terms links are brand-orange (.page-footer a
+    // { color: var(--color-primary) }), not muted grey.
+    color: var(--color-primary);
 
     &:hover {
-      color: var(--color-text);
+      color: var(--color-primary-hover);
     }
   }
 }

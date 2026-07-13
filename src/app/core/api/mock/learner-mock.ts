@@ -69,6 +69,7 @@ export function matchLearner(
   method: string,
   body: unknown,
   params: URLSearchParams,
+  userId?: string,
 ): Observable<HttpResponse<unknown>> | null {
   if (!path.startsWith('/learner/')) return null;
 
@@ -83,7 +84,7 @@ export function matchLearner(
 
   // --- §6 Notifications (before the generic /courses matchers) ---------------
   if (path === '/learner/notifications' && method === 'GET') {
-    return respond(buildNotifications(params));
+    return respond(buildNotifications(params, userId));
   }
   if (path === '/learner/notifications/mark-all-read' && method === 'POST') {
     return respond(markAllNotificationsRead());

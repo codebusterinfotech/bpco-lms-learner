@@ -32,7 +32,7 @@
         }
         @case ('audio') {
           @if (audioContent(); as x) {
-            <app-audio-viewer [content]="x" [progress]="unlocked()!.progress" [title]="m.title" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
+            <app-audio-viewer [content]="x" [progress]="unlocked()!.progress" [title]="m.title" [immersive]="isMobile()" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
           } @else { <ng-container [ngTemplateOutlet]="unavailable" /> }
         }
         @case ('pdf') {
@@ -42,7 +42,7 @@
         }
         @case ('text') {
           @if (textContent(); as x) {
-            <app-text-viewer [content]="x" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
+            <app-text-viewer [content]="x" [immersive]="isMobile()" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
           } @else { <ng-container [ngTemplateOutlet]="unavailable" /> }
         }
         @case ('gallery') {
@@ -57,12 +57,12 @@
         }
         @case ('external_link') {
           @if (externalContent(); as x) {
-            <app-external-link-viewer [content]="x" [progress]="unlocked()!.progress" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
+            <app-external-link-viewer [content]="x" [progress]="unlocked()!.progress" [completed]="completed()" [immersive]="isMobile()" [description]="m.description ?? ''" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" (autoComplete)="onAutoComplete()" />
           } @else { <ng-container [ngTemplateOutlet]="unavailable" /> }
         }
         @case ('quiz') {
           @if (quizContent(); as x) {
-            <app-quiz-intro-viewer [content]="x" [enrolmentId]="enrolmentId()" [lessonId]="lessonId()" [readOnly]="accessEnded()" />
+            <app-quiz-intro-viewer [content]="x" [enrolmentId]="enrolmentId()" [lessonId]="lessonId()" [readOnly]="accessEnded()" [completed]="completed()" />
           } @else { <ng-container [ngTemplateOutlet]="unavailable" /> }
         }
       }
@@ -82,7 +82,7 @@
         </button>
       </header>
 
-      <div class="lm-stage" [class.lm-stage--pad]="isPaddedStage()" [class.lm-stage--gallery]="isGalleryStage()">
+      <div class="lm-stage" [class.lm-stage--pad]="isPaddedStage()" [class.lm-stage--gallery]="isGalleryStage()" [class.lm-stage--link]="isLinkStage()" [class.lm-stage--audio]="isAudioStage()">
         <ng-container [ngTemplateOutlet]="stage" />
       </div>
 
@@ -92,7 +92,7 @@
           <div class="lm-info-row">
             <span class="lm-info-title">{{ m.title }}</span>
             <span class="lm-eng" [class.lm-eng--done]="completed()">{{ completed() ? 'Done' : engagementPercent() + '%' }}</span>
-            <button type="button" class="lm-info-btn" (click)="openInfo()" aria-label="Lesson info">
+            <button type="button" class="lm-info-btn" (click)="openInfo($event)" aria-label="Lesson info">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
             </button>
           </div>
@@ -313,8 +313,16 @@
         </button>
       </div>
       <div class="ov-drawer-prog"><span [style.width.%]="progressPercent()"></span></div>
-      <div class="ov-drawer-body" (click)="closeDrawer()">
-        <app-curriculum-tree [modules]="modules()" [enrolmentId]="enrolmentId()" [currentLessonId]="lessonId()" />
+      <!-- Close on lesson pick only (backdrop + X close it too). A blanket body
+           click-to-close would also fire on the module-collapse chevron. -->
+      <div class="ov-drawer-body">
+        <app-curriculum-tree
+          [modules]="modules()"
+          [enrolmentId]="enrolmentId()"
+          [currentLessonId]="lessonId()"
+          variant="drawer"
+          (lessonPicked)="closeDrawer()"
+        />
       </div>
     </div>
   }
@@ -322,7 +330,7 @@
   @if (infoOpen()) {
     <div class="ov-backdrop" (click)="closeInfo()"></div>
     <div class="ov-sheet" role="dialog" aria-label="Lesson details">
-      <div class="ov-sheet-grip"></div>
+      <div class="ov-sheet-grip" (touchstart)="onInfoTouchStart($event)" (touchend)="onInfoTouchEnd($event)"></div>
       <div class="ov-sheet-head">
         <app-content-pill [type]="contentType()!" />
         <button type="button" class="ov-close" (click)="closeInfo()" aria-label="Close">

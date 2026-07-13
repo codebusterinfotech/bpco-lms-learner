@@ -1,5 +1,5 @@
 // src/app/features/profile/profile.component.ts
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -51,6 +51,25 @@ interface ValidationErrorBody extends ApiErrorBody {
       <h1 class="lp-h1">My Profile</h1>
 
       @if (user(); as u) {
+        <!-- My content — the certificate library lives under My Profile now (mockup
+             IA). This is also the only cert entry point on mobile, where the topbar
+             and bottom nav carry no Certificates tab. Placed above the profile card. -->
+        <nav class="lp-content" aria-label="My content">
+          <div class="lp-content__title">My content</div>
+          <a class="lp-content__row" routerLink="/profile/certificates">
+            <span class="lp-content__ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6" /><path d="M8.2 13.6 7 22l5-2.8L17 22l-1.2-8.4" /></svg>
+            </span>
+            <span class="lp-content__main">
+              <span class="lp-content__label">Certificates</span>
+              <span class="lp-content__sub">View and download the certificates you've earned</span>
+            </span>
+            <span class="lp-content__chevron" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+            </span>
+          </a>
+        </nav>
+
         <form [formGroup]="form" (ngSubmit)="onSave()">
           <div class="card">
             <!-- About you (editable) -->
@@ -254,6 +273,11 @@ interface ValidationErrorBody extends ApiErrorBody {
         <button type="button" class="btn-secondary pw-signout-mobile" (click)="onSignOut()">
           Sign out
         </button>
+      } @else if (loadError()) {
+        <div class="lp-error">
+          <p>We couldn't load your profile right now.</p>
+          <button type="button" class="btn-secondary" (click)="retryLoad()">Try again</button>
+        </div>
       } @else {
         <div class="profile-skeleton" aria-busy="true" aria-hidden="true"></div>
       }
@@ -295,6 +319,87 @@ interface ValidationErrorBody extends ApiErrorBody {
         50% {
           opacity: 0.55;
         }
+      }
+
+      /* Failed initial load — retry box in place of the skeleton. */
+      .lp-error {
+        text-align: center;
+        padding: var(--space-10) var(--space-4);
+        color: var(--color-text-muted);
+      }
+      .lp-error p {
+        margin-bottom: var(--space-4);
+      }
+      .lp-error .btn-secondary {
+        width: auto;
+      }
+
+      /* My content — drill-down list under the profile card (certificate library). */
+      .lp-content {
+        margin-top: var(--space-6);
+        background: var(--color-surface, #fff);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        overflow: hidden;
+      }
+      .lp-content__title {
+        padding: var(--space-4) var(--space-5) var(--space-2);
+        font-size: var(--text-sm);
+        font-weight: var(--weight-semibold);
+        color: var(--color-text-light);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+      .lp-content__row {
+        display: flex;
+        align-items: center;
+        gap: var(--space-3);
+        padding: var(--space-4) var(--space-5);
+        border-top: 1px solid var(--color-border);
+        color: var(--color-text);
+        text-decoration: none;
+      }
+      .lp-content__row:hover {
+        background: var(--color-surface-alt);
+      }
+      .lp-content__ico {
+        display: inline-flex;
+        width: 38px;
+        height: 38px;
+        flex: 0 0 auto;
+        align-items: center;
+        justify-content: center;
+        border-radius: var(--radius-md);
+        background: color-mix(in srgb, var(--color-tenant-brand) 12%, #fff);
+        color: var(--color-tenant-brand);
+      }
+      .lp-content__ico svg {
+        width: 20px;
+        height: 20px;
+      }
+      .lp-content__main {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .lp-content__label {
+        font-size: var(--text-base);
+        font-weight: var(--weight-medium);
+      }
+      .lp-content__sub {
+        font-size: var(--text-sm);
+        color: var(--color-text-light);
+      }
+      .lp-content__chevron {
+        display: inline-flex;
+        color: var(--color-text-light);
+        flex: 0 0 auto;
+      }
+      .lp-content__chevron svg {
+        width: 16px;
+        height: 16px;
       }
 
       @media (max-width: 767px) {
@@ -363,6 +468,8 @@ export class ProfileComponent implements CanComponentDeactivate {
   /** Rendered profile; null until GET /me (or the cached /me) resolves. */
   protected readonly user = signal<MeUser | null>(null);
   protected readonly submitting = signal(false);
+  /** True when the initial GET /me fails — swaps the skeleton for a retry box. */
+  protected readonly loadError = signal(false);
 
   /** Loaded editable values, used as the diff baseline + Cancel target. */
   private readonly originalValues = signal<{ name: string; mobile: string }>({
@@ -381,16 +488,30 @@ export class ProfileComponent implements CanComponentDeactivate {
   });
 
   constructor() {
-    // Prefer the cached /me the shell already loaded; otherwise fetch fresh.
+    this.loadUser();
+  }
+
+  /** Load the profile: prefer the cached /me the shell already holds, else fetch
+   *  fresh; a failed fetch surfaces the retry box instead of a stuck skeleton. */
+  private loadUser(): void {
     const cached = this.auth.me()?.user ?? null;
     if (cached) {
       this.applyUser(cached);
-    } else {
-      this.meService
-        .get()
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe((r) => this.applyUser(r.user));
+      return;
     }
+    this.loadError.set(false);
+    this.meService
+      .get()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (r) => this.applyUser(r.user),
+        error: () => this.loadError.set(true),
+      });
+  }
+
+  /** Retry after a failed initial load. */
+  protected retryLoad(): void {
+    this.loadUser();
   }
 
   private applyUser(u: MeUser): void {
@@ -477,12 +598,16 @@ export class ProfileComponent implements CanComponentDeactivate {
         break;
       }
       case 'LEARNER_FIELD_NOT_EDITABLE':
-      case 'AUTHZ_FORBIDDEN':
         this.toast.add({
           severity: 'error',
           summary: 'This field cannot be updated by you. Contact your admin.',
           life: 4000,
         });
+        break;
+      case 'AUTHZ_FORBIDDEN':
+        // Deactivation (403) is handled globally by the error interceptor
+        // (clears the session, redirects to /login, and toasts). Don't show a
+        // local toast here or we'd swallow / duplicate that (M2-LU-135).
         break;
       default:
         this.toast.add({
@@ -495,8 +620,19 @@ export class ProfileComponent implements CanComponentDeactivate {
 
   /** Mobile-only: no user menu on the mobile topbar (README rule 24). */
   async onSignOut(): Promise<void> {
-    await this.auth.logout();
-    this.router.navigate(['/login']);
+    // Navigate FIRST so the dirty-form CanDeactivate guard can prompt before we
+    // tear down the session; only sign out once nav resolves true (M2-LU-040).
+    const ok = await this.router.navigate(['/login']);
+    if (ok) await this.auth.logout();
+  }
+
+  /** Native leave prompt on tab close/reload while the form has unsaved edits. */
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.form.dirty) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
   }
 
   canDeactivate(): boolean | Promise<boolean> {
@@ -505,7 +641,7 @@ export class ProfileComponent implements CanComponentDeactivate {
       title: 'Discard changes?',
       message: 'Your unsaved changes will be lost.',
       confirmLabel: 'Discard',
-      cancelLabel: 'Keep editing',
+      cancelLabel: 'Stay',
       severity: 'danger',
     });
   }
