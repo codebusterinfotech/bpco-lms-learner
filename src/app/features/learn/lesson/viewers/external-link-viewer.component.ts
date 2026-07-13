@@ -34,17 +34,18 @@ interface ExternalLinkContent { url: string; link_title: string }
           <div class="link-card__body">
             @if (description()) { <div class="link-card__desc">{{ description() }}</div> }
             <div class="link-card__url">{{ content().url }}</div>
-            @if (!opened()) {
-              <a class="link-card__open" [href]="content().url" target="_blank" rel="noopener noreferrer" (click)="onOpen()">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-                {{ content().link_title }}
-              </a>
-            } @else {
-              <a class="link-card__reopen" [href]="content().url" target="_blank" rel="noopener noreferrer" (click)="onOpen()">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-                Open link again
-              </a>
-            }
+            <!-- Original open button (with link_title) always shown; it also re-opens the link. -->
+            <a class="link-card__open" [href]="content().url" target="_blank" rel="noopener noreferrer" (click)="onOpen()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
+              {{ content().link_title }}
+            </a>
+            <!-- "Open link again" removed per request — the button above always shows and re-opens.
+            <a class="link-card__reopen" [href]="content().url" target="_blank" rel="noopener noreferrer" (click)="onOpen()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
+              Open link again
+            </a>
+            -->
+
           </div>
 
           @if (opened()) {
@@ -80,11 +81,12 @@ interface ExternalLinkContent { url: string; link_title: string }
             @if (description()) { <p class="ext-card__desc">{{ description() }}</p> }
             <p class="ext-card__url">{{ content().url }}</p>
 
+            <!-- Original open button (with link_title) always shown; it also re-opens the link. -->
+            <a class="ext-open" [href]="content().url" target="_blank" rel="noopener noreferrer" (click)="onOpen()">
+              {{ content().link_title }}
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
+            </a>
             @if (!opened()) {
-              <a class="ext-open" [href]="content().url" target="_blank" rel="noopener noreferrer" (click)="onOpen()">
-                {{ content().link_title }}
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-              </a>
               <p class="ext-open-hint">Opens in a new tab and marks this lesson complete.</p>
             } @else {
               <div class="ext-opened">
@@ -92,10 +94,12 @@ interface ExternalLinkContent { url: string; link_title: string }
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><polyline points="20 6 9 17 4 12" /></svg>
                 </span>
                 <span class="ext-opened__text">Opened at {{ openedTime() }} in a new tab</span>
+                <!-- "Open again" removed per request — the button above always shows and re-opens.
                 <a class="ext-reopen" [href]="content().url" target="_blank" rel="noopener noreferrer" (click)="onOpen()">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
                   Open again
                 </a>
+                -->
               </div>
               <div class="ext-reviewed">
                 <span class="ext-reviewed__tick" aria-hidden="true">
