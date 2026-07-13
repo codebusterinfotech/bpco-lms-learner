@@ -23,7 +23,7 @@ import { CertStatusBadgeComponent } from './cert-status-badge.component';
 
       <div class="cert-body">
         <div class="cert-head-row">
-          <span class="cert-title">{{ cert().course_title }}</span>
+          <span class="cert-title">Certificate - {{ cert().course_title }}</span>
           <svg class="chevron chevron--m" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
         </div>
         <div class="cert-date">{{ dateLine() }}<span class="abs">{{ absDate() }}</span></div>
