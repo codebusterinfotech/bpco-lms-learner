@@ -42,6 +42,10 @@ export class CourseShellComponent {
   /** Whether the (clamped) About text actually overflows 5 lines — gates the toggle. */
   protected readonly aboutOverflow = signal(false);
   private readonly aboutEl = viewChild<ElementRef<HTMLElement>>('aboutText');
+  /** Desktop full_description (below "Modules in this course"): 5-line clamp + Show more/less. */
+  protected readonly fullDescExpanded = signal(false);
+  protected readonly fullDescOverflow = signal(false);
+  private readonly fullDescEl = viewChild<ElementRef<HTMLElement>>('fullDescEl');
   protected readonly search = signal('');
 
   protected readonly course = computed(() => this.data()?.course ?? null);
@@ -140,6 +144,13 @@ export class CourseShellComponent {
       this.course(); // re-measure when the course/description changes
       if (!el) { this.aboutOverflow.set(false); return; }
       if (!this.aboutExpanded()) this.aboutOverflow.set(el.scrollHeight - el.clientHeight > 1);
+    });
+    // Same overflow measurement for the desktop full_description block.
+    afterRenderEffect(() => {
+      const el = this.fullDescEl()?.nativeElement;
+      this.course();
+      if (!el) { this.fullDescOverflow.set(false); return; }
+      if (!this.fullDescExpanded()) this.fullDescOverflow.set(el.scrollHeight - el.clientHeight > 1);
     });
   }
 
