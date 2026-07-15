@@ -279,7 +279,8 @@ export class QuizComponent {
    */
   private async handleStartError(err: unknown): Promise<void> {
     const e = err as HttpErrorResponse;
-    const code = e?.error?.error as string | undefined;
+    // Error envelope is flat: { statusCode, code, message, details?, requestId }.
+    const code = e?.error?.code as string | undefined;
     const details = e?.error?.details as { attempt_id?: string } | undefined;
 
     if (e?.status === 409 && code === 'already_in_progress' && details?.attempt_id) {
@@ -402,7 +403,7 @@ export class QuizComponent {
         // A server-side time-limit breach (409 time_limit_exceeded) means the attempt
         // has already expired — gate the result behind the expired interstitial instead
         // of silently dropping the save. Other errors stay swallowed (best-effort persist).
-        if (err?.status === 409 && err?.error?.error === 'time_limit_exceeded') this.onTimeExpired();
+        if (err?.status === 409 && err?.error?.code === 'time_limit_exceeded') this.onTimeExpired();
       });
   }
 

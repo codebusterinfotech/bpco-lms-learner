@@ -432,7 +432,7 @@ export class LessonComponent {
         }, 800);
       }
     } catch (e) {
-      const code = (e as HttpErrorResponse)?.error?.error as string | undefined;
+      const code = (e as HttpErrorResponse)?.error?.code as string | undefined;
       if (code === 'enrolment_not_active') {
         this.toast.add({ severity: 'error', summary: 'This course is no longer active. Contact your admin.', life: 5000 });
         void this.router.navigate(['/courses']);

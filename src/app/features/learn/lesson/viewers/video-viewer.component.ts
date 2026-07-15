@@ -67,9 +67,27 @@ export class VideoViewerComponent {
   private fallbackTimer: ReturnType<typeof setTimeout> | null = null;
   private saveThrottle = 0;
 
-  protected readonly safeUrl = computed<SafeResourceUrl>(() =>
-    this.sanitizer.bypassSecurityTrustResourceUrl(this.content().playback_url),
-  );
+  /**
+   * Bunny's embed player autoplays unless the URL says otherwise, and this iframe
+   * mounts as soon as the lesson opens — so the learner must press play themselves.
+   * The param is appended here rather than signed into `playback_url` upstream:
+   * Bunny's token covers videoId + expires only, so extra query params are safe.
+   */
+  protected readonly safeUrl = computed<SafeResourceUrl>(() => {
+    const raw = this.content().playback_url ?? '';
+    // An empty url would resolve to this app's own origin and frame the learner
+    // inside itself; blank it instead.
+    if (!raw.trim()) return this.sanitizer.bypassSecurityTrustResourceUrl('about:blank');
+    let src = raw;
+    try {
+      const u = new URL(raw, window.location.origin);
+      u.searchParams.set('autoplay', 'false');
+      src = u.toString();
+    } catch {
+      src = raw + (raw.includes('?') ? '&' : '?') + 'autoplay=false';
+    }
+    return this.sanitizer.bypassSecurityTrustResourceUrl(src);
+  });
 
   private readonly onMessage = (e: MessageEvent) => {
     let data: unknown = e.data;

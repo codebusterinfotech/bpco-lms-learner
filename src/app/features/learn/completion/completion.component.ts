@@ -109,7 +109,7 @@ export class CompletionComponent {
       // A course that isn't actually complete (a raced navigation into /complete)
       // returns 409 not_completed — send the learner back to the course shell
       // rather than showing a dead-end error screen (api-spec §9).
-      if ((e as HttpErrorResponse)?.error?.error === 'not_completed') {
+      if ((e as HttpErrorResponse)?.error?.code === 'not_completed') {
         void this.router.navigate(['/courses', eid]);
         return;
       }
