@@ -564,6 +564,7 @@ export interface CertificateListItem {
   days_until_expiry: number | null; // drives the "Expiring in {N} days" badge copy
   signatory_name: string | null;
   signatory_title: string | null;
+  verification_url?: string | null; // absolute public verify URL (env-correct); absent in mock data
 }
 
 export interface CertificatesListResponse {

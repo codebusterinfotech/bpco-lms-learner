@@ -93,6 +93,7 @@ function normalizeCertItem(raw: RawCertItem): CertificateListItem {
     days_until_expiry: days,
     signatory_name: raw.signatory_name ?? null,
     signatory_title: raw.signatory_title ?? null,
+    verification_url: raw.verification_url ?? null,
   };
 }
 

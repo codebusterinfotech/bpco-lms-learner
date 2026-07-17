@@ -168,13 +168,21 @@ export class CertDetailComponent {
     }
   }
 
-  /** Public verification page — a plain external link, no backend call. */
-  protected openVerify(certIdText: string): void {
+  /**
+   * Open the public verification page. Use the current origin so it always lands
+   * on a working page in whatever environment the learner is browsing — the verify
+   * route is cross-tenant and served on every host, so demo/dev/prod each resolve
+   * their own certs. (The old hard-coded elevityhub.com sent dev/demo learners to
+   * production, which doesn't hold their cert.) The backend's canonical
+   * verification_url — env-configured, identical to the PDF — is the fallback for
+   * any context without a browser origin.
+   */
+  protected openVerify(c: CertificateDetail): void {
     if (typeof window === 'undefined') return;
-    window.open(
-      'https://elevityhub.com/verify/' + encodeURIComponent(certIdText),
-      '_blank',
-      'noopener,noreferrer',
-    );
+    const origin = window.location.origin;
+    const url = origin
+      ? `${origin}/verify/${encodeURIComponent(c.cert_id_text)}`
+      : c.verification_url ?? '';
+    if (url) window.open(url, '_blank', 'noopener,noreferrer');
   }
 }
