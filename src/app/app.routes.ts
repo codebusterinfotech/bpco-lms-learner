@@ -173,5 +173,13 @@ export const routes: Routes = [
     ],
   },
 
+  // Public certificate verification — no auth, no shared layout (own full-page
+  // shell). Cross-tenant: a third party opens /verify/<cert id> to confirm a cert.
+  {
+    path: 'verify/:certId',
+    title: 'Verify certificate · Elevity Hub',
+    loadComponent: () => import('./features/verify/verify.component').then((m) => m.VerifyComponent),
+  },
+
   { path: '**', redirectTo: '' },
 ];

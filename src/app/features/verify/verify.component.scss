@@ -1,0 +1,75 @@
+// Public verify page — ports module-6/public/01-verify-page.html.
+// Warm stone palette + Elevity orange. Per-state emblem/badge colours come from
+// the .v--* modifier on .public-shell (never the tenant brand colour).
+:host { display: block; }
+
+.public-shell {
+  --brand: #ea580c;
+  // status colours (default = valid/green); overridden per state below
+  --fg: #059669; --bg: #ecfdf5; --bd: #a7f3d0;
+  min-height: 100vh; display: flex; flex-direction: column;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 15px; color: #1c1917; background: #fafaf9;
+}
+.public-shell.v--expiring { --fg: #d97706; --bg: #fffbeb; --bd: #fde68a; }
+.public-shell.v--expired  { --fg: #57534e; --bg: #f5f5f4; --bd: #e7e5e4; }
+.public-shell.v--revoked,
+.public-shell.v--invalid  { --fg: #dc2626; --bg: #fef2f2; --bd: #fecaca; }
+
+.public-topbar {
+  padding: 18px 32px; border-bottom: 1px solid #f5f5f4; background: #fff;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--brand); }
+.brand .wordmark { color: var(--brand); font-weight: 700; font-size: 18px; letter-spacing: -0.02em; }
+.about-link { font-size: 13px; color: #78716c; text-decoration: none; }
+.about-link:hover { color: #1c1917; }
+
+.main { flex: 1; display: flex; align-items: flex-start; justify-content: center; padding: 48px 24px 64px; }
+.verify-card {
+  background: #fff; border: 1px solid #e7e5e4; border-radius: 16px; padding: 40px 44px;
+  max-width: 640px; width: 100%; box-shadow: 0 4px 16px rgba(28, 25, 23, 0.04);
+}
+.verify-card--loading { text-align: center; color: #78716c; padding: 64px 44px; }
+
+.verify-header { text-align: center; margin-bottom: 32px; }
+.status-emblem {
+  width: 68px; height: 68px; border-radius: 50%; background: var(--bg);
+  display: inline-flex; align-items: center; justify-content: center; margin-bottom: 16px;
+}
+.status-emblem svg { width: 34px; height: 34px; color: var(--fg); }
+.verify-title { font-size: 24px; font-weight: 700; color: #1c1917; letter-spacing: -0.02em; margin-bottom: 6px; }
+.verify-subtitle { font-size: 15px; color: #57534e; max-width: 44ch; margin: 0 auto; }
+.state-note { margin-top: 10px; font-size: 13px; font-weight: 600; color: var(--fg); }
+
+.cert-id-plate { background: #f5f5f4; border-radius: 10px; padding: 14px 20px; text-align: center; margin-bottom: 28px; }
+.cert-id-plate .label { font-size: 11px; color: #78716c; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin-bottom: 4px; }
+.cert-id-plate .id { font-family: 'Roboto Mono', ui-monospace, Menlo, monospace; font-size: 17px; color: #1c1917; letter-spacing: 0.03em; font-weight: 600; word-break: break-all; }
+
+.detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 32px; margin-bottom: 28px; }
+.detail-item .d-label { font-size: 11px; color: #78716c; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; margin-bottom: 5px; }
+.detail-item .d-value { font-size: 15px; color: #1c1917; font-weight: 500; line-height: 1.4; }
+.detail-item.full { grid-column: 1 / -1; }
+
+.status-badge {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px;
+  font-size: 13px; font-weight: 600; border: 1px solid var(--bd); background: var(--bg); color: var(--fg);
+}
+.status-badge svg { width: 13px; height: 13px; }
+
+.cert-figure { margin: 0 0 28px; }
+.cert-figure img { display: block; width: 100%; border: 1px solid #e7e5e4; border-radius: 12px; box-shadow: 0 4px 14px rgba(28, 25, 23, 0.08); }
+
+.verify-footer { text-align: center; padding-top: 24px; border-top: 1px solid #f5f5f4; font-size: 13px; color: #78716c; line-height: 1.55; }
+.verify-footer p + p { margin-top: 8px; }
+
+.page-foot { padding: 20px 32px 32px; text-align: center; font-size: 12px; color: #a8a29e; }
+.page-foot a { color: #78716c; text-decoration: none; margin-left: 12px; }
+.page-foot a:hover { color: #1c1917; }
+
+@media (max-width: 640px) {
+  .verify-card { padding: 28px 20px; }
+  .detail-grid { grid-template-columns: 1fr; gap: 18px; }
+  .cert-id-plate .id { font-size: 15px; }
+}
