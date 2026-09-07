@@ -29,6 +29,73 @@ sent automatically (`withCredentials: true`, see `token.interceptor.ts`).
 npm run build:prod   # → dist/elevity-hub-learner  (baseHref "/")
 ```
 
+## PWA
+
+The learner app is an installable PWA (`@angular/service-worker`). Each tenant
+subdomain is its own origin, so every tenant gets a separately installable app.
+
+| File | Role |
+|------|------|
+| `public/manifest.webmanifest` | Install metadata — name, colors, icons |
+| `public/icons/` | App icons (`icon.svg` is the editable source) |
+| `ngsw-config.json` | What the service worker caches |
+| `src/app/core/pwa/` | `PwaService` + `PwaBannerComponent` (update / offline / install) |
+
+The service worker is enabled in the `production`, `staging` and `live` builds
+only — `ng serve` sets `serviceWorker: false`, so dev and the Playwright e2e run
+are unaffected by caching.
+
+### What is and isn't cached
+
+`ngsw-config.json` has **no `dataGroups`, deliberately**. The API must never be
+cached:
+
+- auth is cookie-based, so a cached `/api/v1/*` response would be served to the
+  *next* person signing in on a shared device;
+- tenants share the code but not the data.
+
+Angular's service worker only serves URLs matched by a configured group, so with
+`dataGroups` empty every `/api/v1/*` call goes straight to the network. **Do not
+add a `dataGroup` for `/api` without working through those two problems first.**
+
+`navigationUrls` also excludes three same-origin prefixes that are *not* this
+SPA, so the SW doesn't answer them with `index.html`:
+
+- `/api/**` — the backend (an OAuth redirect is a top-level navigation)
+- `/admin/**` — the separate admin build, which dual-role users are sent to
+- `/uploads/**` — media served by the API
+
+Offline therefore means: the app shell and any visited route still render, and
+API-backed content shows its normal error state. There is no offline *content* —
+downloading lessons for offline study would need a deliberate, per-user cache.
+
+### Updates
+
+A new deploy is picked up by `PwaService`, which shows a "Reload" banner rather
+than reloading on its own: a learner may be mid-quiz, and an automatic reload
+would discard un-submitted answers. Long-lived tabs re-check every 30 minutes.
+
+This also supersedes most of what `chunk-reload.error-handler.ts` was written
+for — the SW serves every asset from one version, so stale-chunk 404s after a
+deploy largely stop happening. The handler stays as a backstop for tabs that
+loaded before the SW registered.
+
+### Deploying (Nginx, in `elevity-hub-infra`)
+
+`ngsw.json` and `ngsw-worker.js` **must be served with `Cache-Control: no-cache`**.
+If a CDN or proxy caches them, browsers keep re-validating against a stale
+version manifest and clients never see new deploys:
+
+```nginx
+location ~* ^/(ngsw\.json|ngsw-worker\.js|safety-worker\.js|worker-basic\.min\.js)$ {
+  add_header Cache-Control "no-cache, no-store, must-revalidate";
+}
+```
+
+`index.html` should also be `no-cache`; the hashed `*.js` / `*.css` stay
+immutable. Installability additionally requires HTTPS, which the tenant
+subdomains already have.
+
 ## Layout
 
 ```

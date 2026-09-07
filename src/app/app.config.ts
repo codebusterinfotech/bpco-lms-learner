@@ -2,9 +2,11 @@ import {
   ApplicationConfig,
   ErrorHandler,
   inject,
+  isDevMode,
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
+import { provideServiceWorker } from '@angular/service-worker';
 import {
   provideRouter,
   withInMemoryScrolling,
@@ -62,6 +64,14 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => inject(AuthService).bootstrapSession()),
     // Global toast host for transient auth messages (sign-in expired, etc.).
     MessageService,
+    // PWA. Disabled under `ng serve` (the dev build emits no ngsw-worker.js).
+    // registerWhenStable defers registration until the app settles so the SW
+    // install doesn't compete with the first paint; the 30s ceiling covers
+    // screens that never reach stability (e.g. a polling encode status).
+    provideServiceWorker('ngsw-worker.js', {
+      enabled: !isDevMode(),
+      registrationStrategy: 'registerWhenStable:30000',
+    }),
     // PrimeNG 21 styled theming — Aura preset. darkModeSelector pinned to an
     // unused class so the learner UI stays in its light warm-orange palette.
     providePrimeNG({

@@ -5,7 +5,22 @@
   <title>Elevity Hub</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Your courses, lessons and certificates — learn at your own pace.">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
+
+  <!-- PWA. theme_color lives in the manifest; this meta is what browsers read
+       for the address/status bar. It matches the app shell's white top bar. -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#ffffff">
+
+  <!-- iOS has no manifest support for install: these drive the home-screen icon
+       and standalone chrome. The icon must be full-bleed (iOS paints black
+       behind transparency and applies its own corner rounding). -->
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Elevity">
 </head>
 <body>
   <app-root></app-root>
