@@ -1,6 +1,8 @@
 // src/app/core/auth/auth.service.ts
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { apiError } from '../api/api-error';
+import { RecaptchaService } from './recaptcha.service';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ThemeService } from '../tenant/theme.service';
@@ -23,6 +25,7 @@ const WEB_PLATFORM = new HttpHeaders({ 'X-Client-Platform': 'web' });
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private http = inject(HttpClient);
+  private recaptcha = inject(RecaptchaService);
   private theme = inject(ThemeService);
   private tenantContext = inject(TenantContextService);
   private readonly base = environment.apiBaseUrl; // '/api/v1' (same-origin)
@@ -40,11 +43,13 @@ export class AuthService {
   // ---- Tenant login (on a subdomain) --------------------------------------
   /** POST /auth/login — email + password. Returns the redirect target. */
   async login(email: string, password: string): Promise<LoginResponse> {
-    const res = await firstValueFrom(
-      this.http.post<LoginResponse>(
-        `${this.base}/auth/login`,
-        { email, password },
-        { headers: WEB_PLATFORM },
+    const res = await this.withCaptcha((captchaToken) =>
+      firstValueFrom(
+        this.http.post<LoginResponse>(
+          `${this.base}/auth/login`,
+          captchaToken ? { email, password, captchaToken } : { email, password },
+          { headers: WEB_PLATFORM },
+        ),
       ),
     );
     this._currentUser.set(res.user);
@@ -69,13 +74,35 @@ export class AuthService {
     email: string,
     password: string,
   ): Promise<CentralLoginResponse> {
-    return firstValueFrom(
-      this.http.post<CentralLoginResponse>(
-        `${this.base}/auth/central-login`,
-        { email, password },
-        { headers: WEB_PLATFORM },
+    return this.withCaptcha((captchaToken) =>
+      firstValueFrom(
+        this.http.post<CentralLoginResponse>(
+          `${this.base}/auth/central-login`,
+          captchaToken ? { email, password, captchaToken } : { email, password },
+          { headers: WEB_PLATFORM },
+        ),
       ),
     );
+  }
+
+  /**
+   * Run a login request, and if the API answers AUTH_CAPTCHA_REQUIRED, solve
+   * the reCAPTCHA it names and retry once.
+   *
+   * The challenge only appears after repeated failures from this address or IP,
+   * so a normal sign-in makes one request and never loads the reCAPTCHA script.
+   * Retrying only once matters: a second AUTH_CAPTCHA_REQUIRED means the token
+   * itself was rejected, and looping would just burn attempts.
+   */
+  private async withCaptcha<T>(attempt: (captchaToken?: string) => Promise<T>): Promise<T> {
+    try {
+      return await attempt();
+    } catch (err) {
+      const e = apiError(err);
+      const siteKey = (e.details as { siteKey?: string } | undefined)?.siteKey;
+      if (e.code !== 'AUTH_CAPTCHA_REQUIRED' || !siteKey) throw err;
+      return attempt(await this.recaptcha.execute(siteKey, 'login'));
+    }
   }
 
   /** POST /auth/workspace-picker — exchange a picker selection for an exchange token (api-spec.md §7). */
