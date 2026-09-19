@@ -246,7 +246,9 @@ export class AppShellComponent {
     { label: 'Home', path: '/', key: 'home', exact: true },
     { label: 'My Courses', path: '/courses', key: 'courses', badgeKey: 'activeCourses' },
     { label: 'Browse', path: '/catalog', key: 'browse' },
-    { label: 'Activity', path: '/activity', key: 'activity', disabled: true },
+    // Activity (weekly-activity chart / learning streak) is hidden until it has
+    // an endpoint and an M5 route — restore the line below when the page lands.
+    // { label: 'Activity', path: '/activity', key: 'activity', disabled: true },
   ];
 
   /**
