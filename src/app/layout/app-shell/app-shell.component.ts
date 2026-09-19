@@ -251,11 +251,13 @@ export class AppShellComponent {
 
   /**
    * Settings group (mockup IA). Certificates now live under My Profile
-   * ("My content"), not the top-level nav; Preferences has no M5 route yet.
+   * ("My content"), not the top-level nav. Preferences (notification
+   * preferences, PRD §23.5) is hidden until its M5 route exists — restore the
+   * line below when the page lands.
    */
   protected readonly settingsNavItems: NavItem[] = [
     { label: 'My Profile', path: '/profile', key: 'profile' },
-    { label: 'Preferences', path: '/preferences', key: 'preferences', disabled: true },
+    // { label: 'Preferences', path: '/preferences', key: 'preferences', disabled: true },
   ];
 
   protected readonly bottomNavItems: NavItem[] = [
