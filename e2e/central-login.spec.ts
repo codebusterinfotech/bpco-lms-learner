@@ -62,3 +62,13 @@ test.describe('Central login', () => {
     await expect(emailInput(page)).toHaveValue(ACCOUNTS.single.email);
   });
 });
+
+// DEC-32: the bare domain (dev.elevityhub.com on DEV) is not a workspace called "dev":
+// it sends people to the central sign-in at app.<domain>.
+test('the bare domain sends you to the central sign-in on app.', async ({ page }) => {
+  const port = new URL(CENTRAL).port;
+  await page.goto(`http://localtest.me:${port}/login`);
+  await expect(page).toHaveURL(`${CENTRAL}/login`);
+  await expect(page.getByRole('heading', { name: 'Sign in to Elevity Hub' })).toBeVisible();
+});
+

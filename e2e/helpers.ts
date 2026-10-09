@@ -6,7 +6,7 @@ import { type Page, expect } from '@playwright/test';
  * The app runs from two origins, both resolved to localhost via `*.localtest.me`:
  *   - TENANT  — a tenant subdomain (acme, brand #EA580C)
  *   - GLOBEX  — a second tenant (blue #3B82F6), used for cross-tenant isolation
- *   - CENTRAL — elevityhub.com equivalent (no subdomain)
+ *   - CENTRAL — app.elevityhub.com equivalent (DEC-32)
  *
  * All flows are backed by the in-browser dev mock (`enableMockApi: true`), so the
  * accounts / tokens below are the mock's fixtures — see
@@ -15,7 +15,8 @@ import { type Page, expect } from '@playwright/test';
 
 const PORT = process.env['E2E_PORT'] ?? '4301';
 
-export const CENTRAL = `http://localtest.me:${PORT}`;
+// Central sign-in = app.<domain> (DEC-32); the bare domain redirects there.
+export const CENTRAL = `http://app.localtest.me:${PORT}`;
 export const TENANT = `http://acme.localtest.me:${PORT}`;
 export const GLOBEX = `http://globex.localtest.me:${PORT}`;
 /** A third tenant with a vivid purple brand — maximal contrast vs the orange baseline. */
