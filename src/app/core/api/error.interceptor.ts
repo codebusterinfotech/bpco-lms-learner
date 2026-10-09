@@ -39,6 +39,15 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
       if (err.status === 401 && !req.url.includes('/auth/') && !isCredential401) {
         auth.clearSession();
         void router.navigate(['/login']);
+      } else if (err.status === 403 && !req.url.includes('/auth/') && (code === 'TENANT_PAUSED' || code === 'TENANT_SUSPENDED')) {
+        // Workspace paused / suspended mid-session (BP-1.7). Sign-in pages show their own message.
+        void router.navigate(['/workspace-unavailable'], {
+          queryParams: { reason: code === 'TENANT_SUSPENDED' ? 'suspended' : 'paused' },
+          replaceUrl: true,
+        });
+      } else if (err.status === 403 && code === 'TENANT_PAUSED_ADMIN') {
+        // The workspace admin of a paused workspace: the "Workspace paused" page is in the admin app.
+        window.location.href = '/admin/paused';
       } else if (err.status === 403 && code === 'AUTH_PASSWORD_CHANGE_REQUIRED') {
         // Admin set a temporary password: choose your own first (BP-1.3).
         void router.navigate(['/choose-password']);

@@ -130,6 +130,15 @@ export const routes: Routes = [
           ),
       },
       {
+        // Workspace paused / suspended (BP-1.7).
+        path: 'workspace-unavailable',
+        title: 'Workspace unavailable · Elevity Hub',
+        loadComponent: () =>
+          import('./features/auth/workspace-unavailable/workspace-unavailable.component').then(
+            (m) => m.WorkspaceUnavailableComponent,
+          ),
+      },
+      {
         // Admin set a temporary password: choose your own first (BP-1.3).
         path: 'choose-password',
         title: 'Choose your password · Elevity Hub',

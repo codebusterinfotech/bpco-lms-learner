@@ -48,6 +48,8 @@ export interface TenantOption {
   tenantName: string;
   tenantLogoUrl: string | null;
   primaryColor: string;
+  /** 'paused' = shown only to its admins, to choose a plan (BP-1.7). */
+  status?: string;
 }
 
 /** POST /auth/central-login — single-tenant match (api-spec.md §6). */
@@ -57,6 +59,7 @@ export interface CentralLoginSingle {
   subdomain: string;
   tenantName: string;
   tenantLogoUrl: string | null;
+  status?: string;
 }
 
 /** POST /auth/central-login — multiple matches (api-spec.md §6). */

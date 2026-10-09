@@ -66,7 +66,12 @@ import type { TenantOption } from '../../../core/auth/auth.models';
               </span>
             }
             <span class="workspace-info">
-              <span class="workspace-name">{{ t.tenantName }}</span>
+              <span class="workspace-name">
+                {{ t.tenantName }}
+                @if (t.status === 'paused') {
+                  <span class="workspace-paused">Paused: choose a plan</span>
+                }
+              </span>
               <span class="workspace-url">{{ t.subdomain }}.{{ tld }}</span>
             </span>
             @if (selecting() === t.tenantId) {
@@ -97,6 +102,16 @@ import type { TenantOption } from '../../../core/auth/auth.models';
   `,
   styles: [
     `
+      /* BP-1.7: a paused workspace (only its admins see it). */
+      .workspace-paused {
+        margin-left: 0.4rem;
+        padding: 0 0.45rem;
+        border-radius: 999px;
+        background: var(--color-warning-soft, #fef3c7);
+        color: var(--color-warning, #b45309);
+        font-size: 0.6875rem;
+        font-weight: 600;
+      }
       /* .workspace-name / .workspace-url are block rows in the shared design;
          they live inside a <button> here, so keep them stacked. */
       .workspace-name,

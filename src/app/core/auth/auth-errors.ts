@@ -16,6 +16,9 @@ export const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
   AUTH_GOOGLE_FAILED: 'Google sign-in failed. Please try again.',
   AUTH_GOOGLE_EMAIL_UNVERIFIED:
     "Google hasn't verified this email address yet. Verify it with Google, or sign in with your password.",
+  // Workspace status (BP-1.7)
+  TENANT_PAUSED: 'This workspace is paused. Please contact your company admin.',
+  TENANT_SUSPENDED: 'This workspace is suspended. Contact ElevityHub support.',
 };
 
 /** Map a `?error=` code to a message, defaulting for unknown codes. Null-safe. */
@@ -91,8 +94,11 @@ export function loginErrorMessage(err: ApiErrorBody): string {
       return 'This workspace requires Google Sign-In.';
     case 'AUTH_PASSWORD_REQUIRED':
       return "This workspace doesn't allow Google Sign-In. Use your password.";
+    // Workspace status (BP-1.7)
     case 'TENANT_SUSPENDED':
-      return 'This workspace has been suspended. Contact your administrator.';
+      return 'This workspace is suspended. Contact ElevityHub support.';
+    case 'TENANT_PAUSED':
+      return 'This workspace is paused. Please contact your company admin.';
     case 'RATE_LIMITED':
       return 'Too many attempts. Please try again in a few minutes.';
     case 'AUTH_ACCOUNT_DISABLED':

@@ -81,6 +81,8 @@ jobs:
       # The browser suites sign in many times from one IP; rate limits (BP-1.6)
       # are switched off for this test API only.
       RATE_LIMITS_DISABLED: 'true'
+      # Test-only token for the super admin endpoint the browser suites use (BP-1.7).
+      SUPERADMIN_API_TOKEN: e2e-superadmin-token
     steps:
       - name: Checkout learner
         uses: actions/checkout@v4

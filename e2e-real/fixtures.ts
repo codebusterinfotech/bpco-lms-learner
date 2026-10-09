@@ -50,3 +50,26 @@ export async function challengeFor(email: string, password: string): Promise<str
   if (!res.twoFactorRequired) throw new Error('expected a 2FA challenge');
   return res.challengeToken as string;
 }
+
+/** Test-only super admin token: the test API is started with the same value (CI: workflow env). */
+const SUPERADMIN_TOKEN = process.env['E2E_SUPERADMIN_TOKEN'] ?? 'e2e-superadmin-token';
+
+/** Workspace id, read from /me as that workspace's admin (works even while paused). */
+export async function workspaceId(tenant: string, adminEmail: string, adminPassword: string): Promise<string> {
+  const api = await apiClient(tenant);
+  await api.post('/api/v1/auth/login', { data: { email: adminEmail, password: adminPassword } });
+  const me = await (await api.get('/api/v1/me')).json();
+  await api.dispose();
+  return (me.tenant?.id ?? me.tenantId) as string;
+}
+
+/** Pause / suspend / reactivate a workspace through the super admin endpoint (BP-1.7). */
+export async function setWorkspaceStatus(id: string, body: { status: string; reason?: string; endsAt?: string }): Promise<void> {
+  const api = await request.newContext({ baseURL: `http://localhost:${PORT}` });
+  const res = await api.post(`/api/v1/superadmin/tenants/${id}/status`, {
+    data: body,
+    headers: { 'X-Superadmin-Token': SUPERADMIN_TOKEN },
+  });
+  if (!res.ok()) throw new Error(`status change failed: ${res.status()} ${await res.text()}`);
+  await api.dispose();
+}
