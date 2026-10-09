@@ -479,7 +479,9 @@ export class AcceptInviteComponent implements OnInit {
             summary:
               code === 'VALIDATION_ERROR'
                 ? 'Password does not meet requirements.'
-                : 'Unable to accept invite. Please try again.',
+                : code === 'AUTH_RATE_LIMITED'
+                  ? (apiError(err).message ?? 'Too many attempts. Please try again in a few minutes.')
+                  : 'Unable to accept invite. Please try again.',
             life: 5000,
           });
           this.form.enable({ emitEvent: false });

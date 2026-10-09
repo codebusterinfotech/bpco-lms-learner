@@ -78,6 +78,9 @@ jobs:
       APP_BASE_URL: http://localhost:3000
       SUPER_ADMIN_URL: http://localhost:4300
       TENANT_APP_DOMAIN: localtest.me
+      # The browser suites sign in many times from one IP; rate limits (BP-1.6)
+      # are switched off for this test API only.
+      RATE_LIMITS_DISABLED: 'true'
     steps:
       - name: Checkout learner
         uses: actions/checkout@v4

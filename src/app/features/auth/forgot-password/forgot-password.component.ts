@@ -242,9 +242,8 @@ export class ForgotPasswordComponent {
     } catch (err) {
       const e = apiError(err);
       if (e.code === 'RATE_LIMITED' || e.statusCode === 429) {
-        this.formError.set(
-          'Too many reset requests. Please try again later.',
-        );
+        // The API says how long to wait (BP-1.6).
+        this.formError.set(e.message || 'Too many attempts. Please try again in a few minutes.');
       } else if (e.code === 'VALIDATION_FAILED' || e.statusCode === 400) {
         this.serverFieldError.set(
           e.message || 'Please enter a valid email address.',

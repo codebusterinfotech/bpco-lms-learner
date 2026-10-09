@@ -19,6 +19,13 @@ interface ErrorConfig {
  * the INVITE_TOKEN_INVALID screen.
  */
 const ERROR_CONFIGS: Record<string, ErrorConfig> = {
+  // Too many failed invite lookups from this network (BP-1.6).
+  AUTH_RATE_LIMITED: {
+    variant: 'warn',
+    icon: 'clock',
+    heading: 'Too many attempts',
+    body: 'Please wait a few minutes, then open the link from your invite email again.',
+  },
   INVITE_TOKEN_INVALID: {
     variant: 'danger',
     icon: 'x-circle',
