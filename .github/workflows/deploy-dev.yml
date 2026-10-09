@@ -1,5 +1,8 @@
 # Deploy the learner UI to the DEV droplet.
 #
+# A test job (unit + browser tests against the real LMS API) runs first; the
+# deploy only starts if it passes.
+#
 # Builds the Angular app (staging configuration → optimized build with the "/"
 # base href) and rsyncs the static output to /var/www/dev/learner, which Nginx
 # serves at {tenant}.elevityhub.com/* (see elevity-hub-infra/nginx).
@@ -29,8 +32,122 @@ permissions:
   contents: read
 
 jobs:
+  # Quality gate: unit tests + browser tests must pass before any deploy.
+  #  - Unit tests: Vitest (ng test).
+  #  - Real-API browser tests (e2e-real/): the LMS API is checked out with the
+  #    read-only deploy key (secret LMS_API_DEPLOY_KEY), seeded into a fresh
+  #    elevity_hub_e2e database (npm run e2e:seed) and started on :3000.
+  #  - UI browser tests with the in-browser mock API (e2e/).
+  # All env values here are CI-only dummies, not real secrets.
+  test:
+    name: Unit & browser tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      NODE_ENV: development
+      PORT: '3000'
+      DATABASE_HOST: localhost
+      DATABASE_PORT: '5432'
+      DATABASE_USER: postgres
+      DATABASE_PASSWORD: postgres
+      DATABASE_NAME: elevity_hub_e2e
+      REDIS_HOST: localhost
+      REDIS_PORT: '6379'
+      JWT_ACCESS_SECRET: ci-only-access-secret-0123456789abcdef
+      JWT_REFRESH_SECRET: ci-only-refresh-secret-0123456789abcdef
+      COOKIE_SECRET: ci-only-cookie-secret-0123456789abcdef
+      COOKIE_DOMAIN: localtest.me
+      EMAIL_ENCRYPTION_KEY: '0000000000000000000000000000000000000000000000000000000000000001'
+      EMAIL_HASH_KEY: ci-only-email-hash-key-0123456789abcdef
+      APP_BASE_URL: http://localhost:3000
+      SUPER_ADMIN_URL: http://localhost:4300
+      TENANT_APP_DOMAIN: localtest.me
+    steps:
+      - name: Checkout learner
+        uses: actions/checkout@v4
+
+      - name: Checkout LMS API (read-only deploy key)
+        uses: actions/checkout@v4
+        with:
+          repository: codebusterinfotech/elevity-hub-api
+          ref: develop
+          ssh-key: ${{ secrets.LMS_API_DEPLOY_KEY }}
+          path: lms-api
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            lms-api/package-lock.json
+
+      - name: Build LMS API
+        working-directory: lms-api
+        run: npm ci && npm run build
+
+      - name: Seed e2e database
+        working-directory: lms-api
+        env:
+          E2E_FIXTURES_OUT: ${{ github.workspace }}/e2e-fixtures.json
+        run: npm run e2e:seed
+
+      - name: Start LMS API
+        working-directory: lms-api
+        run: |
+          nohup node dist/main.js > "$RUNNER_TEMP/api.log" 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf -H "Host: e2eco.localtest.me" -H "Accept: application/json"               http://localhost:3000/api/v1/health > /dev/null && exit 0
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/api.log"; exit 1
+
+      - name: Install learner dependencies
+        run: npm ci
+
+      - name: Unit tests
+        run: npm run test:ci
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser tests (real API)
+        run: npm run e2e:real
+
+      - name: Browser tests (UI with mock API)
+        run: npm run e2e
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-reports
+          path: |
+            playwright-report
+            playwright-report-real
+            test-results
+          retention-days: 7
+
   build-and-deploy:
     name: Build & deploy
+    needs: test
     runs-on: ubuntu-latest
     environment: dev
 

@@ -9,6 +9,8 @@ export interface InvitePreview {
   expiresAt: string;
   invitedBy: { name: string };
   rolesToAssign: (LearnerRole | string)[];
+  /** The person already has an ElevityHub login: accept with that password (DEC-23). */
+  existingAccount?: boolean;
 }
 
 /** Tenant identity carried on the pre-auth invite screen. */

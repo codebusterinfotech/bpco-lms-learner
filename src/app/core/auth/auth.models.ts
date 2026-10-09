@@ -16,6 +16,22 @@ export interface CurrentUser {
 export interface LoginResponse {
   user: CurrentUser;
   redirectTo: string; // '/' or '/admin'
+  /** Workspace requires 2FA for admins and this admin has not enrolled yet (DEC-24). */
+  twoFactorSetupRequired?: boolean;
+}
+
+/** Password accepted but the login has 2FA on: finish at POST /auth/2fa/verify (DEC-24). */
+export interface TwoFactorChallenge {
+  twoFactorRequired: true;
+  challengeToken: string;
+  expiresInSec: number;
+}
+
+/** What login / exchange can return. */
+export type LoginResult = LoginResponse | TwoFactorChallenge;
+
+export function isTwoFactorChallenge(res: LoginResult): res is TwoFactorChallenge {
+  return (res as TwoFactorChallenge).twoFactorRequired === true;
 }
 
 /** POST /auth/refresh response (api-spec.md §9). */

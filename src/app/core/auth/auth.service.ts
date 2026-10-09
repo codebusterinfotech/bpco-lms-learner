@@ -7,10 +7,12 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ThemeService } from '../tenant/theme.service';
 import { TenantContextService } from '../tenant/tenant-context.service';
+import { isTwoFactorChallenge } from './auth.models';
 import type {
   CentralLoginResponse,
   CurrentUser,
   LoginResponse,
+  LoginResult,
   MeResponse,
   MeTenant,
   MeUser,
@@ -41,17 +43,21 @@ export class AuthService {
   );
 
   // ---- Tenant login (on a subdomain) --------------------------------------
-  /** POST /auth/login — email + password. Returns the redirect target. */
-  async login(email: string, password: string): Promise<LoginResponse> {
+  /**
+   * POST /auth/login — email + password. Returns the redirect target, or a 2FA
+   * challenge to finish with verifyTwoFactor() (no session exists until then).
+   */
+  async login(email: string, password: string): Promise<LoginResult> {
     const res = await this.withCaptcha((captchaToken) =>
       firstValueFrom(
-        this.http.post<LoginResponse>(
+        this.http.post<LoginResult>(
           `${this.base}/auth/login`,
           captchaToken ? { email, password, captchaToken } : { email, password },
           { headers: WEB_PLATFORM },
         ),
       ),
     );
+    if (isTwoFactorChallenge(res)) return res;
     this._currentUser.set(res.user);
     // Load the fuller /me profile + apply the tenant brand BEFORE the caller
     // navigates to the shell, so the first authenticated paint already carries
@@ -124,20 +130,65 @@ export class AuthService {
    * (cookies set on the current tenant subdomain). Must be called from the
    * tenant origin (api-spec.md §8). Returns the redirect target.
    */
-  async exchange(exchangeToken: string): Promise<LoginResponse> {
+  async exchange(exchangeToken: string): Promise<LoginResult> {
     const res = await firstValueFrom(
-      this.http.post<LoginResponse>(
+      this.http.post<LoginResult>(
         `${this.base}/auth/exchange`,
         { exchangeToken },
         { headers: WEB_PLATFORM },
       ),
     );
+    // A 2FA login still has to pass the code on this origin before a session exists.
+    if (isTwoFactorChallenge(res)) return res;
     this._currentUser.set(res.user);
     // Await /me so the tenant brand is applied before the callback navigates to
     // the shell — the "Signing you in…" spinner stays up one round-trip longer
     // and the first authenticated paint is already correctly branded (no flash).
     await this.refreshUser();
     return res;
+  }
+
+  // ---- Two-factor (DEC-24) --------------------------------------------------
+  /**
+   * POST /auth/2fa/verify — finish a 2FA login with an authenticator or backup
+   * code. `trustDevice` skips the code on this browser for this workspace (30 days).
+   */
+  async verifyTwoFactor(challengeToken: string, code: string, trustDevice: boolean): Promise<LoginResponse> {
+    const res = await firstValueFrom(
+      this.http.post<LoginResponse>(
+        `${this.base}/auth/2fa/verify`,
+        { challengeToken, code: code.trim(), trustDevice },
+        { headers: WEB_PLATFORM },
+      ),
+    );
+    this._currentUser.set(res.user);
+    await this.refreshUser();
+    return res;
+  }
+
+  /** Lost phone + backup codes, step 1: password check, code emailed. Always resolves the same way. */
+  async requestTwoFactorReset(email: string, password: string): Promise<void> {
+    await firstValueFrom(
+      this.http.post(`${this.base}/auth/2fa/reset/request`, { email, password }, { headers: WEB_PLATFORM }),
+    );
+  }
+
+  /** Step 2: the emailed code schedules removal after the waiting period. Returns when. */
+  async confirmTwoFactorReset(email: string, code: string): Promise<{ resetAt: string }> {
+    return firstValueFrom(
+      this.http.post<{ resetAt: string }>(
+        `${this.base}/auth/2fa/reset/confirm`,
+        { email, code: code.trim() },
+        { headers: WEB_PLATFORM },
+      ),
+    );
+  }
+
+  /** Cancel a scheduled reset with the token from the email link. */
+  async cancelTwoFactorReset(token: string): Promise<void> {
+    await firstValueFrom(
+      this.http.post(`${this.base}/auth/2fa/reset/cancel`, { token }, { headers: WEB_PLATFORM }),
+    );
   }
 
   // ---- Logout --------------------------------------------------------------

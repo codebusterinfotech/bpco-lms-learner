@@ -14,6 +14,8 @@ export const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
     "Your Google account doesn't match this workspace's record. Please sign in with your original method.",
   AUTH_ACCOUNT_LOCKED: 'Your account is locked. Contact your administrator.',
   AUTH_GOOGLE_FAILED: 'Google sign-in failed. Please try again.',
+  AUTH_GOOGLE_EMAIL_UNVERIFIED:
+    "Google hasn't verified this email address yet. Verify it with Google, or sign in with your password.",
 };
 
 /** Map a `?error=` code to a message, defaulting for unknown codes. Null-safe. */
@@ -48,7 +50,7 @@ export function describeLock(details: Record<string, unknown> | undefined): Lock
     };
   }
 
-  if (reason === 'admin_action') {
+  if (reason === 'admin_action' || reason === 'admin_locked') {
     return {
       message: 'Your account has been locked. Please contact your administrator.',
       showResetCta: false,
@@ -93,8 +95,28 @@ export function loginErrorMessage(err: ApiErrorBody): string {
       return 'This workspace has been suspended. Contact your administrator.';
     case 'RATE_LIMITED':
       return 'Too many attempts. Please try again in a few minutes.';
+    case 'AUTH_ACCOUNT_DISABLED':
+      return 'This account has been disabled. Contact support.';
     case 'VALIDATION_FAILED':
       return 'Please check your email and password and try again.';
+    default:
+      return err.message || 'Something went wrong. Please try again.';
+  }
+}
+
+/** Messages for the 2FA code step and the self-serve 2FA reset (DEC-24). */
+export function twoFactorErrorMessage(err: ApiErrorBody): string {
+  switch (err.code) {
+    case 'AUTH_2FA_CODE_INVALID':
+      return 'That code is not valid. Check your authenticator app and try again.';
+    case 'AUTH_2FA_CHALLENGE_INVALID':
+      return 'This sign-in attempt expired. Please enter your password again.';
+    case 'AUTH_OTP_INVALID':
+      return 'That code is not valid or has expired. Request a new one.';
+    case 'AUTH_2FA_RESET_TOKEN_INVALID':
+      return 'This link is invalid, already used, or the reset has already completed.';
+    case 'AUTH_ACCOUNT_LOCKED':
+      return 'Your account is locked. Contact your administrator.';
     default:
       return err.message || 'Something went wrong. Please try again.';
   }

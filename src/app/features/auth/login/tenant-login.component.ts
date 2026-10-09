@@ -24,6 +24,9 @@ import {
   loginErrorMessage,
   type LockDisplay,
 } from '../../../core/auth/auth-errors';
+import { isTwoFactorChallenge, type LoginResponse } from '../../../core/auth/auth.models';
+import { navigateAfterLogin } from '../../../core/auth/post-login';
+import { TwoFactorStepComponent } from '../two-factor/two-factor-step.component';
 
 /**
  * Tenant login card (learner-login + google-signin-error mockups). Rendered on a
@@ -35,9 +38,19 @@ import {
  */
 @Component({
   selector: 'app-tenant-login',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, TwoFactorStepComponent],
   template: `
     <div class="auth-stack">
+      @if (twoFactorChallenge(); as challenge) {
+        <!-- 2FA on: second step after password, central login or Google (DEC-24) -->
+        <div class="auth-card">
+          <app-two-factor-step
+            [challengeToken]="challenge"
+            (verified)="onVerified($event)"
+            (cancelled)="onTwoFactorCancelled($event)"
+          />
+        </div>
+      } @else {
       <div class="auth-card">
         <!-- Google OAuth failure (?error=<code>) — dismissible, above header -->
         @if (googleError(); as msg) {
@@ -163,6 +176,7 @@ import {
       <div class="central-link-wrapper">
         Wrong workspace?<a class="auth-link" [href]="centralLoginUrl">Sign in centrally</a>
       </div>
+      }
     </div>
   `,
 })
@@ -196,6 +210,8 @@ export class TenantLoginComponent implements OnInit {
   protected readonly formAlert = signal<string | null>(null);
   protected readonly googleRequired = signal(false);
   protected readonly googleError = signal<string | null>(null);
+  /** Set while the person must enter their 2FA code. */
+  protected readonly twoFactorChallenge = signal<string | null>(null);
   private readonly serverFieldError = signal<{
     field: string;
     message: string;
@@ -215,6 +231,14 @@ export class TenantLoginComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    // Google sign-in or central login with 2FA on lands here as ?twofa=<challenge>.
+    const twofa = this.route.snapshot.queryParamMap.get('twofa');
+    if (twofa) {
+      this.twoFactorChallenge.set(twofa);
+      // Strip the single-use challenge from the URL / history.
+      this.router.navigate(['/login'], { replaceUrl: true });
+      return;
+    }
     // Google OAuth failures land back here as ?error=<code> (flows.md Flow 3).
     const code = this.route.snapshot.queryParamMap.get('error');
     if (code) {
@@ -260,18 +284,30 @@ export class TenantLoginComponent implements OnInit {
 
     try {
       const res = await this.auth.login(email, password);
-      // Dual-role users route to the separate admin build (full-page nav).
-      if (res.redirectTo.startsWith('/admin')) {
-        window.location.href = res.redirectTo;
-      } else {
-        this.router.navigate([res.redirectTo], { replaceUrl: true });
+      if (isTwoFactorChallenge(res)) {
+        // No session yet: show the code step (GL-5 fix, DEC-24).
+        this.twoFactorChallenge.set(res.challengeToken);
+        this.form.enable();
+        this.submitting.set(false);
+        return;
       }
       // Navigating away — leave the form disabled/spinning.
+      navigateAfterLogin(res, this.router);
     } catch (err) {
       this.form.enable();
       this.submitting.set(false);
       this.handleError(err);
     }
+  }
+
+  protected onVerified(res: LoginResponse): void {
+    navigateAfterLogin(res, this.router);
+  }
+
+  protected onTwoFactorCancelled(message: string | null): void {
+    this.twoFactorChallenge.set(null);
+    this.formAlert.set(message);
+    this.form.controls.password.setValue('');
   }
 
   private handleError(err: unknown): void {

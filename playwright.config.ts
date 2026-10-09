@@ -50,7 +50,8 @@ export default defineConfig({
       name: 'chromium-desktop',
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
       // Mobile-only responsive specs run under the mobile project.
-      testIgnore: '**/*.mobile.spec.ts',
+      // Visual snapshots were recorded on Windows (*-win32.png); CI runs Linux, so skip them there.
+      testIgnore: process.env['CI'] ? ['**/*.mobile.spec.ts', '**/visual.spec.ts'] : '**/*.mobile.spec.ts',
     },
     {
       name: 'chromium-mobile',

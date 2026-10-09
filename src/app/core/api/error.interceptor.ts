@@ -9,7 +9,12 @@ import { AuthService } from '../auth/auth.service';
 /** 401 codes that are a form-level "wrong credential", NOT an expired session —
  * these must surface to the calling component instead of bouncing to /login.
  * Covers both the learner-packet and backend spellings (deferred-items #5). */
-const CREDENTIAL_401_CODES = new Set(['AUTH_INVALID_CREDENTIALS', 'PASSWORD_CURRENT_WRONG']);
+const CREDENTIAL_401_CODES = new Set([
+  'AUTH_INVALID_CREDENTIALS',
+  'PASSWORD_CURRENT_WRONG',
+  // Accept-invite for someone who already has a login: wrong existing password (DEC-23).
+  'INVITE_PASSWORD_WRONG',
+]);
 
 /**
  * Global 401 handler (api-spec.md §3 AUTH_REQUIRED): clear local auth state and
@@ -34,6 +39,10 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
       if (err.status === 401 && !req.url.includes('/auth/') && !isCredential401) {
         auth.clearSession();
         void router.navigate(['/login']);
+      } else if (err.status === 403 && code === 'AUTH_2FA_SETUP_REQUIRED') {
+        // The workspace requires 2FA for admins and this admin hasn't set it up:
+        // enrolment lives in the admin app's security page (DEC-24).
+        window.location.href = '/admin/settings/security';
       } else if (err.status === 403 && code === 'AUTHZ_FORBIDDEN') {
         // Account deactivated mid-session — drop the session and bounce to login.
         auth.clearSession();

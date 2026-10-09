@@ -162,6 +162,24 @@ export const routes: Routes = [
           ),
       },
       {
+        // Lost phone + backup codes: self-serve 2FA reset (DEC-24). No authGuard.
+        path: '2fa-reset',
+        title: 'Lost your phone? · Elevity Hub',
+        loadComponent: () =>
+          import('./features/auth/two-factor/two-factor-reset.component').then(
+            (m) => m.TwoFactorResetComponent,
+          ),
+      },
+      {
+        // "Not you? Cancel" link from the 2FA-reset email. No authGuard.
+        path: '2fa-reset/cancel',
+        title: 'Cancel two-factor reset · Elevity Hub',
+        loadComponent: () =>
+          import('./features/auth/two-factor/two-factor-reset-cancel.component').then(
+            (m) => m.TwoFactorResetCancelComponent,
+          ),
+      },
+      {
         // Unauthenticated invite landing — NO authGuard (impl-notes §1, §6).
         path: 'accept-invite',
         title: "You've been invited · Elevity Hub",

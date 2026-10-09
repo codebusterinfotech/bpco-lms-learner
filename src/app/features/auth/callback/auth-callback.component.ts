@@ -5,6 +5,8 @@ import { MessageService } from 'primeng/api';
 import { AuthService } from '../../../core/auth/auth.service';
 import { TenantContextService } from '../../../core/tenant/tenant-context.service';
 import { apiError } from '../../../core/api/api-error';
+import { isTwoFactorChallenge } from '../../../core/auth/auth.models';
+import { navigateAfterLogin } from '../../../core/auth/post-login';
 
 /**
  * Auth callback (Flow 6). Lands on {tenant}.elevityhub.com/auth/callback?exchange=<token>
@@ -61,15 +63,13 @@ export class AuthCallbackComponent implements OnInit {
     try {
       // Sets currentUser + applies the tenant brand; cookies land on this origin.
       const res = await this.authService.exchange(token);
-      if (res.redirectTo?.startsWith('/admin')) {
-        // Admin app is a separate origin/app — full-page nav.
-        // replace() (not href) so the consumed ?exchange callback URL is dropped
-        // from history and can't be reached via Back — matches replaceUrl:true below.
-        window.location.replace(res.redirectTo);
-      } else {
-        // replaceUrl → the single-use ?exchange token never lands in history.
-        this.router.navigate([res.redirectTo ?? '/'], { replaceUrl: true });
+      if (isTwoFactorChallenge(res)) {
+        // 2FA on: finish on the login page's code step (DEC-24).
+        this.router.navigate(['/login'], { queryParams: { twofa: res.challengeToken }, replaceUrl: true });
+        return;
       }
+      // replace → the consumed ?exchange callback URL never lands in history.
+      navigateAfterLogin(res, this.router, true);
     } catch (err) {
       const e = apiError(err);
       if (e.code === 'AUTH_ACCOUNT_LOCKED') {

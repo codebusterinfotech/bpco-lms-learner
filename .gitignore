@@ -40,6 +40,7 @@ __screenshots__/
 
 # Playwright e2e (committed: e2e/ specs + *-snapshots baselines)
 /playwright-report
+/playwright-report-real
 /test-results
 /blob-report
 /.playwright-mcp
@@ -54,3 +55,6 @@ Thumbs.db
 
 # Handover packets staged for QA (not part of the app)
 .qa-packets/
+
+# Real-API browser test data (written by elevity-hub-api `npm run e2e:seed`)
+/e2e-fixtures.json

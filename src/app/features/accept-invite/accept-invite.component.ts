@@ -93,21 +93,29 @@ const TOKEN_ERROR_CODES = [
             <div class="divider"></div>
 
             <div class="invite-pw">
-              <h2 class="invite-pw-title">Set your password</h2>
-              <p class="invite-pw-hint">Create a password to activate your account and sign in.</p>
+              @if (existing()) {
+                <h2 class="invite-pw-title">Sign in to accept</h2>
+                <p class="invite-pw-hint">
+                  You already have an ElevityHub login. Enter that password to join
+                  <strong>{{ tn.name }}</strong>. Your password stays the same everywhere.
+                </p>
+              } @else {
+                <h2 class="invite-pw-title">Set your password</h2>
+                <p class="invite-pw-hint">Create a password to activate your account and sign in.</p>
+              }
 
               <form [formGroup]="form" (ngSubmit)="onSubmit()">
-                <!-- New password -->
+                <!-- New password (or the existing one, for people who already have a login) -->
                 <div class="form-group">
-                  <label class="form-label" for="invite-password">New password</label>
+                  <label class="form-label" for="invite-password">{{ existing() ? 'Your password' : 'New password' }}</label>
                   <div class="form-input-wrapper">
                     <input
                       class="form-input has-icon"
                       [type]="showPassword() ? 'text' : 'password'"
                       id="invite-password"
                       formControlName="password"
-                      autocomplete="new-password"
-                      placeholder="Enter a new password"
+                      [attr.autocomplete]="existing() ? 'current-password' : 'new-password'"
+                      [placeholder]="existing() ? 'Enter your password' : 'Enter a new password'"
                     />
                     <button
                       type="button"
@@ -122,10 +130,20 @@ const TOKEN_ERROR_CODES = [
                       }
                     </button>
                   </div>
-                  <app-password-requirements [value]="passwordValue()" />
+                  @if (existing()) {
+                    @if (wrongPassword()) {
+                      <p class="field-error">That password is not correct.</p>
+                    }
+                    <div class="form-meta">
+                      <a class="auth-link" routerLink="/forgot-password">Forgot password?</a>
+                    </div>
+                  } @else {
+                    <app-password-requirements [value]="passwordValue()" />
+                  }
                 </div>
 
-                <!-- Confirm password -->
+                <!-- Confirm password (new logins only) -->
+                @if (!existing()) {
                 <div class="form-group">
                   <label class="form-label" for="invite-confirm">Confirm password</label>
                   <div class="form-input-wrapper">
@@ -155,6 +173,7 @@ const TOKEN_ERROR_CODES = [
                     <p class="field-error">Passwords do not match</p>
                   }
                 </div>
+                }
 
                 <button
                   type="submit"
@@ -163,9 +182,9 @@ const TOKEN_ERROR_CODES = [
                 >
                   @if (state() === 'submitting') {
                     <span class="btn-spinner"></span>
-                    Activating...
+                    {{ existing() ? 'Joining...' : 'Activating...' }}
                   } @else {
-                    Activate account
+                    {{ existing() ? 'Accept invite' : 'Activate account' }}
                   }
                 </button>
               </form>
@@ -338,6 +357,9 @@ export class AcceptInviteComponent implements OnInit {
 
   protected readonly showPassword = signal(false);
   protected readonly showConfirm = signal(false);
+  /** Person already has an ElevityHub login: one password field, checked not set (DEC-23). */
+  protected readonly existing = computed(() => this.invite()?.existingAccount === true);
+  protected readonly wrongPassword = signal(false);
 
   /** Single-use invite token from `?token=…`; kept in component state only. */
   private token: string | null = null;
@@ -365,12 +387,13 @@ export class AcceptInviteComponent implements OnInit {
     () => this.confirmValue().length > 0 && this.confirmValue() !== this.passwordValue(),
   );
 
-  /** All 3 rules pass AND confirm matches (non-empty). */
-  protected readonly canSubmit = computed(
-    () =>
-      passwordValid(this.passwordValue()) &&
-      this.confirmValue().length > 0 &&
-      this.confirmValue() === this.passwordValue(),
+  /** Existing login: any password typed. New login: all 3 rules pass AND confirm matches. */
+  protected readonly canSubmit = computed(() =>
+    this.existing()
+      ? this.passwordValue().length > 0
+      : passwordValid(this.passwordValue()) &&
+        this.confirmValue().length > 0 &&
+        this.confirmValue() === this.passwordValue(),
   );
 
   ngOnInit(): void {
@@ -424,6 +447,7 @@ export class AcceptInviteComponent implements OnInit {
     if (!this.canSubmit() || this.state() === 'submitting' || !this.token) return;
 
     this.state.set('submitting');
+    this.wrongPassword.set(false);
     this.form.disable({ emitEvent: false });
 
     this.invites
@@ -442,6 +466,12 @@ export class AcceptInviteComponent implements OnInit {
           if (TOKEN_ERROR_CODES.includes(code)) {
             this.errorCode.set(code);
             this.state.set('error');
+            return;
+          }
+          if (code === 'INVITE_PASSWORD_WRONG') {
+            this.wrongPassword.set(true);
+            this.form.enable({ emitEvent: false });
+            this.state.set('preview');
             return;
           }
           this.toast.add({

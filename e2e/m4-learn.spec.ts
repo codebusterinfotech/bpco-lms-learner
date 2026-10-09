@@ -148,7 +148,7 @@ test.describe('M4 · Gallery navigation (regression: seed effect must not clobbe
 });
 
 test.describe('M4 · Quiz', () => {
-  test('intro (fresh) → start → select + flag + navigator', async ({ page }) => {
+  test('intro (fresh) → start → select + navigator', async ({ page }) => {
     await loginTenant(page);
     await page.goto(lessonUrl(L.quiz));
 
@@ -163,14 +163,10 @@ test.describe('M4 · Quiz', () => {
     await firstOpt.click();
     await expect(firstOpt).toHaveClass(/opt--on/);
 
-    // Flag toggles the button label.
-    await page.getByRole('button', { name: 'Mark for review' }).click();
-    await expect(page.getByRole('button', { name: 'Marked for review' })).toBeVisible();
-
     // Navigator opens with a jump grid + legend.
     await page.locator('.q-nav-btn').click();
     await expect(page.getByText('Question navigator')).toBeVisible();
-    await expect(page.getByText('Marked for review', { exact: false }).first()).toBeVisible();
+    // The "Mark for review" flag was removed from the quiz UI; only the navigator remains.
   });
 
   test('answer all → submit-confirm → failed result with review grid + retake', async ({ page }) => {
