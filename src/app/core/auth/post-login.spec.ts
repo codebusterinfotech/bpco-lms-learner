@@ -1,6 +1,12 @@
 // Unit tests for the post-login navigation rules.
 import { Router } from '@angular/router';
-import { navigateAfterLogin, TWO_FACTOR_SETUP_URL } from './post-login';
+import type { AuthService } from './auth.service';
+import {
+  CHOOSE_PASSWORD_PATH,
+  continueAfterPasswordChoice,
+  navigateAfterLogin,
+  TWO_FACTOR_SETUP_URL,
+} from './post-login';
 
 describe('navigateAfterLogin', () => {
   const user = { id: 'u', email: 'e', name: 'n', avatarUrl: null, roles: [], tenantId: 't', subdomain: 's' };
@@ -29,5 +35,37 @@ describe('navigateAfterLogin', () => {
   it('routes learners inside the SPA, replacing the login URL', () => {
     navigateAfterLogin({ user, redirectTo: '/' }, router as unknown as Router);
     expect(router.navigate).toHaveBeenCalledWith(['/'], { replaceUrl: true });
+  });
+
+  it('sends someone with an admin-set password to "choose your own" before anything else (BP-1.3)', () => {
+    navigateAfterLogin(
+      { user, redirectTo: '/admin', passwordChangeRequired: true, twoFactorSetupRequired: true },
+      router as unknown as Router,
+    );
+    expect(router.navigate).toHaveBeenCalledWith([CHOOSE_PASSWORD_PATH], { replaceUrl: true });
+    expect(replaceSpy).not.toHaveBeenCalled();
+  });
+
+  describe('continueAfterPasswordChoice', () => {
+    const authWith = (roles: string[], twoFactorSetupRequired = false) =>
+      ({
+        currentUser: () => ({ ...user, roles }),
+        me: () => ({ twoFactorSetupRequired, passwordChangeRequired: false }),
+      }) as unknown as AuthService;
+
+    it('a learner goes home', () => {
+      continueAfterPasswordChoice(authWith(['learner']), router as unknown as Router);
+      expect(router.navigate).toHaveBeenCalledWith(['/'], { replaceUrl: true });
+    });
+
+    it('an admin goes to the admin app', () => {
+      continueAfterPasswordChoice(authWith(['tenant_admin', 'learner']), router as unknown as Router);
+      expect(replaceSpy).toHaveBeenCalledWith('/admin');
+    });
+
+    it('an admin whose workspace requires 2FA goes to set it up next', () => {
+      continueAfterPasswordChoice(authWith(['tenant_admin'], true), router as unknown as Router);
+      expect(replaceSpy).toHaveBeenCalledWith(TWO_FACTOR_SETUP_URL);
+    });
   });
 });

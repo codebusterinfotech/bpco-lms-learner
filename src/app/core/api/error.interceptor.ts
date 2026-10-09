@@ -39,6 +39,9 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
       if (err.status === 401 && !req.url.includes('/auth/') && !isCredential401) {
         auth.clearSession();
         void router.navigate(['/login']);
+      } else if (err.status === 403 && code === 'AUTH_PASSWORD_CHANGE_REQUIRED') {
+        // Admin set a temporary password: choose your own first (BP-1.3).
+        void router.navigate(['/choose-password']);
       } else if (err.status === 403 && code === 'AUTH_2FA_SETUP_REQUIRED') {
         // The workspace requires 2FA for admins and this admin hasn't set it up:
         // enrolment lives in the admin app's security page (DEC-24).

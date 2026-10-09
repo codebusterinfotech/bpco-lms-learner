@@ -171,6 +171,8 @@ import { TwoFactorStepComponent } from '../two-factor/two-factor-step.component'
           </svg>
           Sign in with Google
         </a>
+
+        <div class="info-note" data-testid="no-password-note">No password yet? Use the link in your invite email, or ask your company admin.</div>
       </div>
 
       <div class="central-link-wrapper">

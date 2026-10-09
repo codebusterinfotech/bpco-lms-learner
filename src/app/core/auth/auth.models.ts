@@ -18,6 +18,8 @@ export interface LoginResponse {
   redirectTo: string; // '/' or '/admin'
   /** Workspace requires 2FA for admins and this admin has not enrolled yet (DEC-24). */
   twoFactorSetupRequired?: boolean;
+  /** Admin set a temporary password: choose your own before anything else (BP-1.3). */
+  passwordChangeRequired?: boolean;
 }
 
 /** Password accepted but the login has 2FA on: finish at POST /auth/2fa/verify (DEC-24). */
@@ -118,6 +120,10 @@ export interface MeResponse {
   user: MeUser;
   tenant: MeTenant;
   unreadNotificationCount: number;
+  /** Admin set a temporary password: choose your own before anything else (BP-1.3). */
+  passwordChangeRequired?: boolean;
+  /** Workspace requires 2FA for admins and this admin has not enrolled yet (DEC-24). */
+  twoFactorSetupRequired?: boolean;
   permissions?: {
     canManageUsers: boolean;
     canManageCourses: boolean;

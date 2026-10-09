@@ -22,7 +22,10 @@ test.describe('Central login', () => {
     // No Google button and no "sign in centrally" link on the central origin.
     await expect(page.getByRole('link', { name: /Sign in with Google/ })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Sign in centrally' })).toHaveCount(0);
-    await expect(page.getByText(/Contact your administrator/i)).toBeVisible();
+    // DEC-21: what to do without a password (replaced the dead "Contact your administrator" link).
+    await expect(page.getByTestId('no-password-note')).toHaveText(
+      'No password yet? Use the link in your invite email, or ask your company admin.',
+    );
   });
 
   test('validates empty fields', async ({ page }) => {

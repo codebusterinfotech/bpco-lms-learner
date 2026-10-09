@@ -28,6 +28,8 @@ interface RawMe extends RawUser {
   tenant?: Partial<MeTenant>;
   tenantId?: string;
   unreadNotificationCount?: number;
+  passwordChangeRequired?: boolean;
+  twoFactorSetupRequired?: boolean;
   permissions?: MeResponse['permissions'];
 }
 
@@ -69,6 +71,8 @@ export function normalizeMe(raw: RawMe | null | undefined): MeResponse {
       status: t.status,
     },
     unreadNotificationCount: r.unreadNotificationCount ?? 0,
+    passwordChangeRequired: !!r.passwordChangeRequired,
+    twoFactorSetupRequired: !!r.twoFactorSetupRequired,
     permissions: r.permissions,
   };
 }

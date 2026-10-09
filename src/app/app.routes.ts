@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard } from './core/auth/auth.guard';
+import { authGuard, passwordChoiceGuard } from './core/auth/auth.guard';
 import { canDeactivateGuard } from './core/guards/can-deactivate.guard';
 import { AppShellComponent } from './layout/app-shell/app-shell.component';
 import { AuthLayoutComponent } from './layout/auth-layout/auth-layout.component';
@@ -13,7 +13,7 @@ import { AuthLayoutComponent } from './layout/auth-layout/auth-layout.component'
 export const routes: Routes = [
   {
     path: '',
-    canActivate: [authGuard],
+    canActivate: [authGuard, passwordChoiceGuard],
     component: AppShellComponent,
     children: [
       {
@@ -127,6 +127,16 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/auth/login/login-page.component').then(
             (m) => m.LoginPageComponent,
+          ),
+      },
+      {
+        // Admin set a temporary password: choose your own first (BP-1.3).
+        path: 'choose-password',
+        title: 'Choose your password · Elevity Hub',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/auth/choose-password/choose-password.component').then(
+            (m) => m.ChoosePasswordComponent,
           ),
       },
       {
