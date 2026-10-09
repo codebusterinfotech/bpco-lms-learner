@@ -6,6 +6,7 @@ import {
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
+import { refreshInterceptor } from './core/auth/refresh.interceptor';
 import { provideServiceWorker } from '@angular/service-worker';
 import {
   provideRouter,
@@ -57,6 +58,8 @@ export const appConfig: ApplicationConfig = {
         loggingInterceptor,
         tokenInterceptor,
         errorInterceptor,
+        // After errorInterceptor so an expired token is renewed before the 401 handling (BP-1.4).
+        refreshInterceptor,
         ...(environment.enableMockApi ? [mockApiInterceptor] : []),
       ]),
     ),

@@ -47,12 +47,13 @@ export class AuthService {
    * POST /auth/login — email + password. Returns the redirect target, or a 2FA
    * challenge to finish with verifyTwoFactor() (no session exists until then).
    */
-  async login(email: string, password: string): Promise<LoginResult> {
+  async login(email: string, password: string, keepSignedIn = true): Promise<LoginResult> {
     const res = await this.withCaptcha((captchaToken) =>
       firstValueFrom(
         this.http.post<LoginResult>(
           `${this.base}/auth/login`,
-          captchaToken ? { email, password, captchaToken } : { email, password },
+          // keepSignedIn: "Keep me signed in" (BP-1.4); false = ends when the browser closes.
+          captchaToken ? { email, password, keepSignedIn, captchaToken } : { email, password, keepSignedIn },
           { headers: WEB_PLATFORM },
         ),
       ),
@@ -79,12 +80,13 @@ export class AuthService {
   async centralLogin(
     email: string,
     password: string,
+    keepSignedIn = true,
   ): Promise<CentralLoginResponse> {
     return this.withCaptcha((captchaToken) =>
       firstValueFrom(
         this.http.post<CentralLoginResponse>(
           `${this.base}/auth/central-login`,
-          captchaToken ? { email, password, captchaToken } : { email, password },
+          captchaToken ? { email, password, keepSignedIn, captchaToken } : { email, password, keepSignedIn },
           { headers: WEB_PLATFORM },
         ),
       ),
@@ -273,6 +275,17 @@ export class AuthService {
    */
   setSessionFromAcceptInvite(user: MeUser, tenant: MeTenant): void {
     this.applyMe({ user, tenant, unreadNotificationCount: 0 });
+  }
+
+  private renewal: Promise<boolean> | null = null;
+
+  /**
+   * Renew the session once for everyone waiting (BP-1.4): requests that fail
+   * together with an expired token share this one POST /auth/refresh.
+   */
+  renewOnce(): Promise<boolean> {
+    this.renewal ??= this.refresh().finally(() => (this.renewal = null));
+    return this.renewal;
   }
 
   /** POST /auth/refresh — rotate tokens. Returns true if a session was restored. */

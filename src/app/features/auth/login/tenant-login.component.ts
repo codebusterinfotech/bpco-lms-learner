@@ -144,7 +144,11 @@ import { TwoFactorStepComponent } from '../two-factor/two-factor-step.component'
               @if (passwordError(); as msg) {
                 <div class="field-error">{{ msg }}</div>
               }
-              <div class="form-meta">
+              <div class="form-meta form-meta--split">
+                <label class="keep-signed-in">
+                  <input type="checkbox" formControlName="keepSignedIn" />
+                  <span>Keep me signed in</span>
+                </label>
                 <a class="auth-link" routerLink="/forgot-password">Forgot password?</a>
               </div>
             </div>
@@ -204,6 +208,8 @@ export class TenantLoginComponent implements OnInit {
   protected readonly form = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required]],
+    /** "Keep me signed in" (BP-1.4); unticked = ends when the browser closes. */
+    keepSignedIn: [true],
   });
 
   protected readonly submitting = signal(false);
@@ -229,7 +235,9 @@ export class TenantLoginComponent implements OnInit {
   }
 
   get googleInitiateUrl(): string {
-    return `${window.location.origin}/api/v1/auth/google/initiate`;
+    // Google follows the "Keep me signed in" box (BP-1.4).
+    const keep = this.form.controls.keepSignedIn.value;
+    return `${window.location.origin}/api/v1/auth/google/initiate${keep ? '' : '?keep=0'}`;
   }
 
   ngOnInit(): void {
@@ -285,7 +293,7 @@ export class TenantLoginComponent implements OnInit {
     this.form.disable();
 
     try {
-      const res = await this.auth.login(email, password);
+      const res = await this.auth.login(email, password, this.form.controls.keepSignedIn.value);
       if (isTwoFactorChallenge(res)) {
         // No session yet: show the code step (GL-5 fix, DEC-24).
         this.twoFactorChallenge.set(res.challengeToken);

@@ -92,7 +92,11 @@ import { loginErrorMessage } from '../../../core/auth/auth-errors';
             @if (passwordError(); as msg) {
               <div class="field-error">{{ msg }}</div>
             }
-            <div class="form-meta">
+            <div class="form-meta form-meta--split">
+              <label class="keep-signed-in">
+                <input type="checkbox" formControlName="keepSignedIn" />
+                <span>Keep me signed in</span>
+              </label>
               <a class="auth-link" routerLink="/forgot-password">Forgot password?</a>
             </div>
           </div>
@@ -127,6 +131,8 @@ export class CentralLoginComponent {
   protected readonly form = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required]],
+    /** "Keep me signed in" (BP-1.4); unticked = ends when the browser closes. */
+    keepSignedIn: [true],
   });
 
   protected readonly submitting = signal(false);
@@ -181,7 +187,7 @@ export class CentralLoginComponent {
     this.form.disable();
 
     try {
-      const res = await this.auth.centralLogin(email, password);
+      const res = await this.auth.centralLogin(email, password, this.form.controls.keepSignedIn.value);
 
       if (res.multiTenant === false) {
         // Single workspace — show a brief redirecting state, then hop to the
