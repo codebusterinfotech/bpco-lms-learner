@@ -6,6 +6,9 @@ import type { AuthService } from './auth.service';
 /** Where an admin enrols in 2FA (admin app security page). */
 export const TWO_FACTOR_SETUP_URL = '/admin/settings/security';
 
+/** The only places the API's redirectTo may send someone (GL-22). Anything else → home. */
+export const SAFE_REDIRECTS = ['/', '/admin'];
+
 /** Where a person with an admin-set temporary password chooses their own (BP-1.3). */
 export const CHOOSE_PASSWORD_PATH = '/choose-password';
 
@@ -25,7 +28,7 @@ export function navigateAfterLogin(res: LoginResponse, router: Router, replace =
     window.location.replace(TWO_FACTOR_SETUP_URL);
     return;
   }
-  const target = res.redirectTo || '/';
+  const target = SAFE_REDIRECTS.includes(res.redirectTo) ? res.redirectTo : '/';
   if (target.startsWith('/admin')) {
     if (replace) window.location.replace(target);
     else window.location.href = target;

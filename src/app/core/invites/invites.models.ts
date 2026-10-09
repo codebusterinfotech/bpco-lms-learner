@@ -34,6 +34,10 @@ export interface InvitePreviewResponse {
 export interface AcceptInviteResponse {
   user: MeUser;
   tenant: MeTenant;
+  /** Where to go next, as after a sign-in ('/' or '/admin'; GL-19). */
+  redirectTo: string;
+  twoFactorSetupRequired?: boolean;
+  passwordChangeRequired?: boolean;
 }
 
 /** The four token error codes the accept-invite screens branch on. */

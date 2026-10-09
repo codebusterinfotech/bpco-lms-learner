@@ -55,7 +55,8 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(
       withFetch(),
       withInterceptors([
-        loggingInterceptor,
+        // Response logging only in local dev / mock builds, never on DEV or production (GL-21).
+        ...(environment.logApiResponses ? [loggingInterceptor] : []),
         tokenInterceptor,
         errorInterceptor,
         // After errorInterceptor so an expired token is renewed before the 401 handling (BP-1.4).

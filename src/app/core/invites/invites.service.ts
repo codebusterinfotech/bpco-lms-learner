@@ -37,7 +37,14 @@ export class InvitesService {
       .pipe(
         map((raw) => {
           const me = normalizeMe(raw as never);
-          return { user: me.user, tenant: me.tenant };
+          const r = raw as { redirectTo?: string; twoFactorSetupRequired?: boolean; passwordChangeRequired?: boolean };
+          return {
+            user: me.user,
+            tenant: me.tenant,
+            redirectTo: r.redirectTo ?? '/',
+            twoFactorSetupRequired: !!r.twoFactorSetupRequired,
+            passwordChangeRequired: !!r.passwordChangeRequired,
+          };
         }),
       );
   }

@@ -25,4 +25,16 @@ test.describe('Accept invite', () => {
     await page.getByRole('button', { name: 'Activate account' }).click();
     await expect(page).toHaveURL(`${origin()}/`);
   });
+
+  test('someone invited as workspace admin lands in the admin app (GL-19)', async ({ page }) => {
+    // The admin app is a separate build; this dev server would answer /admin with the learner
+    // app (which goes back to /), so stand in for it to see where the browser was sent.
+    await page.route(/\/admin\/?$/, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Admin app</h1>' }));
+    await page.goto(`${origin()}/accept-invite?token=${fx.invites.admin}`);
+    await page.locator('#invite-password').fill('NewAdmin@12345');
+    await page.locator('#invite-confirm').fill('NewAdmin@12345');
+    await page.getByRole('button', { name: 'Activate account' }).click();
+    await expect(page.getByRole('heading', { name: 'Admin app' })).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe('/admin');
+  });
 });

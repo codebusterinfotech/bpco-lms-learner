@@ -1,4 +1,5 @@
 // src/app/features/accept-invite/accept-invite.component.ts
+import { navigateAfterLogin } from '../../core/auth/post-login';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
@@ -458,8 +459,18 @@ export class AcceptInviteComponent implements OnInit {
           // Cookies are already set by the backend Set-Cookie; prime the session
           // cache so the shell paints authenticated before the home GET /me.
           this.auth.setSessionFromAcceptInvite(res.user, res.tenant);
-          sessionStorage.setItem('welcomeToast', 'Welcome to ' + res.tenant.name + '!');
-          this.router.navigate(['/']);
+          sessionStorage.setItem('welcomeToast', res.tenant.name ? `Welcome to ${res.tenant.name}!` : 'Welcome!');
+          // Continue as after a sign-in: admins to the admin app (GL-19), 2FA setup if required.
+          navigateAfterLogin(
+            {
+              user: this.auth.currentUser()!,
+              redirectTo: res.redirectTo,
+              twoFactorSetupRequired: res.twoFactorSetupRequired,
+              passwordChangeRequired: res.passwordChangeRequired,
+            },
+            this.router,
+            true,
+          );
         },
         error: (err) => {
           const code = apiError(err).code ?? '';

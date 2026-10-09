@@ -4,6 +4,8 @@
 // cookie (see proxy.conf.live.js). Run via `npm run start:live` with a valid
 // ELEVITY_SESSION env var. Used to spot-check the UI against real backend shapes.
 export const environment = {
+  /** Print API responses to the console (local dev only, GL-21). */
+  logApiResponses: false,
   production: false,
   apiBaseUrl: '/api/v1',
   enableMockApi: false,

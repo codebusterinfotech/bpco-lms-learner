@@ -68,4 +68,12 @@ describe('navigateAfterLogin', () => {
       expect(replaceSpy).toHaveBeenCalledWith(TWO_FACTOR_SETUP_URL);
     });
   });
+
+  it('ignores a redirect target that is not on the list (GL-22)', () => {
+    for (const bad of ['https://evil.example', '//evil.example', '/admin/../../x', '/adminx', 'javascript:alert(1)']) {
+      router.navigate.mockClear();
+      navigateAfterLogin({ user, redirectTo: bad }, router as unknown as Router);
+      expect(router.navigate).toHaveBeenCalledWith(['/'], { replaceUrl: true });
+    }
+  });
 });
