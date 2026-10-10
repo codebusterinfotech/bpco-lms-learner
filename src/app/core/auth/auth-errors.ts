@@ -9,7 +9,9 @@ import type { ApiErrorBody } from '../api/api-error';
 export const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
   AUTH_GOOGLE_STATE_INVALID: 'Sign-in failed (security check). Please try again.',
   AUTH_GOOGLE_EMAIL_NOT_FOUND:
-    "Your Google account isn't registered in this workspace. Contact your administrator.",
+    'No ElevityHub account for this Google email. Ask your company admin to add you.',
+  // "Password only" workspace (DEC-26, BP-2.4)
+  AUTH_PASSWORD_REQUIRED: 'Your company asks for your email and password. Please sign in with them.',
   AUTH_GOOGLE_EMAIL_MISMATCH:
     "Your Google account doesn't match this workspace's record. Please sign in with your original method.",
   AUTH_ACCOUNT_LOCKED: 'Your account is locked. Contact your administrator.',
@@ -91,7 +93,7 @@ export function loginErrorMessage(err: ApiErrorBody): string {
     case 'AUTH_ACCOUNT_DEACTIVATED':
       return 'Your account has been deactivated. Contact your administrator.';
     case 'AUTH_GOOGLE_REQUIRED':
-      return 'This workspace requires Google Sign-In.';
+      return 'Your company uses Google sign-in. Use "Continue with Google".';
     case 'AUTH_PASSWORD_REQUIRED':
       return "This workspace doesn't allow Google Sign-In. Use your password.";
     // Workspace status (BP-1.7)

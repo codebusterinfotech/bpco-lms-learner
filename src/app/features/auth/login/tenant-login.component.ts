@@ -237,7 +237,9 @@ export class TenantLoginComponent implements OnInit {
   get googleInitiateUrl(): string {
     // Google follows the "Keep me signed in" box (BP-1.4).
     const keep = this.form.controls.keepSignedIn.value;
-    return `${window.location.origin}/api/v1/auth/google/initiate${keep ? '' : '?keep=0'}`;
+    // Google always returns to app. (BP-2.4, DEC-26), which sends the person back here.
+    const q = `from=${encodeURIComponent(this.tenant.subdomain ?? '')}${keep ? '' : '&keep=0'}`;
+    return this.tenant.buildCentralUrl(`/api/v1/auth/google/initiate?${q}`);
   }
 
   ngOnInit(): void {

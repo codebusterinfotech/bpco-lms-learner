@@ -19,6 +19,7 @@ import type {
   MyWorkspace,
   RefreshResponse,
   SwitchWorkspaceResponse,
+  TenantOption,
   WorkspacePickerResponse,
 } from './auth.models';
 import { normalizeMe } from './me-normalize';
@@ -113,6 +114,14 @@ export class AuthService {
       if (e.code !== 'AUTH_CAPTCHA_REQUIRED' || !siteKey) throw err;
       return attempt(await this.recaptcha.execute(siteKey, 'login'));
     }
+  }
+
+  /** POST /auth/picker-options (BP-2.4): the workspaces behind a picker token from the Google return. */
+  async pickerOptions(pickerToken: string): Promise<TenantOption[]> {
+    const res = await firstValueFrom(
+      this.http.post<{ tenants: TenantOption[] }>(`${this.base}/auth/picker-options`, { pickerToken }, { headers: WEB_PLATFORM }),
+    );
+    return res.tenants;
   }
 
   /** POST /auth/workspace-picker — exchange a picker selection for an exchange token (api-spec.md §7). */

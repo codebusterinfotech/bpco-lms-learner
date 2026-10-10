@@ -51,5 +51,5 @@ test('the Google button follows the box', async ({ page }) => {
   const google = page.getByRole('link', { name: 'Sign in with Google' });
   await expect(google).not.toHaveAttribute('href', /keep=0/);
   await page.getByLabel('Keep me signed in').uncheck();
-  await expect(google).toHaveAttribute('href', /\?keep=0$/);
+  await expect(google).toHaveAttribute('href', /[?&]keep=0$/);
 });

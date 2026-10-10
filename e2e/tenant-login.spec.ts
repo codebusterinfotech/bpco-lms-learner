@@ -79,15 +79,16 @@ test.describe('Tenant login', () => {
 
   test('the Google button is a full-page anchor, not a fetch', async ({ page }) => {
     const google = page.getByRole('link', { name: /Sign in with Google/ });
-    // Must navigate the whole page to the backend initiate endpoint (never XHR).
-    await expect(google).toHaveAttribute('href', `${TENANT}/api/v1/auth/google/initiate`);
+    // Must navigate the whole page to the backend initiate endpoint (never XHR),
+    // on app., where Google returns for every workspace (BP-2.4).
+    await expect(google).toHaveAttribute('href', `${TENANT.replace('//acme.', '//app.')}/api/v1/auth/google/initiate?from=acme`);
   });
 
   test('a Google ?error surfaces a banner, cleans the URL, and dismisses', async ({ page }) => {
     await page.goto(`${TENANT}/login?error=AUTH_GOOGLE_EMAIL_NOT_FOUND`);
     const alert = page.getByRole('alert');
     await expect(alert.getByText('Google sign-in failed')).toBeVisible();
-    await expect(alert).toContainText(/isn't registered in this workspace/i);
+    await expect(alert).toContainText(/No ElevityHub account for this Google email/i);
     // ?error is stripped so a reload doesn't re-show it.
     await expect(page).toHaveURL(`${TENANT}/login`);
     await alert.getByRole('button', { name: 'Dismiss' }).click();

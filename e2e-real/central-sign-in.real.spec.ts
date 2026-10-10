@@ -75,3 +75,25 @@ test.describe.serial('Common sign-in on app.', () => {
     await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
   });
 });
+
+// BP-2.4: Google through one return address on app. (DEC-26).
+test.describe('Google sign-in buttons', () => {
+  test('on app.: "Continue with Google" starts on app. and follows "Keep me signed in"', async ({ page }) => {
+    await page.goto(`${APP}/login`);
+    const google = page.getByRole('link', { name: 'Continue with Google' });
+    await expect(google).toHaveAttribute('href', '/api/v1/auth/google/initiate');
+    await page.getByLabel('Keep me signed in').uncheck();
+    await expect(google).toHaveAttribute('href', '/api/v1/auth/google/initiate?keep=0');
+  });
+
+  test('on a workspace page: the button goes to app. with where it started', async ({ page }) => {
+    await page.goto(`${origin()}/login`);
+    const href = await page.getByRole('link', { name: /Sign in with Google/ }).getAttribute('href');
+    expect(href).toBe(`${APP}/api/v1/auth/google/initiate?from=${fx.tenant}`);
+  });
+
+  test('back on app. with ?error=: the reason is shown', async ({ page }) => {
+    await page.goto(`${APP}/login?error=AUTH_GOOGLE_EMAIL_NOT_FOUND`);
+    await expect(page.getByTestId('google-error')).toContainText('No ElevityHub account for this Google email');
+  });
+});
