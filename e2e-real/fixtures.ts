@@ -11,7 +11,7 @@ import { generate } from 'otplib';
 export interface E2eFixtures {
   tenant: string;
   other: string;
-  users: Record<'admin' | 'plain' | 'twofa' | 'otherAdmin' | 'newbie', { email: string; password: string }>;
+  users: Record<'admin' | 'plain' | 'twofa' | 'otherAdmin' | 'newbie' | 'multi' | 'multiAdmin', { email: string; password: string }>;
   invites: { existing: string; fresh: string; admin: string };
 }
 

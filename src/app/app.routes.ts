@@ -38,6 +38,15 @@ export const routes: Routes = [
             (m) => m.ChangePasswordComponent,
           ),
       },
+      {
+        // BP-2.3: "Switch workspace" (profile menu here and in the admin app).
+        path: 'switch-workspace',
+        title: 'Switch workspace · Elevity Hub',
+        loadComponent: () =>
+          import('./features/switch-workspace/switch-workspace.component').then(
+            (m) => m.SwitchWorkspaceComponent,
+          ),
+      },
       // Nav targets whose modules haven't landed yet — keep the shell navigable.
       {
         path: 'courses',

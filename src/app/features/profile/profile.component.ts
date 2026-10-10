@@ -248,6 +248,22 @@ interface ValidationErrorBody extends ApiErrorBody {
                   </svg>
                 </span>
               </a>
+              @if (canSwitch()) {
+                <!-- BP-2.3: mobile has no user menu, so "Switch workspace" lives here too. -->
+                <a class="pw-row-mobile" routerLink="/switch-workspace" data-testid="profile-switch-workspace">
+                  <span class="pw-row-mobile__left">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="17 1 21 5 17 9" /><path d="M3 11V9a4 4 0 0 1 4-4h14" /><polyline points="7 23 3 19 7 15" /><path d="M21 13v2a4 4 0 0 1-4 4H3" />
+                    </svg>
+                    Switch workspace
+                  </span>
+                  <span class="pw-row-mobile__chevron">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="9 18 15 12 9 6" />
+                    </svg>
+                  </span>
+                </a>
+              }
             </section>
 
             <!-- Actions -->
@@ -487,8 +503,15 @@ export class ProfileComponent implements CanComponentDeactivate {
     mobile: ['', [Validators.pattern(/^\+?[\d\s-]{7,20}$/), Validators.maxLength(20)]],
   });
 
+  /** Mobile "Switch workspace" row, only for people in 2+ workspaces (BP-2.3). */
+  protected readonly canSwitch = signal(false);
+
   constructor() {
     this.loadUser();
+    this.auth
+      .myWorkspaces()
+      .then((list) => this.canSwitch.set(list.length > 1))
+      .catch(() => undefined);
   }
 
   /** Load the profile: prefer the cached /me the shell already holds, else fetch

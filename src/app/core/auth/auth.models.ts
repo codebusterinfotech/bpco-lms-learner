@@ -71,6 +71,20 @@ export interface CentralLoginMulti {
 
 export type CentralLoginResponse = CentralLoginSingle | CentralLoginMulti;
 
+/** GET /auth/my-workspaces (BP-2.3): the open workspaces, current one marked. */
+export interface MyWorkspace extends TenantOption {
+  current: boolean;
+}
+
+/** POST /auth/switch-workspace (BP-2.3): one-time link into the other workspace. */
+export interface SwitchWorkspaceResponse {
+  url: string;
+  exchangeToken: string; // 30-sec TTL, single-use
+
+  subdomain: string;
+  tenantName: string;
+}
+
 /** POST /auth/workspace-picker response (api-spec.md §7). */
 export interface WorkspacePickerResponse {
   exchangeToken: string; // 30-sec TTL, single-use

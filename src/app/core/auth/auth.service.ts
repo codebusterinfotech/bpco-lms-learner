@@ -16,7 +16,9 @@ import type {
   MeResponse,
   MeTenant,
   MeUser,
+  MyWorkspace,
   RefreshResponse,
+  SwitchWorkspaceResponse,
   WorkspacePickerResponse,
 } from './auth.models';
 import { normalizeMe } from './me-normalize';
@@ -124,6 +126,21 @@ export class AuthService {
         { pickerToken, tenantId },
         { headers: WEB_PLATFORM },
       ),
+    );
+  }
+
+  /** GET /auth/my-workspaces (BP-2.3): workspaces this person can open, current one marked. */
+  async myWorkspaces(): Promise<MyWorkspace[]> {
+    const res = await firstValueFrom(
+      this.http.get<{ workspaces: MyWorkspace[] }>(`${this.base}/auth/my-workspaces`),
+    );
+    return res.workspaces;
+  }
+
+  /** POST /auth/switch-workspace (BP-2.3): one-time link into another workspace, no password. */
+  async switchWorkspace(tenantId: string): Promise<SwitchWorkspaceResponse> {
+    return firstValueFrom(
+      this.http.post<SwitchWorkspaceResponse>(`${this.base}/auth/switch-workspace`, { tenantId }),
     );
   }
 

@@ -280,6 +280,26 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
     });
   }
 
+  // --- GET /auth/my-workspaces (BP-2.3) -------------------------------------
+  // Mock mode keeps one workspace per session, so "Switch workspace" stays hidden
+  // (the real-API suite covers switching).
+  if (path === '/auth/my-workspaces' && req.method === 'GET') {
+    if (!learnerSession || !tenant) return fail(401, 'AUTH_UNAUTHENTICATED', 'Not signed in.');
+    return ok({
+      workspaces: [
+        {
+          tenantId: tenant.id,
+          subdomain: tenant.subdomain,
+          tenantName: tenant.name,
+          tenantLogoUrl: tenant.logoUrl,
+          primaryColor: tenant.primaryColor,
+          status: 'active',
+          current: true,
+        },
+      ],
+    });
+  }
+
   // --- POST /auth/workspace-picker (central origin) ------------------------
   if (path === '/auth/workspace-picker' && req.method === 'POST') {
     const payload = b64decode<{ k: string; email: string; iat: number }>(body['pickerToken'] ?? '');
