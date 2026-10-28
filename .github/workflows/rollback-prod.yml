@@ -1,0 +1,64 @@
+# Roll the PROD learner UI back to an earlier release (manual button, main only).
+#
+# Switches $BASE/current to an earlier folder in $BASE/releases (default: the
+# one before the live one). Nothing is built or uploaded, so it takes seconds.
+#
+# Same repo settings as deploy-prod.yml.
+
+name: Rollback Prod (learner)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'Release folder name (empty = the one before the live one)'
+        required: false
+        default: ''
+
+concurrency:
+  group: deploy-prod-learner
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    name: Switch back
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      BASE: ${{ vars.PROD_LEARNER_BASE || '/var/www/elevity/learner' }}
+      DEST: deploy@${{ vars.PROD_SSH_HOST || '167.71.230.178' }}
+      TARGET: ${{ inputs.release }}
+
+    steps:
+      - name: Set up SSH (key + pinned host key)
+        env:
+          PROD_SSH_KEY: ${{ secrets.PROD_SSH_KEY }}
+          PROD_SSH_KNOWN_HOSTS: ${{ secrets.PROD_SSH_KNOWN_HOSTS }}
+        run: |
+          test -n "$PROD_SSH_KEY" || { echo "::error::Secret PROD_SSH_KEY is missing"; exit 1; }
+          test -n "$PROD_SSH_KNOWN_HOSTS" || { echo "::error::Secret PROD_SSH_KNOWN_HOSTS is missing"; exit 1; }
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$PROD_SSH_KEY" > ~/.ssh/prod_deploy && chmod 600 ~/.ssh/prod_deploy
+          printf '%s\n' "$PROD_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          echo "SSH=ssh -i $HOME/.ssh/prod_deploy -o StrictHostKeyChecking=yes -o BatchMode=yes" >> "$GITHUB_ENV"
+
+      - name: Switch back
+        run: |
+          $SSH "$DEST" BASE="$BASE" TARGET="$TARGET" bash -s <<'REMOTE'
+          set -euo pipefail
+          case "$TARGET" in */*|.*) echo "Bad release name"; exit 1;; esac
+          LIVE="$(basename "$(readlink -f "$BASE/current")")"
+          echo "Releases (oldest first):"; ls -1 "$BASE/releases"; echo "Live: $LIVE"
+          if [ -z "$TARGET" ]; then
+            TARGET="$(ls -1 "$BASE/releases" | sort | grep -B1 -x "$LIVE" | head -n 1)"
+            [ "$TARGET" != "$LIVE" ] || { echo "No release before $LIVE"; exit 1; }
+          fi
+          REL="$BASE/releases/$TARGET"
+          test -s "$REL/index.html" || { echo "No release $TARGET"; exit 1; }
+          ln -sfn "$REL" "$BASE/current.tmp" && mv -Tf "$BASE/current.tmp" "$BASE/current"
+          echo "Live: $TARGET"
+          REMOTE

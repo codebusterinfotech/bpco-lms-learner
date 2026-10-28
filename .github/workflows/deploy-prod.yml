@@ -1,0 +1,212 @@
+# Deploy the learner UI to the PROD droplet (elevityhub-lms-prod).
+#
+# Every push to main runs the test job only. A deploy happens only when someone
+# presses "Run workflow" on main (the `production` environment allows main only):
+# the tests run again, then the build is shipped.
+#
+# Builds the Angular app (production configuration, "/" base href) and uploads
+# the static output to $BASE/releases/<time>-<sha>; after a check that
+# index.html arrived, $BASE/current is switched to it. Nginx serves
+# $BASE/current at {tenant}.elevityhub.com/* and app.elevityhub.com, so no
+# restart is needed. The last 5 releases are kept; see rollback-prod.yml.
+#
+# Login is by key as `deploy` (no password, no sudo); the droplet's host key is
+# pinned from a secret instead of trusted on first sight.
+#
+# Required GitHub repo settings:
+#   Environment `production` (deployment branches: main only)
+#   Secrets:
+#     LMS_API_DEPLOY_KEY    read-only deploy key of the LMS API repo (tests)
+#     PROD_SSH_KEY          private key of the `deploy` user
+#     PROD_SSH_KNOWN_HOSTS  `ssh-keyscan` line(s) of the droplet, checked by hand
+#   Variables (optional):
+#     PROD_SSH_HOST         droplet IP (default: 167.71.230.178)
+#     PROD_LEARNER_BASE     base dir (default: /var/www/elevity/learner)
+
+name: Deploy Prod (learner)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Never cancel a deploy half way; a second run waits for the first.
+concurrency:
+  group: deploy-prod-learner
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Quality gate: unit tests + browser tests must pass before any deploy.
+  # Same job as Deploy Dev, but against the LMS API's main branch.
+  # All env values here are CI-only dummies, not real secrets.
+  test:
+    name: Unit & browser tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      NODE_ENV: development
+      PORT: '3000'
+      DATABASE_HOST: localhost
+      DATABASE_PORT: '5432'
+      DATABASE_USER: postgres
+      DATABASE_PASSWORD: postgres
+      DATABASE_NAME: elevity_hub_e2e
+      REDIS_HOST: localhost
+      REDIS_PORT: '6379'
+      JWT_ACCESS_SECRET: ci-only-access-secret-0123456789abcdef
+      JWT_REFRESH_SECRET: ci-only-refresh-secret-0123456789abcdef
+      COOKIE_SECRET: ci-only-cookie-secret-0123456789abcdef
+      COOKIE_DOMAIN: localtest.me
+      EMAIL_ENCRYPTION_KEY: '0000000000000000000000000000000000000000000000000000000000000001'
+      EMAIL_HASH_KEY: ci-only-email-hash-key-0123456789abcdef
+      APP_BASE_URL: http://localhost:3000
+      SUPER_ADMIN_URL: http://localhost:4300
+      TENANT_APP_DOMAIN: localtest.me
+      # The browser suites sign in many times from one IP; rate limits (BP-1.6)
+      # are switched off for this test API only.
+      RATE_LIMITS_DISABLED: 'true'
+      # Test-only token for the super admin endpoint the browser suites use (BP-1.7).
+      SUPERADMIN_API_TOKEN: e2e-superadmin-token
+    steps:
+      - name: Checkout learner
+        uses: actions/checkout@v4
+
+      - name: Checkout LMS API (read-only deploy key)
+        uses: actions/checkout@v4
+        with:
+          repository: codebusterinfotech/elevity-hub-api
+          ref: main
+          ssh-key: ${{ secrets.LMS_API_DEPLOY_KEY }}
+          path: lms-api
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            lms-api/package-lock.json
+
+      - name: Build LMS API
+        working-directory: lms-api
+        run: npm ci && npm run build
+
+      - name: Seed e2e database
+        working-directory: lms-api
+        env:
+          E2E_FIXTURES_OUT: ${{ github.workspace }}/e2e-fixtures.json
+        run: npm run e2e:seed
+
+      - name: Start LMS API
+        working-directory: lms-api
+        run: |
+          nohup node dist/main.js > "$RUNNER_TEMP/api.log" 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf -H "Host: e2eco.localtest.me" -H "Accept: application/json" \
+              http://localhost:3000/api/v1/health > /dev/null && exit 0
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/api.log"; exit 1
+
+      - name: Install learner dependencies
+        run: npm ci
+
+      - name: Unit tests
+        run: npm run test:ci
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser tests (real API)
+        run: npm run e2e:real
+
+      - name: Browser tests (UI with mock API)
+        run: npm run e2e
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-reports
+          path: |
+            playwright-report
+            playwright-report-real
+            test-results
+          retention-days: 7
+
+  build-and-deploy:
+    name: Build & deploy
+    needs: test
+    # Only the "Run workflow" button deploys, and only from main.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      BASE: ${{ vars.PROD_LEARNER_BASE || '/var/www/elevity/learner' }}
+      DEST: deploy@${{ vars.PROD_SSH_HOST || '167.71.230.178' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build (production)
+        run: npm run build -- --configuration=production
+
+      - name: Set up SSH (key + pinned host key)
+        env:
+          PROD_SSH_KEY: ${{ secrets.PROD_SSH_KEY }}
+          PROD_SSH_KNOWN_HOSTS: ${{ secrets.PROD_SSH_KNOWN_HOSTS }}
+        run: |
+          test -n "$PROD_SSH_KEY" || { echo "::error::Secret PROD_SSH_KEY is missing"; exit 1; }
+          test -n "$PROD_SSH_KNOWN_HOSTS" || { echo "::error::Secret PROD_SSH_KNOWN_HOSTS is missing"; exit 1; }
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$PROD_SSH_KEY" > ~/.ssh/prod_deploy && chmod 600 ~/.ssh/prod_deploy
+          printf '%s\n' "$PROD_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          echo "SSH=ssh -i $HOME/.ssh/prod_deploy -o StrictHostKeyChecking=yes -o BatchMode=yes" >> "$GITHUB_ENV"
+          echo "RELEASE=$(date -u +%Y%m%d%H%M%S)-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      - name: Upload release
+        run: |
+          # @angular/build emits the browser bundle under dist/<project>/browser
+          rsync -az -e "$SSH" dist/elevity-hub-learner/browser/ "$DEST:$BASE/releases/$RELEASE/"
+
+      - name: Switch to the new release
+        run: |
+          $SSH "$DEST" BASE="$BASE" RELEASE="$RELEASE" bash -s <<'REMOTE'
+          set -euo pipefail
+          REL="$BASE/releases/$RELEASE"
+          test -s "$REL/index.html" || { echo "index.html missing in $REL"; exit 1; }
+          ln -sfn "$REL" "$BASE/current.tmp" && mv -Tf "$BASE/current.tmp" "$BASE/current"
+          # Keep the newest 5 releases.
+          ls -1d "$BASE"/releases/*/ | sort | head -n -5 | xargs -r rm -rf
+          echo "Live: $RELEASE"
+          REMOTE
