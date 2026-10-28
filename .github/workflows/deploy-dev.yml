@@ -81,8 +81,9 @@ jobs:
       # The browser suites sign in many times from one IP; rate limits (BP-1.6)
       # are switched off for this test API only.
       RATE_LIMITS_DISABLED: 'true'
-      # Test-only token for the super admin endpoint the browser suites use (BP-1.7).
-      SUPERADMIN_API_TOKEN: e2e-superadmin-token
+      # Test-only key for the signed internal API the browser suites use to pause
+      # workspaces / set limits (BP-2.2); same value as E2E_INTERNAL_KEY in e2e-real/fixtures.ts.
+      INTERNAL_KEYS_FROM_MARKETING: mk-e2e-ui:e2e-ui-internal-secret-0123456789abcdef
     steps:
       - name: Checkout learner
         uses: actions/checkout@v4
