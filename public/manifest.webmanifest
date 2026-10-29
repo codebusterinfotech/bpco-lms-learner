@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Elevity Hub",
-  "short_name": "Elevity",
+  "name": "ElevityHub",
+  "short_name": "ElevityHub",
   "description": "Your courses, lessons and certificates — learn at your own pace.",
   "start_url": "/",
   "scope": "/",
