@@ -31,7 +31,7 @@ type ResetState = 'form' | 'invalid' | 'success';
     <div class="auth-card">
       <!-- Origin-aware header (shown in every state for brand context) -->
       @if (tenant.isCentral) {
-        <div class="brand-pill"><div class="brand-pill-mark">E</div><div class="brand-name">Elevity Hub</div></div>
+        <div class="brand-pill"><img class="brand-pill-mark" src="elevityhub-icon.svg" alt="" width="24" height="24"><div class="brand-name">Elevity<span class="brand-hub">Hub</span></div></div>
       } @else {
         <div class="tenant-pill">
           <div class="tenant-logo-sm">{{ logoLetter }}</div>

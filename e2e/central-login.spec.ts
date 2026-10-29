@@ -17,7 +17,7 @@ test.describe('Central login', () => {
   });
 
   test('renders the central hero without tenant-only affordances', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: 'Sign in to Elevity Hub' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sign in to ElevityHub' })).toBeVisible();
     await expect(page.getByText(/route you to the right workspace/i)).toBeVisible();
     // No Google button and no "sign in centrally" link on the central origin.
     await expect(page.getByRole('link', { name: /Sign in with Google/ })).toHaveCount(0);
@@ -69,6 +69,6 @@ test('the bare domain sends you to the central sign-in on app.', async ({ page }
   const port = new URL(CENTRAL).port;
   await page.goto(`http://localtest.me:${port}/login`);
   await expect(page).toHaveURL(`${CENTRAL}/login`);
-  await expect(page.getByRole('heading', { name: 'Sign in to Elevity Hub' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in to ElevityHub' })).toBeVisible();
 });
 

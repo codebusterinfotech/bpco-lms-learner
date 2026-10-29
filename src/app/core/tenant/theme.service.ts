@@ -7,6 +7,10 @@ import { Injectable } from '@angular/core';
  * Derives hover / soft / focus-ring variants so every brand-bound surface
  * (CTAs, links, focus rings) follows the active tenant color. Passing null
  * reverts to the Elevity orange baseline.
+ *
+ * While a tenant color is applied, <html data-tenant-brand> is set so the
+ * pre-login website look (.auth-shell--website) lets the tenant color through
+ * (e.g. the accept-invite page).
  */
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
@@ -17,8 +21,10 @@ export class ThemeService {
       root.style.removeProperty('--color-tenant-brand-hover');
       root.style.removeProperty('--color-tenant-brand-soft');
       root.style.removeProperty('--color-tenant-brand-ring');
+      root.removeAttribute('data-tenant-brand');
       return;
     }
+    root.setAttribute('data-tenant-brand', '');
     root.style.setProperty('--color-tenant-brand', hexColor);
     root.style.setProperty(
       '--color-tenant-brand-hover',

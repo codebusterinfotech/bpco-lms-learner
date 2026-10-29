@@ -13,7 +13,7 @@ test.describe('Forgot password', () => {
     await page.goto(`${CENTRAL}/forgot-password`);
     await expect(page.getByRole('heading', { name: 'Forgot your password?' })).toBeVisible();
     // Central shows the Elevity brand pill in the card (distinct from the layout wordmark).
-    await expect(page.locator('.brand-pill')).toContainText('Elevity Hub');
+    await expect(page.locator('.brand-pill')).toContainText('ElevityHub');
   });
 
   test('requires an email', async ({ page }) => {

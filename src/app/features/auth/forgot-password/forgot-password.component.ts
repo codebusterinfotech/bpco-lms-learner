@@ -29,8 +29,8 @@ import { apiError } from '../../../core/api/api-error';
     <div class="auth-card">
       @if (isCentral) {
         <div class="brand-pill">
-          <div class="brand-pill-mark">E</div>
-          <div class="brand-name">Elevity Hub</div>
+          <img class="brand-pill-mark" src="elevityhub-icon.svg" alt="" width="24" height="24">
+          <div class="brand-name">Elevity<span class="brand-hub">Hub</span></div>
         </div>
       } @else {
         <div class="tenant-pill">

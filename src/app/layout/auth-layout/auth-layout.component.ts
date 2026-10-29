@@ -7,6 +7,10 @@ import { RouterOutlet } from '@angular/router';
  * picker / forgot / reset / callback): Elevity wordmark, centered card on the
  * warm cream background, and a page footer. Each screen renders its own in-card
  * content. Fully responsive — the card fills the viewport on mobile.
+ *
+ * All pre-login pages (app. and tenant subdomains) use the website look via
+ * .auth-shell--website (styles/_auth.scss): ElevityHub logo, Plus Jakarta Sans,
+ * orange main button, blue links (user 2026-10-29).
  */
 @Component({
   selector: 'app-auth-layout',

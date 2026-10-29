@@ -65,7 +65,7 @@ test.describe('Reset password', () => {
   test('renders the Elevity brand pill on the central origin', async ({ page }) => {
     await page.goto(`${CENTRAL}/reset-password?token=abc123`);
     // Central shows the Elevity brand pill in the card (distinct from the layout wordmark).
-    await expect(page.locator('.brand-pill')).toContainText('Elevity Hub');
+    await expect(page.locator('.brand-pill')).toContainText('ElevityHub');
     await expect(page.getByRole('heading', { name: 'Reset your password' })).toBeVisible();
   });
 });

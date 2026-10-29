@@ -26,11 +26,15 @@
   gap: var(--space-2);
 }
 
-.wordmark-dot {
-  width: 10px;
-  height: 10px;
-  background: var(--color-elevity-brand);
-  border-radius: 2px;
+/* Website logo, "Elevity" dark + "Hub" blue. */
+.wordmark-logo {
+  display: block;
+  width: 28px;
+  height: 28px;
+}
+
+.wordmark-hub {
+  color: var(--color-primary);
 }
 
 /* Centered container — each screen renders its own .auth-card inside. */

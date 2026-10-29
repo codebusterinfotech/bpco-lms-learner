@@ -27,8 +27,8 @@ import { googleErrorMessage, loginErrorMessage } from '../../../core/auth/auth-e
   template: `
     <div class="auth-card">
       <div class="auth-hero">
-        <div class="brand-mark">E</div>
-        <h1 class="hero-title">Sign in to Elevity Hub</h1>
+        <img class="brand-mark" src="elevityhub-icon.svg" alt="ElevityHub" width="60" height="60">
+        <h1 class="hero-title">Sign in to ElevityHub</h1>
         <p class="hero-subtitle">
           Use your work email — we'll route you to the right workspace.
         </p>

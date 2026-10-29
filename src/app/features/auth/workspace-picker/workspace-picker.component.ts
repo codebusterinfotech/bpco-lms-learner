@@ -23,10 +23,10 @@ import type { TenantOption } from '../../../core/auth/auth.models';
   template: `
     <div class="auth-card auth-card--wide">
       <div class="auth-hero">
-        <div class="brand-mark brand-mark--sm">E</div>
+        <img class="brand-mark brand-mark--sm" src="elevityhub-icon.svg" alt="ElevityHub" width="44" height="44">
         <h1 class="hero-title">Choose your workspace</h1>
         <p class="hero-subtitle">
-          You belong to multiple workspaces on Elevity Hub. Pick one to continue.
+          You belong to multiple workspaces on ElevityHub. Pick one to continue.
         </p>
         @if (email) {
           <div class="signed-in-as">

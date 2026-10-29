@@ -18,7 +18,7 @@ test.describe('Mobile layout', () => {
 
   test('central login fits the viewport', async ({ page }) => {
     await page.goto(`${CENTRAL}/login`);
-    await expect(page.getByRole('heading', { name: 'Sign in to Elevity Hub' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sign in to ElevityHub' })).toBeVisible();
     await expectNoHorizontalScroll(page);
   });
 

@@ -91,28 +91,17 @@
   text-align: center;
   margin-bottom: 1.75rem;
 }
+/* Central-only hero logo: the ElevityHub icon (public/elevityhub-icon.svg), as on the website. */
 .brand-mark {
+  display: block;
   width: 60px;
   height: 60px;
-  background: linear-gradient(135deg, #ea580c, #fb923c);
-  border-radius: 15px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  font-weight: var(--weight-extrabold);
-  font-size: 1.75rem;
   margin-bottom: 1.125rem;
-  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.22);
-  letter-spacing: -0.04em;
 }
 .brand-mark--sm {
   width: 44px;
   height: 44px;
-  border-radius: 11px;
-  font-size: 1.25rem;
   margin-bottom: 1rem;
-  box-shadow: 0 3px 8px rgba(234, 88, 12, 0.2);
 }
 .hero-title {
   font-size: var(--text-xl);
@@ -181,23 +170,62 @@
   width: fit-content;
 }
 .brand-pill-mark {
+  display: block;
   width: 24px;
   height: 24px;
-  background: linear-gradient(135deg, #ea580c, #fb923c);
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  font-weight: var(--weight-extrabold);
-  font-size: 0.75rem;
-  letter-spacing: -0.04em;
   flex-shrink: 0;
 }
 .brand-name {
   font-size: 0.8125rem;
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-semibold);
   color: var(--color-text);
+}
+.brand-hub {
+  color: var(--color-primary);
+}
+
+/* === Pre-login website look ================================================= */
+// Website look (elevity_marketing/src/styles/_tokens.scss, user 2026-10-29) on
+// every auth-layout page (app. and tenant subdomains): Plus Jakarta Sans; orange
+// only for the main button (#F97316, hover #EA580C); links, checkbox, focus ring
+// and other controls blue. Everything below inherits these variables.
+.auth-shell--website {
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-sans);
+
+  --color-tenant-brand: #f97316;
+  --color-tenant-brand-hover: #ea580c;
+  --color-tenant-brand-soft: #fff7ed;
+  --shadow-brand: 0 4px 12px rgba(249, 115, 22, 0.25);
+  --shadow-brand-active: 0 2px 6px rgba(249, 115, 22, 0.18);
+
+  --color-primary: #2563eb;
+  --color-primary-hover: #1e40af;
+  --color-primary-soft: #dbeafe;
+  --color-tenant-brand-ring: rgba(37, 99, 235, 0.12);
+
+  .btn-primary {
+    box-shadow: var(--shadow-brand);
+
+    &:hover:not(:disabled) {
+      box-shadow: 0 6px 16px color-mix(in srgb, var(--color-tenant-brand) 35%, transparent);
+    }
+
+    // Mobile press colour reads --color-primary-hover, which is blue here.
+    &:active:not(:disabled) {
+      background: var(--color-tenant-brand-hover);
+    }
+  }
+}
+
+// A tenant color applied by ThemeService (accept-invite, user 2026-10-29: keep the
+// workspace color there) wins over the website orange: take the <html> values.
+html[data-tenant-brand] .auth-shell--website {
+  --color-tenant-brand: inherit;
+  --color-tenant-brand-hover: inherit;
+  --color-tenant-brand-soft: inherit;
+  --color-tenant-brand-ring: inherit;
+  --shadow-brand: 0 4px 12px color-mix(in srgb, var(--color-tenant-brand) 25%, transparent);
 }
 
 /* Signed-in-as chip (workspace picker) */
