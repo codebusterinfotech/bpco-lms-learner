@@ -16,6 +16,8 @@ async function expectWebsiteLook(page: Page) {
   await expect(page.locator('.top-bar .wordmark')).toHaveText('ElevityHub');
   await expect(page.locator('.top-bar .wordmark-logo')).toHaveAttribute('src', 'elevityhub-icon.svg');
   await expect(page.locator('.page-footer')).toContainText('© 2026 ElevityHub');
+  await expect(page.locator('.page-footer').getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', 'https://elevityhub.com/privacy');
+  await expect(page.locator('.page-footer').getByRole('link', { name: 'Terms' })).toHaveAttribute('href', 'https://elevityhub.com/terms');
   expect(await css(page, '.auth-shell', 'font-family')).toContain('Plus Jakarta Sans');
   await expect(signInButton(page)).toHaveCSS('background-color', ORANGE);
   await expect(page.getByRole('link', { name: 'Forgot password?' })).toHaveCSS('color', BLUE);
@@ -41,4 +43,21 @@ test.describe('Pre-login website look', () => {
     await expect(page.locator('.brand-pill')).toHaveText('ElevityHub');
     await expect(page.getByRole('button', { name: 'Send reset link' })).toHaveCSS('background-color', ORANGE);
   });
+});
+
+test('public verify page: ElevityHub logo and name, about link to the website help page', async ({ page }) => {
+  await page.goto(`${CENTRAL}/verify/CERT-TEST-2026-000001`);
+  await expect(page.locator('.public-topbar .wordmark')).toHaveText('ElevityHub');
+  await expect(page.locator('.public-topbar .brand-logo')).toHaveAttribute('src', 'elevityhub-icon.svg');
+  await expect(page.getByRole('link', { name: 'About certificate verification' })).toHaveAttribute(
+    'href',
+    'https://elevityhub.com/certificate-verification',
+  );
+});
+
+test('public verify page: help link is blue with an info icon', async ({ page }) => {
+  await page.goto(`${CENTRAL}/verify/CERT-TEST-2026-000001`);
+  const about = page.getByRole('link', { name: 'About certificate verification' });
+  await expect(about).toHaveCSS('color', BLUE);
+  await expect(about.locator('svg')).toBeVisible();
 });

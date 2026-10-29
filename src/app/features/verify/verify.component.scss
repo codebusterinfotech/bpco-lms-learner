@@ -21,10 +21,15 @@
   display: flex; align-items: center; justify-content: space-between;
 }
 .brand { display: flex; align-items: center; gap: 10px; }
-.brand .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--brand); }
-.brand .wordmark { color: var(--brand); font-weight: 700; font-size: 18px; letter-spacing: -0.02em; }
-.about-link { font-size: 13px; color: #78716c; text-decoration: none; }
-.about-link:hover { color: #1c1917; }
+/* ElevityHub logo + wordmark, same as the sign-in pages (user 2026-10-29; was an orange dot + the old lowercase name). */
+.brand .brand-logo { display: block; width: 28px; height: 28px; }
+.brand .wordmark { color: #0f172a; font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-weight: 700; font-size: 18px; letter-spacing: -0.01em; }
+.brand .wordmark-hub { color: #2563eb; }
+/* Help link: blue like website links, info icon, underline on hover (user 2026-10-29: looked like plain text). */
+.about-link { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: #2563eb; text-decoration: none; border-radius: 4px; }
+.about-link svg { width: 15px; height: 15px; flex-shrink: 0; }
+.about-link:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
+.about-link:hover { color: #1e40af; text-decoration: underline; }
 
 .main { flex: 1; display: flex; align-items: flex-start; justify-content: center; padding: 48px 24px 64px; }
 .verify-card {

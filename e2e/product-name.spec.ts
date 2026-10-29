@@ -14,6 +14,14 @@ const files = (dir: string): string[] =>
 test('no "Elevity Hub" (two words) left in the learner app', () => {
   const hits = files(SRC)
     .filter((f) => /\.(ts|html|scss|json|webmanifest)$/.test(f) && !f.endsWith('.spec.ts'))
-    .filter((f) => readFileSync(f, 'utf-8').includes('Elevity Hub'));
+    .filter((f) => /elevity hub/i.test(readFileSync(f, 'utf-8'))); // any case
+  expect(hits).toEqual([]);
+});
+
+// No dead links: footers point to the website's legal pages (user 2026-10-29).
+test('no href="#" placeholder links left in templates', () => {
+  const hits = files(SRC)
+    .filter((f) => /\.(ts|html)$/.test(f) && !f.endsWith('.spec.ts'))
+    .filter((f) => readFileSync(f, 'utf-8').includes('href="#"'));
   expect(hits).toEqual([]);
 });
