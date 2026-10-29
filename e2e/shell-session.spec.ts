@@ -7,7 +7,7 @@ test.describe('Authenticated shell', () => {
   }) => {
     await loginTenant(page, ACCOUNTS.alice);
     // Module 2 shell: the sidebar brand is the PRODUCT name (never the tenant)…
-    await expect(page.locator('.sidebar .brand-name')).toHaveText('Elevity Hub');
+    await expect(page.locator('.sidebar .brand-name')).toHaveText('ElevityHub');
     // …while the TENANT name lives in the topbar workspace pill.
     await expect(page.locator('.workspace-name')).toHaveText('Acme Corp');
     // alice has 3 unread (notification fixtures ntf-1/2/3) → badge + aria-label.

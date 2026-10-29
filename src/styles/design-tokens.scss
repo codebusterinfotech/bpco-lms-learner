@@ -2,7 +2,7 @@
 // Learner design system — warm orange + slate (see learner-ui-packet/design-tokens.md).
 //
 // Two-layer brand color system:
-//   --color-elevity-brand : Elevity Hub's identity color. Never overridden.
+//   --color-elevity-brand : ElevityHub's identity color. Never overridden.
 //   --color-tenant-brand  : the current tenant's brand. Overridden at runtime by
 //                           ThemeService.applyTenantBrand(); defaults to the
 //                           Elevity brand when no tenant color is set.

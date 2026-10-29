@@ -45,9 +45,9 @@ interface NavItem {
     <div class="shell" [class.shell--collapsed]="collapsed()" [class.shell--immersive]="isImmersive()">
       <!-- ===== Sidebar (desktop) ===================================== -->
       <aside class="sidebar ui-chrome" [class.is-collapsed]="collapsed()">
-        <a class="brand" routerLink="/" aria-label="Elevity Hub home">
+        <a class="brand" routerLink="/" aria-label="ElevityHub home">
           <span class="brand-dot" aria-hidden="true"></span>
-          <span class="brand-name">Elevity Hub</span>
+          <span class="brand-name">ElevityHub</span>
         </a>
 
         <ng-template #sideLink let-item>

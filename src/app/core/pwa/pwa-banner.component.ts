@@ -27,14 +27,14 @@ import { PwaService } from './pwa.service';
       </div>
     } @else if (pwa.updateReady()) {
       <div class="pwa-banner" role="status">
-        <span class="pwa-banner__text">A new version of Elevity Hub is ready.</span>
+        <span class="pwa-banner__text">A new version of ElevityHub is ready.</span>
         <button type="button" class="pwa-banner__action" (click)="pwa.reloadForUpdate()">
           Reload
         </button>
       </div>
     } @else if (pwa.canInstall()) {
       <div class="pwa-banner" role="status">
-        <span class="pwa-banner__text">Install Elevity Hub for quicker access.</span>
+        <span class="pwa-banner__text">Install ElevityHub for quicker access.</span>
         <button type="button" class="pwa-banner__action" (click)="pwa.install()">Install</button>
         <button
           type="button"

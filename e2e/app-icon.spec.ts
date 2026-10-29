@@ -3,11 +3,12 @@ import { CENTRAL, TENANT } from './helpers';
 
 // Browser tab + installed-app icon and name are ElevityHub's, same as the website
 // (user 2026-10-29), on app. and on every workspace. Was the Angular default favicon
-// and an orange "E" app icon named "Elevity Hub".
+// and an orange "E" app icon named "Elevity Hub". Tab titles say "· ElevityHub".
 
 for (const [where, origin] of [['app.', CENTRAL], ['workspace', TENANT]] as const) {
   test(`${where}: tab icon and app name are ElevityHub`, async ({ page, request }) => {
     await page.goto(`${origin}/login`);
+    await expect(page).toHaveTitle('Sign in · ElevityHub');
     await expect(page.locator('link[rel="icon"][type="image/svg+xml"]')).toHaveAttribute('href', 'icon.svg');
     await expect(page.locator('link[rel="icon"][sizes="32x32"]')).toHaveAttribute('href', 'favicon-32.png');
     await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute('content', 'ElevityHub');
