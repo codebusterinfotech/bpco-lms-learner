@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, passwordChoiceGuard } from './core/auth/auth.guard';
+import { authGuard, guestGuard, passwordChoiceGuard } from './core/auth/auth.guard';
 import { canDeactivateGuard } from './core/guards/can-deactivate.guard';
 import { AppShellComponent } from './layout/app-shell/app-shell.component';
 import { AuthLayoutComponent } from './layout/auth-layout/auth-layout.component';
@@ -133,6 +133,7 @@ export const routes: Routes = [
       {
         path: 'login',
         title: 'Sign in · ElevityHub',
+        canActivate: [guestGuard],
         loadComponent: () =>
           import('./features/auth/login/login-page.component').then(
             (m) => m.LoginPageComponent,

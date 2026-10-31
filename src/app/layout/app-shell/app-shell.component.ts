@@ -4,6 +4,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
+import { ADMIN_APP_ROLES, adminAppUrl } from '../../core/auth/auth.guard';
 import { AuthService } from '../../core/auth/auth.service';
 import { LearnerApiClient } from '../../features/learn/data/learner-api.client';
 import { NotificationsBellComponent } from '../../features/learn/notifications/notifications-bell.component';
@@ -89,6 +90,20 @@ interface NavItem {
           }
         </nav>
 
+        @if (canOpenAdmin()) {
+          <a
+            class="side-link side-switch"
+            [href]="adminUrl"
+            [attr.title]="collapsed() ? 'Switch to admin' : null"
+            data-testid="switch-to-admin"
+          >
+            <span class="side-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="17 1 21 5 17 9" /><path d="M3 11V9a4 4 0 0 1 4-4h14" /><polyline points="7 23 3 19 7 15" /><path d="M21 13v2a4 4 0 0 1-4 4H3" /></svg>
+            </span>
+            <span class="side-label">Switch to admin</span>
+          </a>
+        }
+
         <!-- Help card — pinned to the sidebar foot; hidden when collapsed. -->
         <aside class="help-card" aria-label="Need help?">
           <div class="help-card-title">Need help?</div>
@@ -123,6 +138,10 @@ interface NavItem {
 
           <!-- RIGHT: notifications + user menu -->
           <div class="actions">
+            <!-- Phones have no sidebar, so the switch sits here. -->
+            @if (canOpenAdmin()) {
+              <a class="topbar-switch" [href]="adminUrl" data-testid="switch-to-admin-mobile">Switch to admin</a>
+            }
             <app-notifications-bell />
 
             <div class="user">
@@ -213,6 +232,12 @@ export class AppShellComponent {
 
   /** "Switch workspace" shows only for people in 2+ workspaces (BP-2.3). Best effort. */
   protected readonly canSwitch = signal(false);
+
+  /** "Switch to admin": for roles the admin app lets in. A full-page load, as it is a separate build. */
+  protected readonly canOpenAdmin = computed(() =>
+    (this.user()?.roles ?? []).some((r) => ADMIN_APP_ROLES.includes(r)),
+  );
+  protected readonly adminUrl = adminAppUrl();
 
   constructor() {
     this.auth
