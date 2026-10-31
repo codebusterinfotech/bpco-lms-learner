@@ -90,6 +90,8 @@ export function loginErrorMessage(err: ApiErrorBody): string {
   switch (err.code) {
     case 'AUTH_INVALID_CREDENTIALS':
       return 'Invalid email or password.';
+    case 'AUTH_INVITE_PENDING':
+      return 'Please accept your invite first, using the link in your invite email.';
     case 'AUTH_ACCOUNT_DEACTIVATED':
       return 'Your account has been deactivated. Contact your administrator.';
     case 'AUTH_GOOGLE_REQUIRED':
