@@ -336,8 +336,7 @@ export type PositionSaveBody =
   | { position: number; max_seen: number; time_spent_delta_seconds: number } // gallery
   | { max_percent: number; time_spent_delta_seconds: number } // youtube
   | { scrolled_to_bottom: boolean; time_spent_delta_seconds: number } // text
-  | { link_opened_at: string; time_spent_delta_seconds: number } // external link, step 1
-  | { link_confirmed: true; time_spent_delta_seconds: number }; // external link, step 2
+  | { link_opened_at: string; link_confirmed: true; time_spent_delta_seconds: number }; // external link
 
 // ---- §4 Quiz runtime --------------------------------------------------------
 export interface QuestionOption {

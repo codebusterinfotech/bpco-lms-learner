@@ -1,8 +1,8 @@
 // src/app/features/learn/tokens/engagement.ts
 // -----------------------------------------------------------------------------
-// Engagement gating is UI-ONLY (design-tokens.md §4, flows.md §1): the server
-// accepts Mark Complete without checking these thresholds; the client enforces
-// them to decide when the Mark Complete button flips LOCKED → READY.
+// These thresholds decide when the Mark Complete button flips LOCKED → READY. The
+// server checks the same rules on Mark Complete (SEC40, completionProblem in
+// learner-runtime.service.ts), and video and audio also against real time.
 //
 // Frozen per design-tokens.md §4.1 / implementation-notes.md §5.1. Changing a
 // threshold post-ship is a coordinated desktop+mobile release.

@@ -251,6 +251,12 @@ export class YoutubeViewerComponent {
     }, 2400);
   }
 
+  /** Saves the latest percent now: normal saves wait for a 3% step, Mark Complete must not. */
+  flushPosition(): void {
+    this.lastSaved = this.maxPercent();
+    this.positionSave.emit({ max_percent: this.maxPercent(), time_spent_delta_seconds: 2 });
+  }
+
   private bump(pct: number): void {
     if (pct <= this.maxPercent()) return; // monotonic
     this.maxPercent.set(pct);

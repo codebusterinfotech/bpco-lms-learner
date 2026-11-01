@@ -256,15 +256,12 @@ export class ExternalLinkViewerComponent {
    *  auto-confirms the review (→ 100%), and asks the shell to auto-complete. */
   protected onOpen(): void {
     const now = new Date().toISOString();
-    const firstConfirm = !this.confirmed();
     this.opened.set(true);
     this.openedAt.set(now);
     this.confirmed.set(true);
     this.emitEngagement(); // opened + confirmed → 100
-    this.positionSave.emit({ link_opened_at: now, time_spent_delta_seconds: 1 });
-    if (firstConfirm) {
-      this.positionSave.emit({ link_confirmed: true, time_spent_delta_seconds: 1 });
-    }
+    // One save: as two requests, "confirmed" could reach the server before "opened".
+    this.positionSave.emit({ link_opened_at: now, link_confirmed: true, time_spent_delta_seconds: 1 });
     // Auto-mark complete on any open of an incomplete lesson (the shell guards
     // against a redundant call once it's actually complete).
     if (!this.completed()) this.autoComplete.emit();

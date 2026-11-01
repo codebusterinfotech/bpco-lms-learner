@@ -8,6 +8,7 @@ interface VideoContent {
   playback_url: string;
   duration_seconds: number | null;
   thumbnail_url: string | null;
+  min_watch_percent?: number | null;
 }
 
 /**
@@ -16,8 +17,9 @@ interface VideoContent {
  * progress via the Player.js postMessage protocol Bunny supports (timeupdate →
  * max_seen / duration; ended → 100%). `duration_seconds` is often null on the
  * API, so duration comes from the player. When the embed can't be tracked
- * (no Player.js events — e.g. a non-Bunny sample), a "mark as watched" fallback
- * appears so the engagement gate stays reachable. `immersive` = full-bleed mobile.
+ * (no Player.js events — e.g. a non-Bunny sample), the shell is told so that Mark
+ * Complete stays reachable, and the server decides: time on this page is saved as
+ * watched time, which the server checks against real time. `immersive` = full-bleed mobile.
  */
 @Component({
   selector: 'app-video-viewer',
@@ -35,13 +37,6 @@ interface VideoContent {
           (load)="onFrameLoad()"
         ></iframe>
       </div>
-
-      @if (showFallback() && !completed()) {
-        <label class="vid-fallback">
-          <input type="checkbox" [checked]="confirmed()" (change)="onConfirm($event)" />
-          <span>I've watched this video</span>
-        </label>
-      }
     </div>
   `,
   styleUrl: './video-viewer.component.scss',
@@ -53,6 +48,8 @@ export class VideoViewerComponent {
   readonly immersive = input(false);
   readonly engagementChange = output<number>();
   readonly positionSave = output<PositionSaveBody>();
+  /** True when the player sends no progress at all, so the page cannot tell how far it got. */
+  readonly untrackable = output<boolean>();
 
   private readonly sanitizer = inject(DomSanitizer);
   private readonly destroyRef = inject(DestroyRef);
@@ -61,10 +58,9 @@ export class VideoViewerComponent {
   protected readonly duration = signal(0);
   protected readonly maxSeen = signal(0);
   protected readonly trackable = signal(false);
-  protected readonly showFallback = signal(false);
-  protected readonly confirmed = signal(false);
 
   private fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+  private clockTimer: ReturnType<typeof setInterval> | null = null;
   private saveThrottle = 0;
 
   /**
@@ -97,13 +93,13 @@ export class VideoViewerComponent {
     const msg = data as { context?: string; event?: string; value?: { seconds?: number; duration?: number } };
     if (!msg || msg.context !== 'player.js') return;
     if (msg.event === 'ready') {
+      this.markTrackable(); // the player answers, so a learner who has not pressed play yet is not "untrackable"
       this.subscribe();
     } else if (msg.event === 'timeupdate' && msg.value) {
       const dur = msg.value.duration ?? this.content().duration_seconds ?? 0;
       const secs = msg.value.seconds ?? 0;
       if (dur > 0) {
-        this.trackable.set(true);
-        this.showFallback.set(false);
+        this.markTrackable();
         this.duration.set(dur);
         if (secs > this.maxSeen()) this.maxSeen.set(secs);
         this.emit();
@@ -132,17 +128,52 @@ export class VideoViewerComponent {
     this.destroyRef.onDestroy(() => {
       window.removeEventListener('message', this.onMessage);
       if (this.fallbackTimer) clearTimeout(this.fallbackTimer);
+      this.stopFallbackClock();
     });
   }
 
   protected onFrameLoad(): void {
     this.subscribe();
-    // If no Player.js progress arrives shortly, reveal the manual fallback so the
-    // engagement gate isn't a dead-end for un-trackable embeds.
+    // If the player says nothing at all shortly, tell the shell so that Mark Complete
+    // isn't a dead-end for un-trackable embeds; the server still makes the decision.
     if (this.fallbackTimer) clearTimeout(this.fallbackTimer);
     this.fallbackTimer = setTimeout(() => {
-      if (!this.trackable()) this.showFallback.set(true);
+      if (!this.trackable()) {
+        this.untrackable.emit(true);
+        this.startFallbackClock();
+      }
     }, 6000);
+  }
+
+  private markTrackable(): void {
+    this.trackable.set(true);
+    this.untrackable.emit(false);
+    this.stopFallbackClock();
+  }
+
+  /**
+   * Without player events, time on this page stands in for watching, at the fastest
+   * speed the server accepts (2x). It saves regularly, as a tracked player would, so
+   * the server's own clock counts it. Nothing on screen depends on this.
+   */
+  private startFallbackClock(): void {
+    if (this.clockTimer) return;
+    const length = this.content().duration_seconds ?? Number.MAX_SAFE_INTEGER;
+    const startedAt = Date.now();
+    const seed = this.maxSeen();
+    let lastSave = startedAt;
+    const tick = () => {
+      this.maxSeen.set(Math.min(length, seed + ((Date.now() - startedAt) / 1000) * 2));
+      if (Date.now() - lastSave >= 15000) { lastSave = Date.now(); this.flush(); }
+      if (this.maxSeen() >= length) this.stopFallbackClock();
+    };
+    tick();
+    this.clockTimer = setInterval(tick, 1000);
+  }
+
+  private stopFallbackClock(): void {
+    if (this.clockTimer) clearInterval(this.clockTimer);
+    this.clockTimer = null;
   }
 
   private subscribe(): void {
@@ -156,12 +187,8 @@ export class VideoViewerComponent {
     }
   }
 
-  protected onConfirm(e: Event): void {
-    const on = (e.target as HTMLInputElement).checked;
-    this.confirmed.set(on);
-    this.engagementChange.emit(on ? 100 : 0);
-    if (on) this.flush();
-  }
+  /** Saves the latest position now, so Mark Complete does not wait for the next regular save. */
+  flushPosition(): void { this.flush(); }
 
   private emit(): void {
     if (this.duration() > 0) this.engagementChange.emit((this.maxSeen() / this.duration()) * 100);

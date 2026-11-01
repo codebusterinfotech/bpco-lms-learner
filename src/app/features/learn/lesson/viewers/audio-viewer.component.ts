@@ -332,7 +332,12 @@ export class AudioViewerComponent {
     this.current.set(t);
     if (t > this.maxSeen()) this.maxSeen.set(t);
     this.emit();
+    // Regular saves while playing: the server checks listened time against real time.
+    if (Date.now() - this.saveThrottle > 5000) { this.saveThrottle = Date.now(); this.savePosition(5); }
   }
+
+  /** Saves the latest position now, so Mark Complete does not wait for the next regular save. */
+  flushPosition(): void { this.savePosition(1); }
 
   protected onPlay(): void { this.playing.set(true); }
 
@@ -422,6 +427,8 @@ export class AudioViewerComponent {
   }
 
   private emit(): void { this.engagementChange.emit((this.maxSeen() / this.duration()) * 100); }
+
+  private saveThrottle = 0;
 
   private savePosition(delta: number): void {
     this.positionSave.emit({

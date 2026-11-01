@@ -27,12 +27,12 @@
       @switch (contentType()) {
         @case ('video') {
           @if (videoContent(); as x) {
-            <app-video-viewer [content]="x" [progress]="unlocked()!.progress" [completed]="completed()" [immersive]="isMobile()" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
+            <app-video-viewer #viewer [content]="x" [progress]="unlocked()!.progress" [completed]="completed()" [immersive]="isMobile()" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" (untrackable)="videoUntrackable.set($event)" />
           } @else { <ng-container [ngTemplateOutlet]="unavailable" /> }
         }
         @case ('audio') {
           @if (audioContent(); as x) {
-            <app-audio-viewer [content]="x" [progress]="unlocked()!.progress" [title]="m.title" [immersive]="isMobile()" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
+            <app-audio-viewer #viewer [content]="x" [progress]="unlocked()!.progress" [title]="m.title" [immersive]="isMobile()" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
           } @else { <ng-container [ngTemplateOutlet]="unavailable" /> }
         }
         @case ('pdf') {
@@ -52,7 +52,7 @@
         }
         @case ('youtube') {
           @if (youtubeContent(); as x) {
-            <app-youtube-viewer [content]="x" [progress]="unlocked()!.progress" [immersive]="isMobile()" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
+            <app-youtube-viewer #viewer [content]="x" [progress]="unlocked()!.progress" [immersive]="isMobile()" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
           } @else { <ng-container [ngTemplateOutlet]="unavailable" /> }
         }
         @case ('external_link') {

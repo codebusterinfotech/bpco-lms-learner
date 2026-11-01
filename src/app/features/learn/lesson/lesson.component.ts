@@ -1,7 +1,7 @@
 // src/app/features/learn/lesson/lesson.component.ts
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MessageService } from 'primeng/api';
@@ -172,6 +172,8 @@ export class LessonComponent {
   protected readonly markState = computed(() => {
     const ct = this.contentType();
     if (!ct) return 'locked' as const;
+    // The player sends nothing, so only the server can say whether enough time has passed.
+    if (this.videoUntrackable() && !this.completed()) return 'ready' as const;
     return markCompleteState(ct, this.engagementPercent(), this.completed(), this.configuredThreshold());
   });
   /** Position (0–100) of the dashed unlock-point marker on the engagement bar,
@@ -328,6 +330,12 @@ export class LessonComponent {
     }
   });
 
+  protected readonly videoUntrackable = signal(false);
+  /** The time-based viewer on screen, whose saves wait for a cadence (others save at once). */
+  private readonly viewer = viewChild<{ flushPosition(): void }>('viewer');
+  /** Position saves still on their way. */
+  private readonly pendingSaves = new Set<Promise<void>>();
+
   constructor() {
     if (typeof window !== 'undefined' && window.matchMedia) {
       const mq = window.matchMedia('(max-width: 767px)');
@@ -357,6 +365,7 @@ export class LessonComponent {
     this.loading.set(true);
     this.error.set(false);
     this.engagementPercent.set(0);
+    this.videoUntrackable.set(false);
     this.completedLocal.set(false);
     this.celebrating.set(false);
     this.drawerOpen.set(false);
@@ -385,11 +394,11 @@ export class LessonComponent {
     this.engagementPercent.update((cur) => Math.max(cur, Math.min(100, Math.round(pct))));
   }
   protected onPositionSave(body: PositionSaveBody): void {
-    void this.api.savePosition(this.enrolmentId(), this.lessonId(), body).catch((e) => {
+    const save: Promise<void> = this.api.savePosition(this.enrolmentId(), this.lessonId(), body).catch((e) => {
       // Position saves fire on a cadence for time-based viewers, so a blanket toast
       // would spam. Surface only the external-link open/confirm 422 (the learner
       // took a deliberate action that the server couldn't record/validate).
-      const isLinkSave = 'link_opened_at' in body || 'link_confirmed' in body;
+      const isLinkSave = 'link_opened_at' in body;
       if (isLinkSave && e instanceof HttpErrorResponse && e.status === 422) {
         this.toast.add({
           severity: 'warn',
@@ -397,7 +406,8 @@ export class LessonComponent {
           life: 5000,
         });
       }
-    });
+    }).finally(() => this.pendingSaves.delete(save));
+    this.pendingSaves.add(save);
   }
 
   /** @param opts.advance when false (auto-complete on external-link open), stay on
@@ -408,6 +418,9 @@ export class LessonComponent {
     const advance = opts?.advance !== false;
     this.marking.set(true);
     try {
+      // The server checks the saved position, so it must have the latest one first.
+      this.viewer()?.flushPosition();
+      await Promise.all([...this.pendingSaves]);
       const res: CompleteResponse = await this.api.markComplete(this.enrolmentId(), this.lessonId(), {
         method: 'engagement',
       });
@@ -432,8 +445,12 @@ export class LessonComponent {
         }, 800);
       }
     } catch (e) {
-      const code = (e as HttpErrorResponse)?.error?.code as string | undefined;
-      if (code === 'enrolment_not_active') {
+      const body = (e as HttpErrorResponse)?.error;
+      const code = (body?.code ?? body?.error?.code) as string | undefined;
+      if (code === 'completion_rule_not_met') {
+        // Skipped ahead, or too quick: the server's own message says what is left.
+        this.toast.add({ severity: 'warn', summary: (body?.message ?? body?.error?.message) as string, life: 6000 });
+      } else if (code === 'enrolment_not_active') {
         this.toast.add({ severity: 'error', summary: 'This course is no longer active. Contact your admin.', life: 5000 });
         void this.router.navigate(['/courses']);
       } else if (code === 'lesson_locked') {

@@ -1,0 +1,133 @@
+// e2e-real/lesson-rules.real.spec.ts
+//
+// SEC40: the server checks lesson completion, and video and audio against real time.
+// A real browser and the real API, so a genuine learner is proved not to be refused:
+// the app saves its latest position before Mark Complete, and these tests really wait.
+import { APIRequestContext, Page, expect, test } from '@playwright/test';
+import { apiClient, fx, origin } from './fixtures';
+
+test.describe('Lesson completion rules (SEC40)', () => {
+  let admin: APIRequestContext;
+  let plainId = '';
+  let courseNo = 0;
+
+  const ok = async <T = Record<string, string>>(res: { ok(): boolean; status(): number; text(): Promise<string>; json(): Promise<T> }): Promise<T> => {
+    if (!res.ok()) throw new Error(`${res.status()} ${await res.text()}`);
+    return res.json();
+  };
+
+  /** A published course with one lesson of this type, assigned to the plain learner. */
+  async function lessonFor(type: string, addContent: (lessonId: string) => Promise<unknown>) {
+    courseNo += 1;
+    const title = `Rules ${courseNo} ${Date.now()}`;
+    const course = await ok(await admin.post('/api/v1/admin/courses', { data: { title, short_description: 'Short' } }));
+    const mod = await ok(await admin.post(`/api/v1/admin/courses/${course['id']}/modules`, { data: { title: 'M' } }));
+    const lesson = await ok(await admin.post(`/api/v1/admin/modules/${mod['id']}/lessons`, { data: { title: `${type} lesson`, content_type: type } }));
+    await addContent(lesson['id']);
+    await ok(await admin.patch(`/api/v1/admin/courses/${course['id']}`, {
+      data: { full_description: '<p>About this course.</p>', cover_image_url: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' },
+    }));
+    await ok(await admin.post(`/api/v1/admin/courses/${course['id']}/publish`));
+    await ok(await admin.post('/api/v1/admin/enrolments', { data: { course_id: course['id'], targets: { user_ids: [plainId] } } }));
+    return { lessonId: lesson['id'], title };
+  }
+
+  /** Signs the browser in as the learner and opens the lesson. */
+  async function openLesson(page: Page, lesson: { lessonId: string; title: string }) {
+    await ok(await page.request.post(`${origin()}/api/v1/auth/login`, { data: { email: fx.users.plain.email, password: fx.users.plain.password } }));
+    const mine = await ok<{ data?: Array<{ enrolment_id: string; course: { title: string } }> }>(await page.request.get(`${origin()}/api/v1/learner/my-courses?page_size=50`));
+    const enrolment = mine.data!.find((e) => e.course.title === lesson.title)!;
+    const url = `${origin()}/api/v1/learner/courses/${enrolment.enrolment_id}/lessons/${lesson.lessonId}`;
+    await page.goto(`${origin()}/courses/${enrolment.enrolment_id}/lessons/${lesson.lessonId}`);
+    return {
+      status: async () => (await ok<{ progress: { status: string } }>(await page.request.get(url))).progress.status,
+    };
+  }
+  const markButton = (page: Page) => page.locator('app-mark-complete-button button:visible').first();
+
+  test.beforeAll(async () => {
+    admin = await apiClient();
+    await ok(await admin.post('/api/v1/auth/login', { data: { email: fx.users.admin.email, password: fx.users.admin.password } }));
+    const plain = await apiClient();
+    await ok(await plain.post('/api/v1/auth/login', { data: { email: fx.users.plain.email, password: fx.users.plain.password } }));
+    const me = await ok<{ id?: string; user?: { id: string } }>(await plain.get('/api/v1/me'));
+    plainId = (me.user?.id ?? me.id)!;
+    await plain.dispose();
+  });
+
+  test.afterAll(async () => {
+    await admin.dispose();
+  });
+
+  test('audio: skipping to the end is refused with a clear message; after enough real time the same button works', async ({ page }) => {
+    // 1,000 MPEG-1 Layer III frames, about 26 seconds, so 85% at 2x needs about 11 seconds.
+    const frame = Buffer.alloc(417);
+    frame.set([0xff, 0xfb, 0x90, 0x00]);
+    const mp3 = Buffer.concat(Array.from({ length: 1000 }, () => frame));
+    const lesson = await lessonFor('audio', async (id) =>
+      ok(await admin.post(`/api/v1/admin/lessons/${id}/audio`, { multipart: { file: { name: 'talk.mp3', mimeType: 'audio/mpeg', buffer: mp3 } } })),
+    );
+    // Local uploads are not behind the dev-server proxy (production serves them from Bunny).
+    await page.route('**/uploads/**', (route) => route.fulfill({ status: 200, contentType: 'audio/mpeg', body: mp3 }));
+    const l = await openLesson(page, lesson);
+    await page.waitForFunction(() => (document.querySelector('audio')?.duration ?? 0) > 0);
+    // Skip to the end by clicking the end of the waveform.
+    const wave = page.getByRole('slider', { name: 'Seek' });
+    const box = (await wave.boundingBox())!;
+    await wave.click({ position: { x: box.width - 2, y: box.height / 2 } });
+    await expect(markButton(page)).toBeEnabled();
+
+    await markButton(page).click();
+    await expect(page.getByText('Please keep listening.', { exact: false })).toBeVisible();
+    expect(await l.status()).not.toBe('completed');
+
+    await page.waitForTimeout(13_000);
+    await markButton(page).click();
+    await expect.poll(() => l.status()).toBe('completed');
+  });
+
+  const videoLesson = () =>
+    lessonFor('video', async (id) =>
+      ok(await admin.post(`/api/v1/admin/lessons/${id}/video`, { multipart: { file: { name: 'clip.mp4', mimeType: 'video/mp4', buffer: Buffer.alloc(2048) } } })),
+    );
+
+  test('a player that sends nothing: no tick box, Mark complete opens and the server decides', async ({ page }) => {
+    const l = await openLesson(page, await videoLesson());
+    await expect(markButton(page)).toBeEnabled({ timeout: 20_000 });
+    await expect(page.getByRole('checkbox')).toHaveCount(0);
+    await markButton(page).click(); // the same instant it opens: no time recorded yet
+    await expect(page.getByText('Please keep watching.', { exact: false })).toBeVisible();
+    expect(await l.status()).not.toBe('completed');
+    await page.waitForTimeout(3_000);
+    await markButton(page).click();
+    await expect.poll(() => l.status()).toBe('completed');
+  });
+
+  test('a working player not played yet: Mark complete stays locked, as before', async ({ page }) => {
+    await openLesson(page, await videoLesson());
+    await markButton(page).waitFor();
+    await page.evaluate(() => window.postMessage(JSON.stringify({ context: 'player.js', event: 'ready' }), '*'));
+    await page.waitForTimeout(8_000);
+    await expect(markButton(page)).toBeDisabled();
+  });
+
+  test('external link: opening it completes the lesson on the server', async ({ page, context }) => {
+    const lesson = await lessonFor('external_link', async (id) =>
+      ok(await admin.put(`/api/v1/admin/lessons/${id}/external-link`, { data: { external_url: 'https://example.com/guide', button_label: 'Open guide' } })),
+    );
+    const l = await openLesson(page, lesson);
+    await context.route('https://example.com/**', (route) => route.fulfill({ status: 200, body: 'guide' }));
+    await page.getByRole('link', { name: 'Open guide' }).first().click();
+    await expect.poll(() => l.status()).toBe('completed');
+  });
+
+  test('text: the end of a short article is reached, then Mark complete works', async ({ page }) => {
+    const lesson = await lessonFor('text', async (id) =>
+      ok(await admin.patch(`/api/v1/admin/lessons/${id}/text`, { data: { content_html: '<p>A short article.</p>' } })),
+    );
+    const l = await openLesson(page, lesson);
+    await expect(markButton(page)).toBeEnabled();
+    await markButton(page).click();
+    await expect.poll(() => l.status()).toBe('completed');
+  });
+});
