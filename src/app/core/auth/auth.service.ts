@@ -196,8 +196,15 @@ export class AuthService {
 
   /** Lost phone + backup codes, step 1: password check, code emailed. Always resolves the same way. */
   async requestTwoFactorReset(email: string, password: string): Promise<void> {
-    await firstValueFrom(
-      this.http.post(`${this.base}/auth/2fa/reset/request`, { email, password }, { headers: WEB_PLATFORM }),
+    // The same background captcha as sign-in, after repeated wrong passwords (SEC50).
+    await this.withCaptcha((captchaToken) =>
+      firstValueFrom(
+        this.http.post(
+          `${this.base}/auth/2fa/reset/request`,
+          captchaToken ? { email, password, captchaToken } : { email, password },
+          { headers: WEB_PLATFORM },
+        ),
+      ),
     );
   }
 

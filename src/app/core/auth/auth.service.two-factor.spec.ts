@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AuthService } from './auth.service';
+import { RecaptchaService } from './recaptcha.service';
 import { isTwoFactorChallenge } from './auth.models';
 
 describe('AuthService two-factor', () => {
@@ -43,6 +44,20 @@ describe('AuthService two-factor', () => {
     const res = await pending;
     expect(res.redirectTo).toBe('/');
     expect(auth.isAuthenticated).toBe(true);
+  });
+
+  it('reset request: when the API asks for the captcha, it retries once with a token (SEC50)', async () => {
+    vi.spyOn(TestBed.inject(RecaptchaService), 'execute').mockResolvedValue('captcha-token');
+    const done = auth.requestTwoFactorReset('a@b.test', 'pw');
+    http
+      .expectOne('/api/v1/auth/2fa/reset/request')
+      .flush({ code: 'AUTH_CAPTCHA_REQUIRED', message: 'check', details: { siteKey: 'site' } }, { status: 400, statusText: 'Bad Request' });
+    await Promise.resolve();
+    await new Promise((r) => setTimeout(r));
+    const retry = http.expectOne('/api/v1/auth/2fa/reset/request');
+    expect(retry.request.body).toEqual({ email: 'a@b.test', password: 'pw', captchaToken: 'captcha-token' });
+    retry.flush({ message: 'If the details are correct, we have emailed you a code.' });
+    await done;
   });
 
   it('reset request, confirm and cancel call the right endpoints', async () => {
