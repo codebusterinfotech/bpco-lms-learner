@@ -35,6 +35,9 @@ module.exports = {
       proxy.on('proxyReq', (proxyReq) => {
         const h = jarHeader();
         if (h) proxyReq.setHeader('cookie', h);
+        // The API refuses changes from a page on another address (SEC51); here the
+        // page is localhost and this proxy speaks for it, so it sends none.
+        proxyReq.removeHeader('origin');
       });
       proxy.on('proxyRes', (proxyRes) => {
         const setCookies = proxyRes.headers['set-cookie'];
