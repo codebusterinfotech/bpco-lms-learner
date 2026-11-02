@@ -59,7 +59,7 @@ test.describe('Lesson completion rules (SEC40)', () => {
     await admin.dispose();
   });
 
-  test('audio: skipping to the end is refused with a clear message; after enough real time the same button works', async ({ page }) => {
+  test('audio: skipping to the end is refused with a clear message, waiting does not help; listening through works', async ({ page }) => {
     // 1,000 MPEG-1 Layer III frames, about 26 seconds, so 85% at 2x needs about 11 seconds.
     const frame = Buffer.alloc(417);
     frame.set([0xff, 0xfb, 0x90, 0x00]);
@@ -81,7 +81,18 @@ test.describe('Lesson completion rules (SEC40)', () => {
     await expect(page.getByText('Please keep listening.', { exact: false })).toBeVisible();
     expect(await l.status()).not.toBe('completed');
 
+    // SEC64: time with the page open is not listening.
     await page.waitForTimeout(13_000);
+    await markButton(page).click();
+    await expect(page.getByText('Please keep listening.', { exact: false })).toBeVisible();
+    expect(await l.status()).not.toBe('completed');
+
+    // Back to the start, 2x, listen to the end: the same button works.
+    await wave.click({ position: { x: 1, y: box.height / 2 } });
+    for (let i = 0; i < 3; i++) await page.getByRole('button', { name: /^Playback speed/ }).click();
+    await expect(page.getByRole('button', { name: 'Playback speed 2x' })).toBeVisible();
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await page.waitForFunction(() => document.querySelector('audio')?.ended === true, null, { timeout: 30_000 });
     await markButton(page).click();
     await expect.poll(() => l.status()).toBe('completed');
   });

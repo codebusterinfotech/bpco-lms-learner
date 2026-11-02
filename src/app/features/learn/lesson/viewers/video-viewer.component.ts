@@ -62,6 +62,9 @@ export class VideoViewerComponent {
   private fallbackTimer: ReturnType<typeof setTimeout> | null = null;
   private clockTimer: ReturnType<typeof setInterval> | null = null;
   private saveThrottle = 0;
+  /** Seconds played since the last save; drags add nothing (SEC64). */
+  private played = 0;
+  private lastSecs: number | null = null;
 
   /**
    * Bunny's embed player autoplays unless the URL says otherwise, and this iframe
@@ -101,6 +104,7 @@ export class VideoViewerComponent {
       if (dur > 0) {
         this.markTrackable();
         this.duration.set(dur);
+        this.countPlayed(secs);
         if (secs > this.maxSeen()) this.maxSeen.set(secs);
         this.emit();
         if (Date.now() - this.saveThrottle > 5000) { this.saveThrottle = Date.now(); this.flush(); }
@@ -163,7 +167,9 @@ export class VideoViewerComponent {
     const seed = this.maxSeen();
     let lastSave = startedAt;
     const tick = () => {
+      const before = this.maxSeen();
       this.maxSeen.set(Math.min(length, seed + ((Date.now() - startedAt) / 1000) * 2));
+      this.played += Math.max(0, this.maxSeen() - before);
       if (Date.now() - lastSave >= 15000) { lastSave = Date.now(); this.flush(); }
       if (this.maxSeen() >= length) this.stopFallbackClock();
     };
@@ -193,10 +199,22 @@ export class VideoViewerComponent {
   private emit(): void {
     if (this.duration() > 0) this.engagementChange.emit((this.maxSeen() / this.duration()) * 100);
   }
+  /** Small forward steps are playing; a bigger jump is a drag and adds nothing. */
+  private countPlayed(secs: number): void {
+    const last = this.lastSecs;
+    this.lastSecs = secs;
+    if (last == null) return;
+    const step = secs - last;
+    if (step > 0 && step <= 3) this.played += step;
+  }
+
   private flush(): void {
+    const played = Math.round(this.played * 10) / 10;
+    this.played = 0;
     this.positionSave.emit({
       position_seconds: Math.round(this.maxSeen()),
       max_seen_seconds: Math.round(this.maxSeen()),
+      played_seconds: played,
       time_spent_delta_seconds: 5,
     });
   }

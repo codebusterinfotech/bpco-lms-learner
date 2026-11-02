@@ -331,7 +331,7 @@ export interface CompleteResponse {
 }
 
 export type PositionSaveBody =
-  | { position_seconds: number; max_seen_seconds: number; time_spent_delta_seconds: number } // video, audio
+  | { position_seconds: number; max_seen_seconds: number; played_seconds: number; time_spent_delta_seconds: number } // video, audio
   | { last_page: number; max_page_reached: number; time_spent_delta_seconds: number } // pdf
   | { position: number; max_seen: number; time_spent_delta_seconds: number } // gallery
   | { max_percent: number; time_spent_delta_seconds: number } // youtube

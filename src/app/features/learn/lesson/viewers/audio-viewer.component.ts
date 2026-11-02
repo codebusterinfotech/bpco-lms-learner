@@ -330,6 +330,10 @@ export class AudioViewerComponent {
     if (!el) return;
     const t = el.currentTime;
     this.current.set(t);
+    // Small forward steps are listening; a bigger jump is a seek or skip and adds nothing (SEC64).
+    const last = this.lastTime;
+    this.lastTime = t;
+    if (last != null && t - last > 0 && t - last <= 3) this.played += t - last;
     if (t > this.maxSeen()) this.maxSeen.set(t);
     this.emit();
     // Regular saves while playing: the server checks listened time against real time.
@@ -429,11 +433,17 @@ export class AudioViewerComponent {
   private emit(): void { this.engagementChange.emit((this.maxSeen() / this.duration()) * 100); }
 
   private saveThrottle = 0;
+  /** Seconds listened since the last save; seeks and skips add nothing (SEC64). */
+  private played = 0;
+  private lastTime: number | null = null;
 
   private savePosition(delta: number): void {
+    const played = Math.round(this.played * 10) / 10;
+    this.played = 0;
     this.positionSave.emit({
       position_seconds: Math.round(this.current()),
       max_seen_seconds: Math.round(this.maxSeen()),
+      played_seconds: played,
       time_spent_delta_seconds: delta,
     });
   }
