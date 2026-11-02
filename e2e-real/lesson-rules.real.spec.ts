@@ -97,9 +97,11 @@ test.describe('Lesson completion rules (SEC40)', () => {
     await expect.poll(() => l.status()).toBe('completed');
   });
 
+  // An MP4 header (the API checks the bytes, SEC52), then padding.
+  const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypmp42'), Buffer.alloc(2036)]);
   const videoLesson = () =>
     lessonFor('video', async (id) =>
-      ok(await admin.post(`/api/v1/admin/lessons/${id}/video`, { multipart: { file: { name: 'clip.mp4', mimeType: 'video/mp4', buffer: Buffer.alloc(2048) } } })),
+      ok(await admin.post(`/api/v1/admin/lessons/${id}/video`, { multipart: { file: { name: 'clip.mp4', mimeType: 'video/mp4', buffer: mp4 } } })),
     );
 
   test('a player that sends nothing: no tick box, Mark complete opens and the server decides', async ({ page }) => {
