@@ -89,7 +89,8 @@ function formatLockTime(iso: string | undefined): string | null {
 export function loginErrorMessage(err: ApiErrorBody): string {
   switch (err.code) {
     case 'AUTH_INVALID_CREDENTIALS':
-      return 'Invalid email or password.';
+      // SEC60 (DEC-73): the same for an unknown email, a wrong password and a Google-only account.
+      return 'Invalid email or password. If you usually sign in with Google, use Continue with Google.';
     case 'AUTH_INVITE_PENDING':
       return 'Please accept your invite first, using the link in your invite email.';
     case 'AUTH_ACCOUNT_DEACTIVATED':

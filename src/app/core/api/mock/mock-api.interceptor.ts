@@ -238,7 +238,7 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
     if (!tenant) return fail(404, 'TENANT_NOT_FOUND', 'Workspace not found.');
     const u = tenant.users.find((x) => x.email.toLowerCase() === (body['email'] ?? '').toLowerCase());
     if (!u || u.password !== body['password'])
-      return fail(401, 'AUTH_INVALID_CREDENTIALS', 'Invalid email or password.');
+      return fail(401, 'AUTH_INVALID_CREDENTIALS', 'Invalid email or password. If you usually sign in with Google, use Continue with Google.');
     if (u.status === 'deactivated')
       return fail(403, 'AUTH_ACCOUNT_DEACTIVATED', 'Account deactivated.');
     if (u.status === 'locked') {
@@ -260,7 +260,7 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
       if (u && u.password === body['password'] && u.status === 'active') matches.push({ tenant: t, user: u });
     }
     if (matches.length === 0)
-      return fail(401, 'AUTH_INVALID_CREDENTIALS', 'Invalid email or password.');
+      return fail(401, 'AUTH_INVALID_CREDENTIALS', 'Invalid email or password. If you usually sign in with Google, use Continue with Google.');
     if (matches.length === 1) {
       const { tenant: t, user: u } = matches[0];
       const exchangeToken = b64encode({ k: 'exch', userId: u.id, sub: t.subdomain, iat: Date.now() });
