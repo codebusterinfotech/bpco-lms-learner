@@ -11,7 +11,7 @@
 } @else if (summary(); as s) {
   <!-- ============ Shared: certificate card (M6 activates Download PDF) ============ -->
   <ng-template #certCard>
-    @if (issuedCert() || certPreparing()) {
+    @if (issuedCert() || certState() === 'issued') {
       <!-- Certificate issued — celebratory ready card + working Download PDF (3-state button). -->
       <div class="cert-ready">
         <div class="cert-ready-head">
@@ -47,20 +47,21 @@
 
         <a class="cert-viewall" routerLink="/profile/certificates">View all certificates</a>
       </div>
-    } @else {
-      <!-- Defensive fallback: certificate not yet available (M4 coming-soon note). -->
-      <div class="cert-card">
+    } @else if (certState() === 'preparing') {
+      <!-- LF6 L3: being prepared (waiting for a signatory, or retried after an error). No
+           reason, spinner or button: nothing the learner can do helps; a notification comes. -->
+      <div class="cert-card cert-card--waiting" data-testid="cert-preparing">
         <span class="cert-ico" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="14" rx="2" /><circle cx="12" cy="10" r="2.4" /><path d="M8.5 18l1.5 3 2-1.4 2 1.4 1.5-3" /></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15.5 14" /></svg>
         </span>
         <div class="cert-body">
-          <span class="cert-eyebrow">Compliance record</span>
-          <h3 class="cert-title">Certificate on the way</h3>
-          <p class="cert-copy">Your certificate of completion will be available to download shortly.</p>
+          <span class="cert-eyebrow">Certificate</span>
+          <h3 class="cert-title">Your certificate is being prepared</h3>
+          <p class="cert-copy">We'll notify you as soon as it's ready.</p>
         </div>
-        <span class="cert-soon">Coming soon</span>
       </div>
     }
+    <!-- LF6 L6: a course that gives no certificate shows no certificate card. -->
   </ng-template>
 
   @if (isMobile()) {

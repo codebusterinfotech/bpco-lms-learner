@@ -28,14 +28,16 @@
 .cert-viewall { display: block; margin-top: 14px; font-size: 0.85rem; font-weight: 600; color: var(--text-muted, #78716c); &:hover { color: var(--brand, #ea580c); } }
 .cert-delayed-help { margin-top: 10px; font-size: 0.75rem; color: var(--text-muted, #64748b); line-height: 1.5; }
 
-/* ============ certificate: coming-soon fallback (defensive, certAvailable === false) ============ */
+/* ============ certificate: being prepared (LF6 L3, certificate.state === "preparing") ============ */
 .cert-card { display: flex; align-items: center; gap: 18px; padding: 20px 22px; background: var(--card-bg, #fff); border: 1px solid var(--border, #ece5d8); border-radius: 14px; box-shadow: var(--shadow-sm); margin-bottom: var(--space-4); }
 .cert-ico { flex: 0 0 auto; width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center; background: var(--surface-alt, #f1f5f9); color: var(--text-soft, #94a3b8); svg { width: 28px; height: 28px; } }
 .cert-body { flex: 1; min-width: 0; }
 .cert-eyebrow { font-size: 0.66rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #059669; }
 .cert-title { font-size: 1.05rem; font-weight: 800; color: var(--text); margin: 2px 0 5px; }
 .cert-copy { font-size: 0.85rem; color: var(--text-muted); line-height: 1.5; }
-.cert-soon { flex: 0 0 auto; font-size: 0.8rem; font-weight: 700; color: var(--text-soft, #94a3b8); background: var(--surface-alt, #f1f5f9); padding: 8px 14px; border-radius: 999px; }
+/* LF6: the "being prepared" card, same shape as .cert-card with a warm icon. */
+.cert-card--waiting .cert-ico { background: #fff7ed; color: var(--brand, #ea580c); }
+.cert-card--waiting .cert-eyebrow { color: var(--brand, #ea580c); }
 
 /* ============ DESKTOP ============ */
 .c-desktop { display: grid; grid-template-columns: 340px 1fr; align-items: start; min-height: 100vh; }

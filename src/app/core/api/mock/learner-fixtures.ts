@@ -2136,6 +2136,7 @@ export function completionSummary(enrolmentId: string): LearnerResult {
       final_quiz: finalQuiz,
     },
     certificate: {
+      state: 'issued',
       available: true,
       generated_at: cert.issued_at,
       download_url: `/learner/certificates/${cert.cert_id_text}/download`,

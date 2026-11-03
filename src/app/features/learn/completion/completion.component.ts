@@ -68,10 +68,9 @@ export class CompletionComponent {
 
   protected readonly courseTitle = computed(() => this.summary()?.enrolment.course_title ?? this.course()?.course.title ?? '');
   protected readonly finalScore = computed(() => this.summary()?.stats.final_quiz?.best_score_percent ?? null);
-  protected readonly certAvailable = computed(() => this.summary()?.certificate.available ?? false);
-  /** Show the card in a "preparing" state while the issued-cert lookup runs, or
-   *  when the summary flags it available before the record lands in the list. */
-  protected readonly certPreparing = computed(() => this.certLoading() || this.certAvailable());
+  /** LF6: none = this course gives no certificate (no card); preparing = being prepared
+   *  (waiting for a signatory or retried after an error; no reason shown); issued. */
+  protected readonly certState = computed(() => this.summary()?.certificate.state ?? 'none');
 
   constructor() {
     if (typeof window !== 'undefined' && window.matchMedia) {

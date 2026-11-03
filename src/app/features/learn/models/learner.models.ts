@@ -499,6 +499,8 @@ export interface CompletionSummaryResponse {
     } | null;
   };
   certificate: {
+    /** LF6: none = the course gives no certificate; preparing = being prepared (no reason given); issued. */
+    state: 'none' | 'preparing' | 'issued';
     available: boolean; // false in M4 (M6+ turns on)
     generated_at: string | null;
     download_url: string | null;
