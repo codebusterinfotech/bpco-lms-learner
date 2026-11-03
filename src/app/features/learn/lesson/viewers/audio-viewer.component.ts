@@ -1,6 +1,7 @@
 // src/app/features/learn/lesson/viewers/audio-viewer.component.ts
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, linkedSignal, output, signal, untracked, viewChild } from '@angular/core';
 import type { PositionSaveBody, ProgressPayload } from '../../models/learner.models';
+import { LinkRenewal, type RenewContent } from './link-renewal';
 
 interface AudioContent { storage_url: string; duration_seconds: number; waveform_peaks: number[]; thumbnail_url?: string | null }
 
@@ -10,9 +11,11 @@ const DEFAULT_AUDIO_COVER = '/audio-cover-default.svg';
 
 /**
  * Audio/podcast viewer (L06 / M06). Real playback via a hidden <audio> element
- * decoding the same-origin, authed media URL (/api/v1/media/audio/…): the session
- * cookie rides along automatically, so NO crossorigin attribute (adding it would
- * force an anonymous, CORS-gated request and break the media). The whole UI is
+ * from a signed CDN link (SEC61), or the same-origin authed media URL without the
+ * CDN (the session cookie rides along). NO crossorigin attribute: media plays from
+ * another site without CORS, and adding it would make the same-origin case send no
+ * cookie. A link that runs out mid-lesson is renewed quietly and playback carries on
+ * from the same second (DEC-76). The whole UI is
  * driven off the element's events — play/pause, timeupdate, loadedmetadata,
  * ended, error — and engagement = max_seen / duration. The backend ships
  * duration_seconds:null and waveform_peaks:[], so duration is taken from the
@@ -27,12 +30,12 @@ const DEFAULT_AUDIO_COVER = '/audio-cover-default.svg';
   host: { '[class.is-immersive]': 'immersive()' },
   template: `
     <div #card class="aud" [class.aud--fs]="isFullscreen()">
-      <!-- Same-origin authed media: cookies are sent automatically; DO NOT add crossorigin. -->
+      <!-- Signed CDN link or same-origin authed media: DO NOT add crossorigin (see above). -->
       <audio
         #media
         class="aud-media"
         preload="metadata"
-        [src]="content().storage_url"
+        [src]="src()"
         (loadedmetadata)="onLoadedMetadata()"
         (timeupdate)="onTimeUpdate()"
         (play)="onPlay()"
@@ -198,12 +201,20 @@ export class AudioViewerComponent {
   readonly title = input('Audio lesson');
   /** Mobile immersive stage: fill the stage edge-to-edge (no rounded card). */
   readonly immersive = input(false);
+  /** Fresh lesson content when the file link has run out (SEC61). */
+  readonly renewContent = input<RenewContent<AudioContent> | null>(null);
   readonly engagementChange = output<number>();
   readonly positionSave = output<PositionSaveBody>();
 
   private readonly destroyRef = inject(DestroyRef);
   private readonly card = viewChild.required<ElementRef<HTMLElement>>('card');
   private readonly media = viewChild<ElementRef<HTMLAudioElement>>('media');
+
+  /** The file link in use: the lesson's, or a renewed one (DEC-76). */
+  protected readonly src = linkedSignal(() => this.content().storage_url);
+  private readonly renewal = new LinkRenewal<AudioContent>(() => this.renewContent());
+  /** Where to carry on once a renewed link is ready. */
+  private resumeAt: { at: number; play: boolean } | null = null;
 
   protected readonly current = signal(0);
   protected readonly maxSeen = signal(0);
@@ -323,6 +334,13 @@ export class AudioViewerComponent {
     el.volume = this.volume();
     el.muted = this.muted();
     el.playbackRate = this.speed();
+    // A renewed link: back to the same second, playing again if it was playing.
+    const resume = this.resumeAt;
+    this.resumeAt = null;
+    if (resume) {
+      try { el.currentTime = resume.at; } catch { /* seek before seekable */ }
+      if (resume.play) el.play()?.catch(() => this.playing.set(false));
+    }
   }
 
   protected onTimeUpdate(): void {
@@ -359,9 +377,20 @@ export class AudioViewerComponent {
     this.savePosition(1);
   }
 
+  /** The file stopped loading: renew the link once and carry on, else show the error. */
   protected onError(): void {
-    this.error.set(true);
+    const failed = this.src();
+    const resume = { at: this.mediaEl()?.currentTime || this.current(), play: this.playing() };
     this.playing.set(false);
+    void this.renewal.renew().then((fresh) => {
+      if (this.src() !== failed) return;
+      if (fresh?.storage_url && fresh.storage_url !== failed) {
+        this.resumeAt = resume;
+        this.src.set(fresh.storage_url);
+        return;
+      }
+      this.error.set(true);
+    });
   }
 
   /** Skip ±delta seconds, clamped to [0, duration]; timeupdate then flows the UI. */

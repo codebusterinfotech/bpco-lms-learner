@@ -1,22 +1,29 @@
 // src/app/features/learn/lesson/viewers/gallery-viewer.component.ts
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
 import type { GalleryImage, PositionSaveBody, ProgressPayload } from '../../models/learner.models';
+import { LinkRenewal, type RenewContent } from './link-renewal';
 
 interface GalleryContent { images: GalleryImage[] }
+
+function byPosition(images: GalleryImage[]): GalleryImage[] {
+  return [...images].sort((a, b) => a.position - b.position);
+}
 
 /**
  * Image gallery viewer (L07). A carousel with prev/next + a thumbnail strip;
  * engagement = images viewed / total and must reach 100% (view every image).
+ * Images come from signed CDN links (SEC61); a link that runs out is renewed quietly
+ * on the same image (DEC-76). No right-click menu on the images (LF31).
  */
 @Component({
   selector: 'app-gallery-viewer',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="gal" [class.gal--immersive]="immersive()">
+    <div class="gal" [class.gal--immersive]="immersive()" (contextmenu)="$event.preventDefault()">
       <div class="gal-main">
       <figure class="gal-figure" (touchstart)="onTouchStart($event)" (touchend)="onTouchEnd($event)">
         @if (current(); as img) {
-          <img [src]="img.thumbnail_large_url || img.storage_url" [alt]="img.caption || 'Gallery image ' + (index() + 1)" (click)="openZoom()" />
+          <img [src]="img.thumbnail_large_url || img.storage_url" [alt]="img.caption || 'Gallery image ' + (index() + 1)" (click)="openZoom()" (error)="onImageError(img)" />
           @if (img.caption) { <figcaption class="gal-cap"><span class="gal-cap__text">{{ img.caption }}</span></figcaption> }
         }
         <span class="gal-counter" aria-hidden="true">
@@ -43,7 +50,7 @@ interface GalleryContent { images: GalleryImage[] }
               [attr.aria-current]="i === index() ? 'true' : null"
               [attr.aria-label]="'Image ' + (i + 1) + (seen().has(i) ? ', viewed' : '')"
             >
-              <img class="gal-thumb__img" [src]="img.thumbnail_small_url || img.storage_url" alt="" loading="lazy" />
+              <img class="gal-thumb__img" [src]="img.thumbnail_small_url || img.storage_url" alt="" loading="lazy" (error)="onImageError(img)" />
               <span class="gal-thumb__status" aria-hidden="true">
                 @if (seen().has(i)) {
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><polyline points="20 6 9 17 4 12" /></svg>
@@ -61,7 +68,7 @@ interface GalleryContent { images: GalleryImage[] }
     </div>
 
     @if (zoomOpen()) {
-      <div class="gal-lightbox" role="dialog" aria-modal="true" aria-label="Zoomed image" (click)="closeZoom()">
+      <div class="gal-lightbox" role="dialog" aria-modal="true" aria-label="Zoomed image" (click)="closeZoom()" (contextmenu)="$event.preventDefault()">
         <button type="button" class="gal-lightbox__close" (click)="closeZoom()" aria-label="Close">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
         </button>
@@ -78,6 +85,7 @@ interface GalleryContent { images: GalleryImage[] }
             (pointermove)="onPanMove($event)"
             (pointerup)="onPanEnd()"
             (pointercancel)="onPanEnd()"
+            (error)="onImageError(img)"
           />
         }
         <div class="gal-lightbox__bar" (click)="$event.stopPropagation()">
@@ -161,12 +169,16 @@ export class GalleryViewerComponent {
   readonly content = input.required<GalleryContent>();
   readonly progress = input<ProgressPayload | null>(null);
   readonly immersive = input(false);
+  /** Fresh lesson content when the image links have run out (SEC61). */
+  readonly renewContent = input<RenewContent<GalleryContent> | null>(null);
   readonly engagementChange = output<number>();
   readonly positionSave = output<PositionSaveBody>();
 
   protected readonly index = signal(0);
   protected readonly seen = signal<Set<number>>(new Set([0]));
-  protected readonly images = computed(() => [...this.content().images].sort((a, b) => a.position - b.position));
+  /** The lesson's images, or the same images with renewed links (DEC-76). */
+  protected readonly images = linkedSignal(() => byPosition(this.content().images));
+  private readonly renewal = new LinkRenewal<GalleryContent>(() => this.renewContent());
   protected readonly current = computed(() => this.images()[this.index()] ?? null);
 
   // Zoom lightbox state (L07): tap the image to open a full-screen zoomable view.
@@ -200,6 +212,14 @@ export class GalleryViewerComponent {
     });
   }
   protected go(d: number): void { this.jump(this.index() + d); }
+
+  /** An image stopped loading: renew the links once; the same image and marks stay. */
+  protected onImageError(img: GalleryImage): void {
+    void this.renewal.renew().then((fresh) => {
+      if (!fresh || !this.images().includes(img)) return;
+      this.images.set(byPosition(fresh.images));
+    });
+  }
 
   // Swipe-gesture navigation (M4LR-178): drag left → next, right → prev.
   private touchStartX: number | null = null;

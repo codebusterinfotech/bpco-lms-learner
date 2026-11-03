@@ -198,3 +198,98 @@ test.describe('M4 · Quiz', () => {
     await expect(page.getByRole('button', { name: /Retake quiz/ })).toBeVisible();
   });
 });
+
+/**
+ * SEC61 / DEC-76 / LF31: lesson files come from signed CDN links that run out. A failed
+ * load gets a fresh link from the lesson fetch and carries on from the same spot; a link
+ * that keeps failing shows the message, with no download. No right-click menu on files.
+ * The mock gives fresh links (`?sig=N`) on every lesson fetch, as the real API does.
+ */
+test.describe('M4 · Lesson files: quiet link renewal, no download (SEC61, LF31)', () => {
+  /** True when a right-click on the element is blocked by the page. */
+  const rightClickBlocked = (page: Page, selector: string) =>
+    page.locator(selector).first().evaluate((el) => {
+      const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+      el.dispatchEvent(e);
+      return e.defaultPrevented;
+    });
+
+  /** One second of silent 8 kHz WAV, so the audio player has something real to load. */
+  const silentWav = (): Buffer => {
+    const n = 8000;
+    const b = Buffer.alloc(44 + n, 128);
+    b.write('RIFF', 0); b.writeUInt32LE(36 + n, 4); b.write('WAVEfmt ', 8);
+    b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+    b.writeUInt32LE(n, 24); b.writeUInt32LE(n, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34);
+    b.write('data', 36); b.writeUInt32LE(n, 40);
+    return b;
+  };
+
+  test('PDF: a link that has run out is renewed and the pages still paint', async ({ page }) => {
+    const asked: string[] = [];
+    await page.route('**/assets/samples/lesson-sample.pdf*', (route) => {
+      asked.push(route.request().url());
+      return asked.length === 1 ? route.fulfill({ status: 403, body: 'expired' }) : route.continue();
+    });
+    await loginTenant(page);
+    await page.goto(lessonUrl(L.pdf));
+    // The refused link is replaced by a fresh one from a new lesson fetch...
+    await expect.poll(() => asked.length, { timeout: 15_000 }).toBeGreaterThan(1);
+    expect(new URL(asked[1]).searchParams.get('sig')).not.toBe(new URL(asked[0]).searchParams.get('sig'));
+    // ...and page 1 really paints from it (a painted canvas gets its CSS size from the render;
+    // a blank one has none).
+    await expect
+      .poll(() => page.locator('.pdf-doc--cont canvas').first().evaluate((c) => (c as HTMLCanvasElement).style.width), { timeout: 15_000 })
+      .not.toBe('');
+    await expect(page.locator('.pdf-error')).toHaveCount(0);
+  });
+
+  test('PDF: a link that keeps failing shows the message, and there is no download', async ({ page }) => {
+    await page.route('**/assets/samples/lesson-sample.pdf*', (route) => route.fulfill({ status: 403, body: 'denied' }));
+    await loginTenant(page);
+    await page.goto(lessonUrl(L.pdf));
+    await expect(page.locator('.pdf-error')).toContainText('This PDF could not be shown. Please reload the page, or contact your admin.', { timeout: 15_000 });
+    await expect(page.getByText('Download PDF')).toHaveCount(0);
+    await expect(page.locator('.pdf a[download], .pdf a[href*="lesson-sample.pdf"]')).toHaveCount(0);
+  });
+
+  test('PDF: no right-click menu on the pages', async ({ page }) => {
+    await loginTenant(page);
+    await page.goto(lessonUrl(L.pdf));
+    await expect(page.locator('.pdf-scroll')).toBeVisible();
+    expect(await rightClickBlocked(page, '.pdf-scroll')).toBe(true);
+  });
+
+  test('Audio: a link that has run out is renewed and the player stays usable', async ({ page }) => {
+    let calls = 0;
+    await page.route('**/assets/samples/*.mp3*', (route) => {
+      calls += 1;
+      return calls === 1
+        ? route.fulfill({ status: 403, body: 'expired' })
+        : route.fulfill({ status: 200, contentType: 'audio/wav', body: silentWav() });
+    });
+    await loginTenant(page);
+    await page.goto(lessonUrl(L.audio));
+    await expect.poll(() => page.locator('audio.aud-media').evaluate((a) => (a as HTMLAudioElement).readyState), { timeout: 15_000 }).toBeGreaterThan(0);
+    await expect(page.locator('.aud-error')).toHaveCount(0);
+    await expect(page.locator('.aud-play')).toBeEnabled();
+  });
+
+  test('Gallery: an image link that has run out is renewed on the same image; no right-click menu', async ({ page }) => {
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    let mainCalls = 0;
+    await page.route('https://picsum.photos/**', (route) => {
+      if (route.request().url().includes('/640/480')) {
+        mainCalls += 1;
+        if (mainCalls === 1) return route.fulfill({ status: 403, body: 'expired' });
+      }
+      return route.fulfill({ status: 200, contentType: 'image/png', body: png });
+    });
+    await loginTenant(page);
+    await page.goto(lessonUrl(L.gallery));
+    const main = page.locator('.gal-figure img');
+    await expect.poll(() => main.evaluate((i) => (i as HTMLImageElement).naturalWidth), { timeout: 15_000 }).toBeGreaterThan(0);
+    await expect(page.locator('.gal-counter')).toContainText('1 / 6');
+    expect(await rightClickBlocked(page, '.gal-figure img')).toBe(true);
+  });
+});

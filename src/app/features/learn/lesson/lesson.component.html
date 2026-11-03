@@ -32,12 +32,12 @@
         }
         @case ('audio') {
           @if (audioContent(); as x) {
-            <app-audio-viewer #viewer [content]="x" [progress]="unlocked()!.progress" [title]="m.title" [immersive]="isMobile()" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
+            <app-audio-viewer #viewer [content]="x" [renewContent]="renewAudio" [progress]="unlocked()!.progress" [title]="m.title" [immersive]="isMobile()" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
           } @else { <ng-container [ngTemplateOutlet]="unavailable" /> }
         }
         @case ('pdf') {
           @if (pdfContent(); as x) {
-            <app-pdf-viewer [content]="x" [progress]="unlocked()!.progress" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
+            <app-pdf-viewer [content]="x" [renewContent]="renewPdf" [progress]="unlocked()!.progress" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
           } @else { <ng-container [ngTemplateOutlet]="unavailable" /> }
         }
         @case ('text') {
@@ -47,7 +47,7 @@
         }
         @case ('gallery') {
           @if (galleryContent(); as x) {
-            <app-gallery-viewer [content]="x" [progress]="unlocked()!.progress" [immersive]="isMobile()" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
+            <app-gallery-viewer [content]="x" [renewContent]="renewGallery" [progress]="unlocked()!.progress" [immersive]="isMobile()" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
           } @else { <ng-container [ngTemplateOutlet]="unavailable" /> }
         }
         @case ('youtube') {

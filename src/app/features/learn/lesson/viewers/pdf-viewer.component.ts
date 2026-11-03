@@ -1,7 +1,8 @@
 // src/app/features/learn/lesson/viewers/pdf-viewer.component.ts
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, output, signal, untracked, viewChild, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, linkedSignal, output, signal, untracked, viewChild, viewChildren } from '@angular/core';
 import type { PositionSaveBody, ProgressPayload } from '../../models/learner.models';
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
+import { LinkRenewal, type RenewContent } from './link-renewal';
 
 /** Whole `pdfjs-dist` module surface, resolved from the dynamic import. */
 type Pdfjs = Awaited<typeof import('pdfjs-dist')>;
@@ -28,11 +29,13 @@ const FALLBACK_ASPECT = 1.294;
  * as they scroll into view) and PAGED (single page at a time, the verified
  * fallback). Pages are rendered for real with pdf.js (pdfjs-dist), drawn to a
  * <canvas> at devicePixelRatio for crispness. pdf.js is loaded via a dynamic
- * import() so it stays out of the lesson bundle for non-PDF lessons, and the
- * document is fetched same-origin behind the authed media API (withCredentials
- * sends the session cookie). Zoom (50–200%) and Fit-to-width genuinely re-scale
- * the render; Download (anchor to storage_url) and Fullscreen (Fullscreen API on
- * the viewer container, with a fixed-overlay CSS fallback) behave as before. On
+ * import() so it stays out of the lesson bundle for non-PDF lessons. The document
+ * comes from a signed CDN link (SEC61), or from the authed same-origin media API
+ * without the CDN (then withCredentials sends the session cookie). A link that runs
+ * out mid-lesson is renewed quietly (DEC-76). No download and no right-click menu
+ * on the pages (LF31). Zoom (50–200%) and Fit-to-width genuinely re-scale the
+ * render; Fullscreen (Fullscreen API on the viewer container, with a fixed-overlay
+ * CSS fallback) behaves as before. On
  * mobile (<=767px) the toolbar collapses to the M04 treatment — a floating page
  * pill + floating fullscreen button — and pages always render fit-to-width.
  */
@@ -92,7 +95,7 @@ const FALLBACK_ASPECT = 1.294;
 
       <!-- ===== STAGE (real pdf.js canvas) ===== -->
       <div class="pdf-stage">
-        <div class="pdf-scroll" #scroll>
+        <div class="pdf-scroll" #scroll (contextmenu)="$event.preventDefault()">
           @if (viewMode() === 'continuous') {
             <!-- One paper block per page; painted lazily as they scroll into view.
                  min-height reserves space (uniform-page assumption) so the
@@ -115,11 +118,7 @@ const FALLBACK_ASPECT = 1.294;
               <span class="pdf-error__ico" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="9" y1="14" x2="15" y2="14" /></svg>
               </span>
-              <p class="pdf-error__msg">We couldn't display this PDF.</p>
-              <a class="pdf-error__dl" [href]="content().storage_url" download target="_blank" rel="noopener noreferrer">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
-                Download PDF
-              </a>
+              <p class="pdf-error__msg">This PDF could not be shown. Please reload the page, or contact your admin.</p>
             </div>
           }
         </div>
@@ -210,11 +209,10 @@ const FALLBACK_ASPECT = 1.294;
       .pdf-spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(100, 116, 139, 0.25); border-top-color: #64748b; animation: pdf-spin 0.8s linear infinite; }
       @keyframes pdf-spin { to { transform: rotate(360deg); } }
 
-      /* Error fallback — keeps a Download link so the user can still open the file */
+      /* Error fallback: a message only, no download (LF31) */
       .pdf-error { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 0.875rem; max-width: 340px; padding: 2rem 1rem; text-align: center; }
       .pdf-error__ico { color: #94a3b8; svg { width: 46px; height: 46px; } }
       .pdf-error__msg { font-size: 0.875rem; font-weight: 600; color: #475569; line-height: 1.5; }
-      .pdf-error__dl { display: inline-flex; align-items: center; gap: 0.4375rem; padding: 0.5rem 0.875rem; border-radius: 8px; background: var(--brand, #ea580c); color: #fff; font-size: 0.8125rem; font-weight: 700; text-decoration: none; svg { width: 15px; height: 15px; } &:hover { filter: brightness(0.95); } }
 
       /* Floating controls — hidden on desktop, shown on mobile (M04) */
       .pdf-float { display: none; }
@@ -243,10 +241,15 @@ const FALLBACK_ASPECT = 1.294;
 export class PdfViewerComponent {
   readonly content = input.required<PdfContent>();
   readonly progress = input<ProgressPayload | null>(null);
+  /** Fresh lesson content when the file link has run out (SEC61). */
+  readonly renewContent = input<RenewContent<PdfContent> | null>(null);
   readonly engagementChange = output<number>();
   readonly positionSave = output<PositionSaveBody>();
 
   private readonly destroyRef = inject(DestroyRef);
+  /** The file link in use: the lesson's, or a renewed one (DEC-76). */
+  private readonly src = linkedSignal(() => this.content().storage_url);
+  private readonly renewal = new LinkRenewal<PdfContent>(() => this.renewContent());
   private readonly viewer = viewChild.required<ElementRef<HTMLElement>>('viewer');
   private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly scroll = viewChild<ElementRef<HTMLElement>>('scroll');
@@ -375,7 +378,7 @@ export class PdfViewerComponent {
     effect(() => {
       if (this.viewMode() !== 'paged') return;
       const canvasRef = this.canvas();
-      const url = this.content().storage_url;
+      const url = this.src();
       const n = this.page();
       const z = this.zoom();
       const useFit = this.fit() || this.mobile();
@@ -565,7 +568,7 @@ export class PdfViewerComponent {
     const ref = this.pageCanvases().find((r) => Number(r.nativeElement.dataset['page']) === n);
     if (!ref) return;
     const useFit = this.fit() || this.mobile();
-    void this.renderPage(ref.nativeElement, n, this.zoom(), useFit, this.content().storage_url);
+    void this.renderPage(ref.nativeElement, n, this.zoom(), useFit, this.src());
   }
 
   /** Zoom/fit/resize changed: drop painted marks + in-flight tasks and repaint the
@@ -591,7 +594,7 @@ export class PdfViewerComponent {
   private async ensureAspect(): Promise<void> {
     try {
       if (this.pageAspect() == null) {
-        const doc = await this.ensureDoc(this.content().storage_url);
+        const doc = await this.ensureDoc(this.src());
         const vp = (await doc.getPage(1)).getViewport({ scale: 1 });
         this.pageAspect.set(vp.height / vp.width);
       }
@@ -656,15 +659,34 @@ export class PdfViewerComponent {
     }));
   }
 
-  /** Load the PDFDocumentProxy once per storage_url (withCredentials sends the
-   *  auth cookie — the media sits behind the same-origin authed API). */
+  /** Load the PDFDocumentProxy once per link. Cookies only for the same-origin media
+   *  API; the CDN is another site and its signed link needs none (SEC61). */
   private ensureDoc(url: string): Promise<PDFDocumentProxy> {
     if (this.docUrl === url && this.docPromise) return this.docPromise;
+    const old = this.doc;
+    this.doc = null;
+    Promise.resolve(old?.destroy()).catch(() => undefined);
     this.docUrl = url;
     this.docPromise = this.loadPdfjs()
-      .then((pdfjs) => pdfjs.getDocument({ url, withCredentials: true }).promise)
+      .then((pdfjs) => pdfjs.getDocument({ url, withCredentials: url.startsWith('/') }).promise)
       .then((doc) => (this.doc = doc));
     return this.docPromise;
+  }
+
+  /** A load failed: renew the link once and repaint from the same page, else show the error. */
+  private async onLoadFailed(failedUrl: string): Promise<void> {
+    if (failedUrl === this.src()) {
+      const fresh = await this.renewal.renew();
+      if (failedUrl === this.src()) {
+        if (!fresh?.storage_url || fresh.storage_url === failedUrl) {
+          this.errored.set(true);
+          this.loading.set(false);
+          return;
+        }
+        this.src.set(fresh.storage_url); // paged mode repaints through its effect
+      }
+    }
+    if (this.viewMode() === 'continuous') this.invalidateContinuous();
   }
 
   /** Render an arbitrary page into an arbitrary canvas. Per-page task lives in
@@ -707,8 +729,7 @@ export class PdfViewerComponent {
       if (task && this.renderTasks.get(pageNum) === task) this.renderTasks.delete(pageNum);
       // A cancelled render (superseded by a newer page/zoom) is expected — ignore it.
       if (this.isCancel(err)) return;
-      this.errored.set(true);
-      this.loading.set(false);
+      void this.onLoadFailed(url);
     }
   }
 

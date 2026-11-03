@@ -304,6 +304,16 @@ export class LessonComponent {
   protected readonly galleryContent = computed(() => { const c = this.content(); return c && 'gallery' in c ? c.gallery : null; });
   protected readonly youtubeContent = computed(() => { const c = this.content(); return c && 'youtube' in c ? c.youtube : null; });
   protected readonly externalContent = computed(() => { const c = this.content(); return c && 'external_link' in c ? c.external_link : null; });
+
+  // ---- fresh file links (SEC61 / DEC-76) ------------------------------------
+  /** The open lesson's content again, with new signed file links; nothing else changes. */
+  private async freshContent(): Promise<LessonResponse['content'] | null> {
+    const lesson = await this.api.getLesson(this.enrolmentId(), this.lessonId());
+    return lesson.locked ? null : lesson.content;
+  }
+  protected readonly renewPdf = () => this.freshContent().then((c) => (c && 'pdf' in c ? c.pdf : null));
+  protected readonly renewAudio = () => this.freshContent().then((c) => (c && 'audio' in c ? c.audio : null));
+  protected readonly renewGallery = () => this.freshContent().then((c) => (c && 'gallery' in c ? c.gallery : null));
   protected readonly quizContent = computed(() => { const c = this.content(); return c && 'quiz' in c ? c.quiz : null; });
   /** Admin-configured per-lesson unlock threshold for numeric-metric media
    *  (video/audio/youtube min_watch/listen_percent). null → use the frozen

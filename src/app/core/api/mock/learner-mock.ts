@@ -100,7 +100,7 @@ export function matchLearner(
   if (m && method === 'PATCH') return respond(savePosition(m[1], m[2], body));
 
   m = path.match(/^\/learner\/courses\/([^/]+)\/lessons\/([^/]+)$/);
-  if (m && method === 'GET') return respond(buildLesson(m[1], m[2]));
+  if (m && method === 'GET') return respond(withFreshLinks(buildLesson(m[1], m[2])));
 
   m = path.match(/^\/learner\/courses\/([^/]+)$/);
   if (m && method === 'GET') return respond(buildCourseDetail(m[1]));
@@ -136,4 +136,18 @@ export function matchLearner(
 
   // Recognised prefix but no method/route match → 404 (obvious during dev).
   return fail({ status: 404, error: 'not_found', message: `No learner mock for ${method} ${path}` });
+}
+
+// SEC61: the real API signs lesson file links on every fetch (they run out after 2 to 3
+// hours), so a second fetch of a lesson gives fresh links. The mock does the same with a
+// counter, which lets the viewers' quiet link renewal (DEC-76) run here too.
+let linkSerial = 0;
+const FILE_LINK_KEYS = /^(storage_url|thumbnail_(small|medium|large)_url)$/;
+function withFreshLinks<T>(lesson: T): T {
+  const sig = ++linkSerial;
+  return JSON.parse(JSON.stringify(lesson), (key: string, value: unknown) =>
+    FILE_LINK_KEYS.test(key) && typeof value === 'string' && value
+      ? `${value}${value.includes('?') ? '&' : '?'}sig=${sig}`
+      : value,
+  ) as T;
 }
