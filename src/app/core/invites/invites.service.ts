@@ -1,4 +1,5 @@
 // src/app/core/invites/invites.service.ts
+import type { TwoFactorChallenge } from '../auth/auth.models';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
@@ -27,7 +28,8 @@ export class InvitesService {
   }
 
   /** POST /invites/{token}/accept — consume token, set password, auto-login. */
-  accept(token: string, password: string): Observable<AcceptInviteResponse> {
+  /** Signed in, or (SEC56) the code step first when the person already has 2FA on. */
+  accept(token: string, password: string): Observable<AcceptInviteResponse | TwoFactorChallenge> {
     return this.http
       .post<unknown>(
         `${this.base}/invites/${encodeURIComponent(token)}/accept`,
@@ -35,7 +37,9 @@ export class InvitesService {
         { headers: WEB_PLATFORM },
       )
       .pipe(
-        map((raw) => {
+        map((raw): AcceptInviteResponse | TwoFactorChallenge => {
+          const challenge = raw as Partial<TwoFactorChallenge>;
+          if (challenge.twoFactorRequired === true && challenge.challengeToken) return challenge as TwoFactorChallenge;
           const me = normalizeMe(raw as never);
           const r = raw as { redirectTo?: string; twoFactorSetupRequired?: boolean; passwordChangeRequired?: boolean };
           return {

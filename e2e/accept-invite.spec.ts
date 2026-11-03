@@ -79,6 +79,17 @@ test.describe('Accept invite', () => {
     await expect(toastSummary(page)).toHaveText('Welcome to Acme Corp!');
   });
 
+  test('SEC56 someone who already has 2FA on: accepting goes to the sign-in code step first', async ({ page }) => {
+    await page.goto(`${TENANT}/accept-invite?token=tfa-existing`);
+    await invitePw(page).fill(ACCOUNTS.alice.password);
+    await inviteConfirm(page).fill(ACCOUNTS.alice.password);
+    await activate(page).click();
+
+    // The sign-in page reads ?twofa= and then drops it from the address.
+    await expect(page).toHaveURL(new RegExp(`^${TENANT}/login`));
+    await expect(page.getByRole('heading', { name: 'Two-factor authentication' })).toBeVisible();
+  });
+
   test('the invite preview applies the tenant brand to the activate button (globex)', async ({
     page,
   }) => {

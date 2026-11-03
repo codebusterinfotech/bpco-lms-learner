@@ -456,6 +456,11 @@ export class AcceptInviteComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
+          if ('twoFactorRequired' in res) {
+            // SEC56: 2FA already on for this login: finish on the sign-in code step, as after Google.
+            this.router.navigate(['/login'], { queryParams: { twofa: res.challengeToken }, replaceUrl: true });
+            return;
+          }
           // Cookies are already set by the backend Set-Cookie; prime the session
           // cache so the shell paints authenticated before the home GET /me.
           this.auth.setSessionFromAcceptInvite(res.user, res.tenant);

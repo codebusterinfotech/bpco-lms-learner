@@ -441,6 +441,8 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
         return fail(400, 'VALIDATION_ERROR', 'Password does not meet requirements.', {
           fieldErrors: { password: 'Password does not meet requirements.' },
         });
+      // SEC56: a person who already has 2FA on gets the code step first, as at sign-in.
+      if (token === 'tfa-existing') return ok({ twoFactorRequired: true, challengeToken: 'mock-invite-challenge', expiresInSec: 300 });
       // Find-or-create the invited user in this tenant, then start a session.
       let invited = inviteTenant.users.find((x) => x.id === 'u-invited');
       if (!invited) {
