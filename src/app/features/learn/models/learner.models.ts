@@ -112,7 +112,8 @@ export interface MyCoursesItem {
   enrolment_id: string;
   course: CourseCompact & {
     short_description: string;
-    category: { id: string; name: string };
+    /** Null when the course has no category (LF32): the API sends `category: null`. */
+    category: { id: string; name: string } | null;
   };
   status: EnrolmentStatus;
   progress_percent: number;

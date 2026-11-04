@@ -51,7 +51,7 @@ type FilterKey = 'all' | 'active' | 'completed' | 'overdue';
                 @if (coverOk(c.course)) {
                   <img class="card-cover-img" [src]="c.course.cover_image_url!" alt="" loading="lazy" (error)="onCoverError(c.course.id)" />
                 }
-                <span class="mc-card__cat">{{ c.course.category.name }}</span>
+                @if (c.course.category?.name; as cat) { <span class="mc-card__cat">{{ cat }}</span> }
                 <span class="mc-card__pct">{{ c.progress_percent }}%</span>
               </div>
               <div class="mc-card__body">
