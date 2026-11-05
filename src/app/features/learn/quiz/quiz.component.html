@@ -12,10 +12,20 @@
 } @else {
   <!-- ============ Shared: question body ============ -->
   <ng-template #questionBody>
-    @if (current(); as q) {
+    <!-- LF14: "All" lists every question on one page; "One" shows the current question. -->
+    @if (allOnOne()) {
+      @for (q of questions(); track q.id; let i = $index) {
+        <ng-container [ngTemplateOutlet]="questionCard" [ngTemplateOutletContext]="{ $implicit: q, idx: i }" />
+      }
+    } @else if (current(); as q) {
+      <ng-container [ngTemplateOutlet]="questionCard" [ngTemplateOutletContext]="{ $implicit: q, idx: currentIndex() }" />
+    }
+  </ng-template>
+
+  <ng-template #questionCard let-q let-idx="idx">
       <div class="qcard">
         <div class="qcard-head">
-          <span class="q-badge">Q{{ currentIndex() + 1 }}</span>
+          <span class="q-badge">Q{{ idx + 1 }}</span>
           <span class="q-type">{{ typeLabel(q.question_type) }}</span>
         </div>
         <p class="q-text">{{ q.question_text }}</p>
@@ -43,7 +53,6 @@
           }
         </div>
       </div>
-    }
   </ng-template>
 
   <!-- ============ Shared: result body ============ -->
@@ -241,7 +250,7 @@
           <div class="qm-resultmeta">{{ resultHeadMeta() }}</div>
           <ng-container [ngTemplateOutlet]="resultBody" />
         } @else {
-          <div class="qm-qmeta"><span>Question {{ currentIndex() + 1 }} of {{ total() }}</span></div>
+          <div class="qm-qmeta"><span>{{ allOnOne() ? total() + ' questions' : 'Question ' + (currentIndex() + 1) + ' of ' + total() }}</span></div>
           @if (showTimerBanner()) {
             <div class="quiz-toast" [class.quiz-toast--critical]="timerCritical()">
               <span class="quiz-toast-ico" aria-hidden="true">
@@ -271,7 +280,7 @@
                 {{ clock(timeLeft()) }} <em>left</em>
               </span>
             }
-            <span class="qm-qcount">Q{{ currentIndex() + 1 }} of {{ total() }}</span>
+            <span class="qm-qcount">{{ allOnOne() ? total() + ' questions' : 'Q' + (currentIndex() + 1) + ' of ' + total() }}</span>
           </div>
           <div class="qm-seg">
             @for (q of questions(); track q.id; let i = $index) {
@@ -279,7 +288,9 @@
             }
           </div>
           <div class="qm-actions">
-            <button type="button" class="qm-side" [disabled]="currentIndex() === 0" (click)="go(-1)">‹ Prev</button>
+            @if (!allOnOne()) {
+              <button type="button" class="qm-side" [disabled]="currentIndex() === 0" (click)="go(-1)">‹ Prev</button>
+            }
             @if (isLast()) {
               <button type="button" class="qm-primary" (click)="openConfirm()">Submit ›</button>
             } @else {
@@ -317,7 +328,7 @@
         } @else {
           <div class="q-attemptmeta">Attempt {{ attempt()?.attempt_number }} · {{ total() }} questions</div>
           <div class="q-progress-row">
-            <span class="q-progress-label">Question <b>{{ currentIndex() + 1 }}</b> of {{ total() }}</span>
+            <span class="q-progress-label">@if (allOnOne()) { <b>{{ total() }}</b> questions } @else { Question <b>{{ currentIndex() + 1 }}</b> of {{ total() }} }</span>
             <div class="q-dots">
               @for (q of questions(); track q.id; let i = $index) {
                 <button type="button" class="q-dot" [class]="'q-dot--' + navStatus(i)" (click)="jump(i)" [attr.aria-label]="'Question ' + (i + 1)"></button>
@@ -357,10 +368,14 @@
           <ng-container [ngTemplateOutlet]="questionBody" />
 
           <div class="q-foot">
+            @if (!allOnOne()) {
             <button type="button" class="q-foot-prev" [disabled]="currentIndex() === 0" (click)="go(-1)">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6" /></svg>
               <span><em>Previous</em>@if (currentIndex() > 0) { Question {{ currentIndex() }} } @else { Start }</span>
             </button>
+            } @else {
+              <span></span>
+            }
             @if (isLast()) {
               <button type="button" class="q-foot-next" (click)="openConfirm()">
                 <span><em>Finish</em>Submit quiz</span>

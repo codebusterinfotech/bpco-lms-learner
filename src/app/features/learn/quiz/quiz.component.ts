@@ -90,7 +90,9 @@ export class QuizComponent {
 
   protected readonly total = computed(() => this.questions().length);
   protected readonly current = computed(() => this.questions()[this.currentIndex()] ?? null);
-  protected readonly isLast = computed(() => this.currentIndex() >= this.total() - 1);
+  /** LF14: the quiz's "Questions per screen" is "All": every question on one page with one Submit. */
+  protected readonly allOnOne = signal(false);
+  protected readonly isLast = computed(() => this.allOnOne() || this.currentIndex() >= this.total() - 1);
   protected readonly answeredCount = computed(() => {
     const a = this.answers();
     return this.questions().filter((q) => (a[q.id]?.length ?? 0) > 0).length;
@@ -254,6 +256,7 @@ export class QuizComponent {
       }
       this.quizTitle.set(lesson.content.quiz.title);
       this.quizMaxAttempts.set(lesson.content.quiz.max_attempts);
+      this.allOnOne.set(lesson.content.quiz.questions_per_screen === 'all');
       await this.startFresh(lesson.content.quiz.id);
     } catch (err) {
       await this.handleStartError(err);
