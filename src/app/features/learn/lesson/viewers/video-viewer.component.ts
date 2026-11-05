@@ -37,6 +37,13 @@ interface VideoContent {
           (load)="onFrameLoad()"
         ></iframe>
       </div>
+      @if (resumeFrom() !== null) {
+        <!-- LF9: a returning learner continues where they stopped, and can start over. -->
+        <div class="vid-resume">
+          Continuing from {{ clock(resumeFrom()!) }} ·
+          <button type="button" (click)="startOver()">Start from beginning</button>
+        </div>
+      }
     </div>
   `,
   styleUrl: './video-viewer.component.scss',
@@ -57,6 +64,13 @@ export class VideoViewerComponent {
 
   protected readonly duration = signal(0);
   protected readonly maxSeen = signal(0);
+  /** Where the learner is now (LF9); saved as the resume point. maxSeen stays the furthest point. */
+  private readonly current = signal(0);
+  /** Saved resume point, or null when the video starts from the beginning (LF9). */
+  private savedPosition: number | null = null;
+  /** Shown as "Continuing from …" until the learner presses play or starts over. */
+  protected readonly resumeFrom = signal<number | null>(null);
+  private resumed = false;
   protected readonly trackable = signal(false);
 
   private fallbackTimer: ReturnType<typeof setTimeout> | null = null;
@@ -98,6 +112,9 @@ export class VideoViewerComponent {
     if (msg.event === 'ready') {
       this.markTrackable(); // the player answers, so a learner who has not pressed play yet is not "untrackable"
       this.subscribe();
+      this.resume();
+    } else if (msg.event === 'play') {
+      this.resumeFrom.set(null);
     } else if (msg.event === 'timeupdate' && msg.value) {
       const dur = msg.value.duration ?? this.content().duration_seconds ?? 0;
       const secs = msg.value.seconds ?? 0;
@@ -105,6 +122,7 @@ export class VideoViewerComponent {
         this.markTrackable();
         this.duration.set(dur);
         this.countPlayed(secs);
+        this.current.set(secs);
         if (secs > this.maxSeen()) this.maxSeen.set(secs);
         this.emit();
         if (Date.now() - this.saveThrottle > 5000) { this.saveThrottle = Date.now(); this.flush(); }
@@ -125,6 +143,10 @@ export class VideoViewerComponent {
       if (p && 'max_seen_seconds' in p && dur) {
         this.duration.set(dur);
         this.maxSeen.set(p.max_seen_seconds ?? 0);
+        // LF9 (user 2a): a finished video, or one stopped in its last 10 seconds, starts from the beginning.
+        const pos = 'position_seconds' in p ? p.position_seconds ?? 0 : 0;
+        this.savedPosition = !this.completed() && pos >= 1 && pos < dur - 10 ? pos : null;
+        untracked(() => this.current.set(this.savedPosition ?? 0));
         // untracked: emit() reads maxSeen(); tracking it would re-seed on every progress tick.
         untracked(() => this.emit());
       }
@@ -185,12 +207,40 @@ export class VideoViewerComponent {
   private subscribe(): void {
     const win = this.frame().nativeElement.contentWindow;
     if (!win) return;
-    for (const ev of ['ready', 'timeupdate', 'ended']) {
+    for (const ev of ['ready', 'timeupdate', 'ended', 'play']) {
       win.postMessage(
         JSON.stringify({ context: 'player.js', version: '0.0.1', method: 'addEventListener', value: ev, listener: 'l_' + ev }),
         '*',
       );
     }
+  }
+
+  /** LF9: on the player's first "ready", jump to the saved point and show the note. */
+  private resume(): void {
+    if (this.resumed || this.savedPosition == null) return;
+    this.resumed = true;
+    this.seek(this.savedPosition);
+    this.resumeFrom.set(this.savedPosition);
+  }
+
+  protected startOver(): void {
+    this.seek(0);
+    this.current.set(0);
+    this.resumeFrom.set(null);
+  }
+
+  private seek(seconds: number): void {
+    this.frame().nativeElement.contentWindow?.postMessage(
+      JSON.stringify({ context: 'player.js', version: '0.0.1', method: 'setCurrentTime', value: seconds }),
+      '*',
+    );
+  }
+
+  protected clock(secs: number): string {
+    const s = Math.floor(secs);
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+    const mm = h ? String(m).padStart(2, '0') : String(m);
+    return (h ? `${h}:` : '') + `${mm}:${String(r).padStart(2, '0')}`;
   }
 
   /** Saves the latest position now, so Mark Complete does not wait for the next regular save. */
@@ -212,7 +262,7 @@ export class VideoViewerComponent {
     const played = Math.round(this.played * 10) / 10;
     this.played = 0;
     this.positionSave.emit({
-      position_seconds: Math.round(this.maxSeen()),
+      position_seconds: Math.round(this.trackable() && this.lastSecs != null ? this.current() : this.maxSeen()),
       max_seen_seconds: Math.round(this.maxSeen()),
       played_seconds: played,
       time_spent_delta_seconds: 5,

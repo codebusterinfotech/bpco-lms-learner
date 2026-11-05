@@ -9,3 +9,8 @@
 /* immersive (mobile full-bleed) */
 .vid--immersive { height: 100%; }
 .vid--immersive .frame { height: 100%; aspect-ratio: auto; border-radius: 0; }
+
+/* LF9 resume note */
+.vid-resume { margin-top: 0.5rem; font-size: 0.8125rem; color: #475569; }
+.vid-resume button { border: none; background: none; padding: 0; color: #2563EB; font-weight: 600; cursor: pointer; font-size: inherit; }
+.vid-resume button:hover { text-decoration: underline; }
