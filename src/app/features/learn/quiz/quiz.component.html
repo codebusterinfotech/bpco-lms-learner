@@ -89,7 +89,9 @@
       <div class="qr-lower">
         <div class="qr-review">
           <h3 class="qr-review-head">Question review</h3>
-          <p class="qr-review-note">Correct answers are not revealed. Only right or wrong per question is shown.</p>
+          @if (!answersShown()) {
+            <p class="qr-review-note">Correct answers are not shown for this quiz. You can still see your own answers below.</p>
+          }
           <div class="qr-grid">
             @for (res of r.results; track res.question_id; let i = $index) {
               <div class="qr-tile" [class.qr-tile--right]="isCorrect(res)" [class.qr-tile--wrong]="!isCorrect(res) && res.selected_option_ids.length" [class.qr-tile--skip]="!res.selected_option_ids.length">
@@ -102,6 +104,23 @@
               </div>
             }
           </div>
+          <!-- LF13: per-question review; correct answers and explanations only when the quiz allows. -->
+          <details class="qr-answers">
+            <summary>Review answers</summary>
+            @for (row of review(); track row.number) {
+              <div class="qr-answer" [class]="'qr-answer qr-answer--' + row.state">
+                <div class="qr-answer-q"><span>Q{{ row.number }}.</span> {{ row.question }}</div>
+                <div class="qr-answer-line"><span class="qr-answer-lbl">Your answer</span> {{ row.yours }}</div>
+                @if (row.correct !== null) {
+                  <div class="qr-answer-line"><span class="qr-answer-lbl">Correct answer</span> {{ row.correct }}</div>
+                }
+                @if (row.explanation) {
+                  <div class="qr-answer-exp">{{ row.explanation }}</div>
+                }
+                <div class="qr-answer-pts">{{ row.points }}</div>
+              </div>
+            }
+          </details>
         </div>
 
         <aside class="qr-side">

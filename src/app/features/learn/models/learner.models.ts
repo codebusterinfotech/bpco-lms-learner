@@ -391,6 +391,8 @@ export interface AttemptResult {
   points_earned: number;
   points_possible: number;
   explanation?: string; // gated by show_explanations
+  /** LF13: options in words (all when answers are shown, else only the learner's picks); never is_correct. */
+  options?: { id: string; option_text: string }[];
 }
 
 export interface AttemptResultResponse {

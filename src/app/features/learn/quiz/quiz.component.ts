@@ -1,4 +1,5 @@
 // src/app/features/learn/quiz/quiz.component.ts
+import { reviewRows } from './quiz-review';
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
@@ -56,6 +57,9 @@ export class QuizComponent {
   protected readonly flagged = signal<Set<string>>(new Set());
   protected readonly currentIndex = signal(0);
   protected readonly result = signal<SubmitResponse | null>(null);
+  /** LF13: the "Review answers" list; correct answers only when the quiz sends them. */
+  protected readonly review = computed(() => reviewRows(this.result()?.results ?? []));
+  protected readonly answersShown = computed(() => (this.result()?.results ?? []).some((r) => !!r.correct_option_ids));
   protected readonly quizTitle = signal('Quiz');
   protected readonly quizMaxAttempts = signal<number | null>(null); // null = unlimited / unknown
 
