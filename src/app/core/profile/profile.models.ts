@@ -29,6 +29,7 @@ export interface ChangePasswordResult {
 
 const ROLE_LABELS: Record<string, string> = {
   tenant_admin: 'Tenant Admin',
+  manager: 'Manager',
   instructor: 'Instructor',
   learner: 'Learner',
 };
@@ -48,8 +49,9 @@ export function rolePillModifier(role: string): 'admin' | 'instructor' | 'defaul
 /** Order roles so the most privileged pill renders first (admin → learner). */
 const ROLE_RANK: Record<LearnerRole | string, number> = {
   tenant_admin: 0,
-  instructor: 1,
-  learner: 2,
+  manager: 1,
+  instructor: 2,
+  learner: 3,
 };
 
 export function sortRoles(roles: string[]): string[] {
