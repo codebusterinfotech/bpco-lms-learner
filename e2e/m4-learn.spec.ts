@@ -151,6 +151,34 @@ test.describe('M4 · Lesson length (LF28)', () => {
   });
 });
 
+test.describe('M4 · Auto-complete at the end (LF29)', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test('LF29 a text lesson completes by itself at the end of the article, and stays on the lesson', async ({ page }) => {
+    await loginTenant(page);
+    await page.goto(lessonUrl('les-12')); // not started; auto_complete_on_scroll on (admin default)
+    const mark = page.locator('.ls-mark-wrap');
+    await expect(mark).not.toContainText('Completed');
+    await page.locator('app-text-viewer .prose').evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+    await expect(mark).toContainText('Completed', { timeout: 10_000 });
+    await expect(page).toHaveURL(/\/lessons\/les-12$/);
+    // The sidebar follows: the lesson shows as done.
+    await expect(page.locator('.lrow--done', { hasText: 'Exam Preparation Guide' })).toBeVisible();
+  });
+
+  test('LF29 a PDF with "auto-complete on last page" completes by itself at the last page', async ({ page }) => {
+    await loginTenant(page);
+    await page.goto(lessonUrl('les-11')); // not started; the setting is on for this PDF
+    const mark = page.locator('.ls-mark-wrap');
+    await expect(page.locator('.pdf-doc--cont')).toHaveCount(3);
+    await expect(mark).not.toContainText('Completed');
+    await page.locator('.pdf-scroll').evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+    await expect(page.locator('.pdf-pager__pill')).toContainText('Page 3 of 3');
+    await expect(mark).toContainText('Completed', { timeout: 10_000 });
+    await expect(page).toHaveURL(/\/lessons\/les-11$/);
+  });
+});
+
 test.describe('M4 · Lesson action bar (LF27)', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 

@@ -253,8 +253,8 @@ export interface QuizMeta {
 // Discriminated union on lesson.content_type (each key present ⇒ that type).
 export type ContentPayload =
   | { video: { bunny_video_id: string; playback_url: string; duration_seconds: number | null; thumbnail_url: string | null; min_watch_percent?: number | null } }
-  | { pdf: { storage_url: string; page_count: number; thumbnail_url: string; min_pages_read?: number | null } }
-  | { text: { content_html: string } }
+  | { pdf: { storage_url: string; page_count: number; thumbnail_url: string; min_pages_read?: number | null; auto_complete_on_last_page?: boolean } } // LF29
+  | { text: { content_html: string; auto_complete_on_scroll?: boolean } } // LF29
   | { audio: { storage_url: string; duration_seconds: number; waveform_peaks: number[]; min_listen_percent?: number | null; thumbnail_url?: string | null } }
   | { gallery: { images: GalleryImage[]; image_count?: number; min_images_viewed?: number | null } }
   | { youtube: { video_id: string; min_watch_percent?: number | null } }

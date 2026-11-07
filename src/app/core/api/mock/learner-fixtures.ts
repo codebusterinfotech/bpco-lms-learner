@@ -199,14 +199,15 @@ const videoContent = (
 // these previously 404'd) and multi-page behaviour (continuous scroll) is
 // exercisable. page_count matches the sample.
 const PDF_SAMPLE_PAGES = 3;
-const pdfContent = (name: string, _pageCount: number): ContentPayload => ({
+const pdfContent = (name: string, _pageCount: number, autoCompleteOnLastPage = false): ContentPayload => ({
   pdf: {
     storage_url: `/assets/samples/lesson-sample.pdf`,
     page_count: PDF_SAMPLE_PAGES,
+    auto_complete_on_last_page: autoCompleteOnLastPage, // LF29
     thumbnail_url: `https://picsum.photos/seed/${name}/480/640`,
   },
 });
-const textContent = (html: string): ContentPayload => ({ text: { content_html: html } });
+const textContent = (html: string): ContentPayload => ({ text: { content_html: html, auto_complete_on_scroll: true } }); // LF29: admin default
 const audioContent = (name: string, durationSeconds: number): ContentPayload => ({
   audio: {
     storage_url: `/assets/samples/${name}.mp3`,
@@ -503,7 +504,7 @@ export const ENROLMENTS: FxEnrolment[] = [
             completion_method: null,
             completed_at: null,
             best_score_percent: null,
-            content: pdfContent('privacy-program', 18),
+            content: pdfContent('privacy-program', 18, true), // LF29: auto-complete on the last page
           },
         ],
       },

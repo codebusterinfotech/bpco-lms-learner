@@ -414,6 +414,20 @@ export class LessonComponent {
       }
     }).finally(() => this.pendingSaves.delete(save));
     this.pendingSaves.add(save);
+    this.maybeAutoComplete(body);
+  }
+
+  /**
+   * LF29: the admin's auto-complete setting. A text lesson completes when the learner reaches the
+   * end of the article; a PDF when its page rule is met. onAutoComplete only acts when Mark
+   * complete would be enabled, waits for this save, keeps the learner on the lesson, and the
+   * server still checks the rule.
+   */
+  private maybeAutoComplete(body: PositionSaveBody): void {
+    const c = this.content();
+    const textEnd = !!c && 'text' in c && c.text.auto_complete_on_scroll !== false && 'scrolled_to_bottom' in body && body.scrolled_to_bottom;
+    const pdfPage = !!c && 'pdf' in c && !!c.pdf?.auto_complete_on_last_page && 'max_page_reached' in body;
+    if (textEnd || pdfPage) setTimeout(() => this.onAutoComplete()); // after this turn's engagement update
   }
 
   /** @param opts.advance when false (auto-complete on external-link open), stay on
