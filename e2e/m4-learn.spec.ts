@@ -39,6 +39,21 @@ test.describe('M4 · Library home', () => {
   });
 });
 
+test.describe('M4 · Library home (LF21)', () => {
+  test('LF21 shows real "Time spent" and no streak or estimate wording', async ({ page }) => {
+    await loginTenant(page, ACCOUNTS.alice);
+    await expectLibraryHome(page);
+    // Mock home sends time_spent_seconds = 12000 → 3h 20m of tracked lesson time.
+    await expect(page.getByTestId('time-spent')).toHaveText('3h 20m');
+    await expect(page.getByText('Time spent', { exact: true })).toHaveAttribute(
+      'title',
+      'Time you have spent with lessons open, across all your courses.',
+    );
+    await expect(page.getByText('Time invested')).toHaveCount(0);
+    await expect(page.getByText(/streak/i)).toHaveCount(0);
+  });
+});
+
 test.describe('M4 · Course shell', () => {
   test('shows curriculum + meta and resumes into a lesson', async ({ page }) => {
     await loginTenant(page);
@@ -190,6 +205,9 @@ test.describe('M4 · Quiz', () => {
     await page.locator('.q-foot-next').click(); // Submit quiz
     await expect(page.getByText('Submit your quiz?')).toBeVisible();
     await expect(page.getByText(/Answered/)).toBeVisible();
+    // LF21: a retake asks the same questions, so no "fresh questions" promise.
+    await expect(page.locator('.submit-note')).toContainText('if you want to try again.');
+    await expect(page.locator('.submit-note')).not.toContainText('fresh questions');
     await page.locator('.confirm-ok').click();
 
     // Result screen (all-first-option scores below the 70% pass mark → failed).

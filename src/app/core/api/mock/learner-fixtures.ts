@@ -1321,6 +1321,7 @@ export function buildHome(params: URLSearchParams): LearnerResult {
     due_soon: dueSoon,
     recently_enrolled: recentlyEnrolled,
     completed,
+    time_spent_seconds: 12_000, // LF21: 3h 20m of tracked lesson time
   };
   return ok(body);
 }

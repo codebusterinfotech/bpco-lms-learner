@@ -262,7 +262,7 @@
                   <span>The quiz auto-submits at 0:00. Lock in your answers now.</span>
                 } @else {
                   <strong>{{ minutesLeft() }} minutes left</strong>
-                  <span>Timer is running low. Answer or flag remaining questions.</span>
+                  <span>Timer is running low. Answer your remaining questions.</span>
                 }
               </div>
             </div>
@@ -359,7 +359,7 @@
               } @else {
                 <div class="timer-banner-text">
                   <strong>{{ minutesLeft() }} minutes left</strong>
-                  <span>Timer is running low. Answer or flag your remaining questions.</span>
+                  <span>Timer is running low. Answer your remaining questions.</span>
                 </div>
               }
             </div>
@@ -473,7 +473,7 @@
         <strong>Once you submit, this attempt is locked.</strong>
         You won't be able to change your answers on Attempt {{ attempt()?.attempt_number }}.
         @if (attemptsRemaining() != null && attemptsRemaining()! > 0) {
-          You still have {{ attemptsRemaining() }} retake attempt{{ attemptsRemaining() === 1 ? '' : 's' }} remaining if you want to try again with fresh questions.
+          You still have {{ attemptsRemaining() }} retake attempt{{ attemptsRemaining() === 1 ? '' : 's' }} remaining if you want to try again.
         }
       </p>
 

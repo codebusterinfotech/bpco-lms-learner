@@ -27,9 +27,9 @@ type LibFilter = 'overdue' | 'due_week' | 'in_progress' | 'completed';
  * shows a 4-stat row + 3-up grids; mobile promotes the top continue-learning
  * item to a hero + horizontal carousels (responsive CSS).
  *
- * NOTE (deferred): the mockup's weekly-minutes chart, learning streak, and
- * "time invested" stat have NO M4 endpoint — see the deferred-items log. We show
- * only server-backed values; the time-invested card is a duration-based proxy.
+ * NOTE (deferred): the mockup's weekly-minutes chart and learning streak have no
+ * endpoint, so they are not shown. LF21: the "Time spent" card shows the real
+ * tracked lesson time from `/learner/home` (time_spent_seconds).
  */
 @Component({
   selector: 'app-library',
@@ -92,13 +92,13 @@ export class LibraryComponent {
   );
   protected readonly overdueCount = computed(() => this.dueSoon().filter((d) => d.is_overdue).length);
   /** Deferred proxy: hours of completed content (no real time-tracking endpoint). */
-  protected readonly timeInvestedHours = computed(() =>
-    Math.round(
-      this.myCourses()
-        .filter((c) => c.status === 'completed')
-        .reduce((s, c) => s + (c.course.duration_estimate_minutes ?? 0), 0) / 60,
-    ),
-  );
+  /** LF21: real tracked lesson time, as "3h 20m", "45m" or "0m". */
+  protected readonly timeSpentLabel = computed(() => {
+    const minutes = Math.floor((this.home()?.time_spent_seconds ?? 0) / 60);
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    return h > 0 ? `${h}h ${m}m` : `${m}m`;
+  });
 
   protected readonly isEmpty = computed(
     () =>

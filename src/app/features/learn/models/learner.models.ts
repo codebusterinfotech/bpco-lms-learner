@@ -106,6 +106,8 @@ export interface LearnerHomeResponse {
   due_soon: DueSoonItem[];
   recently_enrolled: RecentlyEnrolledItem[];
   completed: CompletedItem[];
+  /** LF21: real tracked lesson time across the learner's courses (not cancelled), in seconds. */
+  time_spent_seconds: number;
 }
 
 export interface MyCoursesItem {

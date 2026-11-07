@@ -4,7 +4,7 @@
     <h1>{{ greeting() }}, {{ firstName() }} <span class="wave" aria-hidden="true">👋</span></h1>
     @if (!loading() && !error()) {
       @if (dueThisWeekCount() > 0) {
-        <p class="sub">You have {{ dueThisWeekCount() }} {{ dueThisWeekCount() === 1 ? 'course' : 'courses' }} due this week. Let's keep the streak going.</p>
+        <p class="sub">You have {{ dueThisWeekCount() }} {{ dueThisWeekCount() === 1 ? 'course' : 'courses' }} due this week.</p>
       } @else {
         <p class="sub">You're all caught up. Keep the momentum going.</p>
       }
@@ -54,7 +54,7 @@
       </div>
       <div class="sum-cell">
         <span class="sum-cell__icon sum-cell__icon--blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg></span>
-        <div><div class="sum-cell__num">{{ timeInvestedHours() }}h</div><div class="sum-cell__lbl">Time invested</div></div>
+        <div><div class="sum-cell__num" data-testid="time-spent">{{ timeSpentLabel() }}</div><div class="sum-cell__lbl" title="Time you have spent with lessons open, across all your courses.">Time spent</div></div>
       </div>
     </div>
 
