@@ -104,16 +104,6 @@ interface NavItem {
           </a>
         }
 
-        <!-- Help card — pinned to the sidebar foot; hidden when collapsed. -->
-        <aside class="help-card" aria-label="Need help?">
-          <div class="help-card-title">Need help?</div>
-          <p class="help-card-sub">Reach out to your learning admin for course assignments or access issues.</p>
-          <a class="help-card-link" href="mailto:support@example.com">
-            Contact admin
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
-          </a>
-        </aside>
-
         <button
           type="button"
           class="collapse-toggle"

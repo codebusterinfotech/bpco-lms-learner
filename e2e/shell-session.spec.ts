@@ -16,6 +16,14 @@ test.describe('Authenticated shell', () => {
     await expect(bell.locator('.badge')).toHaveText('3');
   });
 
+  test('LF20: the sidebar has no "Need help?" card with a placeholder contact', async ({ page }) => {
+    await loginTenant(page, ACCOUNTS.alice);
+    await expect(page.locator('.sidebar .brand-name')).toBeVisible();
+    // The card linked every learner to support@example.com; it is removed (user 2026-11-07).
+    await expect(page.getByRole('complementary', { name: 'Need help?' })).toHaveCount(0);
+    await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
+  });
+
   test('shows no badge for a user with zero unread', async ({ page }) => {
     await page.goto(`${TENANT}/login`);
     await fillAndSubmitLogin(page, ACCOUNTS.single.email, ACCOUNTS.single.password);
