@@ -257,7 +257,7 @@
         @if (!isLocked() && !isQuiz()) {
           <div class="ls-actionrow">
             @if (prevLesson(); as p) {
-              <button type="button" class="ls-navcard" [class.ls-navcard--locked]="p.locked" [disabled]="p.locked" (click)="goTo(p.id)">
+              <button type="button" class="ls-navcard" [class.ls-navcard--locked]="p.locked" [disabled]="p.locked" [title]="'Previous: ' + p.title" (click)="goTo(p.id)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg>
                 <span class="ls-navcard-text">
                   <span class="ls-navcard-label">Previous</span>
@@ -281,7 +281,7 @@
             </div>
 
             @if (nextLesson(); as n) {
-              <button type="button" class="ls-navcard ls-navcard--next" [class.ls-navcard--locked]="n.locked" [disabled]="n.locked" (click)="goTo(n.id)">
+              <button type="button" class="ls-navcard ls-navcard--next" [class.ls-navcard--locked]="n.locked" [disabled]="n.locked" [title]="'Next: ' + n.title" (click)="goTo(n.id)">
                 <span class="ls-navcard-text ls-navcard-text--right">
                   <span class="ls-navcard-label">Next</span>
                   <span class="ls-navcard-title">{{ n.title }}</span>

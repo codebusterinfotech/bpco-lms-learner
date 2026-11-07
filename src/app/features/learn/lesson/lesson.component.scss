@@ -83,7 +83,7 @@
    chevron for a lock and greys out when the next lesson is drip/prereq-locked.
    When there's no prev/next (course ends), an invisible --empty placeholder
    keeps the same footprint so the middle Mark-complete button doesn't shift. */
-.ls-navcard { flex: 0 1 210px; min-width: 0; max-width: 230px; justify-self: start; display: inline-flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--border-strong, #d6d3d1); background: var(--card-bg, #fff); border-radius: 10px; cursor: pointer; text-align: left; overflow: hidden; transition: border-color 150ms, background 150ms;
+.ls-navcard { flex: 0 1 210px; min-width: 0; max-width: min(230px, 100%); /* LF27: never wider than its grid column */ justify-self: start; display: inline-flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--border-strong, #d6d3d1); background: var(--card-bg, #fff); border-radius: 10px; cursor: pointer; text-align: left; overflow: hidden; transition: border-color 150ms, background 150ms;
   svg { width: 17px; height: 17px; color: var(--text-muted, #64748b); flex: 0 0 auto; }
   &:hover:not(:disabled) { border-color: var(--text-muted, #64748b); background: #fafaf7; }
   &:disabled { cursor: not-allowed; }

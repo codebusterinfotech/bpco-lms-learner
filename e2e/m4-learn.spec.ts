@@ -141,6 +141,46 @@ test.describe('M4 · Lesson viewers', () => {
   });
 });
 
+test.describe('M4 · Lesson action bar (LF27)', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test('LF27 a long Next / Previous title is cut with "…" inside its button and never sits under Mark complete', async ({ page }) => {
+    await loginTenant(page);
+    await page.goto(lessonUrl(L.text));
+    const next = page.locator('.ls-navcard--next').first();
+    const prev = page.locator('.ls-navcard:not(.ls-navcard--next)').first();
+    await expect(next).toBeVisible();
+    await expect(prev).toBeVisible();
+    // Full titles show on hover.
+    const nextTitle = (await next.locator('.ls-navcard-title').textContent())!.trim();
+    const prevTitle = (await prev.locator('.ls-navcard-title').textContent())!.trim();
+    await expect(next).toHaveAttribute('title', `Next: ${nextTitle}`);
+    await expect(prev).toHaveAttribute('title', `Previous: ${prevTitle}`);
+    // Long titles, as in the SEC40 DEV test ("Video B (watch to the end)…").
+    const LONG = 'Video B (watch to the end) with a much longer lesson title than usual';
+    await page.locator('.ls-navcard-title').evaluateAll((els, t) => els.forEach((e) => (e.textContent = t)), LONG);
+
+    const rect = (sel: string) => page.locator(sel).first().evaluate((e) => {
+      const r = e.getBoundingClientRect();
+      return { left: r.left, right: r.right };
+    });
+    const mark = await rect('.ls-mark-wrap');
+    const nextCard = await rect('.ls-navcard--next');
+    const prevCard = await rect('.ls-navcard:not(.ls-navcard--next)');
+    expect(nextCard.left, 'Next button starts under Mark complete').toBeGreaterThanOrEqual(mark.right);
+    expect(prevCard.right, 'Previous button runs under Mark complete').toBeLessThanOrEqual(mark.left);
+
+    for (const card of [next, prev]) {
+      const c = await card.evaluate((e) => e.getBoundingClientRect());
+      const t = card.locator('.ls-navcard-title');
+      const tr = await t.evaluate((e) => e.getBoundingClientRect());
+      expect(tr.left, 'title is cut at its start').toBeGreaterThanOrEqual(c.left);
+      expect(tr.right, 'title runs past its button').toBeLessThanOrEqual(c.right);
+      expect(await t.evaluate((e) => e.scrollWidth > e.clientWidth), 'long title is not shortened with "…"').toBe(true);
+    }
+  });
+});
+
 test.describe('M4 · Gallery navigation (regression: seed effect must not clobber nav)', () => {
   test('arrows advance the slide + counter; viewing all 6 unlocks mark complete', async ({ page }) => {
     await loginTenant(page);
