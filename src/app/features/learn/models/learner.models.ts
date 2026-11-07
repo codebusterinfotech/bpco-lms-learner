@@ -199,6 +199,8 @@ export interface LessonNode {
   is_required: boolean;
   position: number;
   duration_estimate_minutes: number | null;
+  /** LF28: real clip length of a video/audio lesson (null for other types or not known yet). */
+  media_duration_seconds: number | null;
   description: string | null;
   // Progress state
   status: LessonStatus;

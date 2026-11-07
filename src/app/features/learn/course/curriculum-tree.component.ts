@@ -4,8 +4,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, ou
 import { RouterLink } from '@angular/router';
 import type { LessonNode, LockReason, ModuleNode } from '../models/learner.models';
 import { ContentPillComponent } from '../shared/components/content-pill.component';
-import { DurationPipe } from '../shared/pipes/duration.pipe';
-import { CONTENT_TYPE_META } from '../tokens/content-types';
+import { CONTENT_TYPE_META, formatClipLength, formatDurationMinutes } from '../tokens/content-types';
 
 /**
  * Reusable module→lesson accordion (L02 desktop left pane, M02 mobile curriculum,
@@ -20,7 +19,7 @@ import { CONTENT_TYPE_META } from '../tokens/content-types';
 @Component({
   selector: 'app-curriculum-tree',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, RouterLink, ContentPillComponent, DurationPipe],
+  imports: [DatePipe, RouterLink, ContentPillComponent],
   template: `
     <div class="tree" [class.tree--drawer]="variant() === 'drawer'">
       @for (m of modules(); track m.id) {
@@ -85,7 +84,7 @@ import { CONTENT_TYPE_META } from '../tokens/content-types';
                       @if (l.locked) {
                         <span class="lock-copy">{{ lockCopy(l) }}</span>
                       } @else {
-                        {{ typeLabel(l) }}@if (l.duration_estimate_minutes) { · {{ l.duration_estimate_minutes | learnerDuration }} }
+                        {{ typeLabel(l) }}@if (lengthLabel(l); as len) { · {{ len }} }
                         @if (l.best_score_percent != null) { · {{ l.best_score_percent }}% }
                       }
                     </span>
@@ -225,6 +224,11 @@ export class CurriculumTreeComponent {
   }
   protected typeLabel(l: LessonNode): string {
     return CONTENT_TYPE_META[l.content_type].label;
+  }
+  /** LF28: the real clip length for video/audio (same words as the lesson page), else the estimate. */
+  protected lengthLabel(l: LessonNode): string {
+    if (l.media_duration_seconds) return formatClipLength(l.media_duration_seconds);
+    return formatDurationMinutes(l.duration_estimate_minutes);
   }
   protected lockCopy(l: LessonNode): string {
     const r: LockReason | null = l.lock_reason;

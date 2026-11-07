@@ -18,7 +18,7 @@ import type {
 import { ContentPillComponent } from '../shared/components/content-pill.component';
 import { MarkCompleteButtonComponent } from '../shared/components/mark-complete-button.component';
 import { SkeletonComponent } from '../shared/components/skeleton.component';
-import { CONTENT_TYPE_META, formatDurationMinutes } from '../tokens/content-types';
+import { CONTENT_TYPE_META, formatClipLength, formatDurationMinutes } from '../tokens/content-types';
 import {
   ENGAGEMENT_THRESHOLDS,
   ENGAGEMENT_TOOLTIP,
@@ -281,16 +281,12 @@ export class LessonComponent {
     return `${remain}% more to unlock complete`;
   });
 
-  /** "13 min 24 sec" from a media clip, else "14 min" from the estimate. */
+  /** "13 min 24 sec" / "22 sec" from a media clip, else "14 min" from the estimate (LF28: same words as the sidebar). */
   protected readonly durationLabel = computed(() => {
     const c = this.content();
     const secs =
       c && 'video' in c ? c.video.duration_seconds : c && 'audio' in c ? c.audio.duration_seconds : null;
-    if (secs != null) {
-      const mm = Math.floor(secs / 60);
-      const ss = secs % 60;
-      return ss ? `${mm} min ${ss} sec` : `${mm} min`;
-    }
+    if (secs != null && secs > 0) return formatClipLength(secs);
     const mins = this.meta()?.duration_estimate_minutes;
     return mins != null ? formatDurationMinutes(mins) : '';
   });

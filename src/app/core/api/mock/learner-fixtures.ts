@@ -405,7 +405,7 @@ export const ENROLMENTS: FxEnrolment[] = [
             completion_method: 'engagement',
             completed_at: daysAgo(20),
             best_score_percent: null,
-            content: audioContent('principles-podcast', 360),
+            content: audioContent('principles-podcast', 382), // LF28: 6 min 22 sec, estimate stays 6 min
           },
           {
             id: 'les-5',
@@ -1405,6 +1405,8 @@ export function buildCourseDetail(enrolmentId: string): LearnerResult {
         is_required: lesson.is_required,
         position: li + 1,
         duration_estimate_minutes: lesson.duration_estimate_minutes,
+        media_duration_seconds:
+          lesson.content && ('video' in lesson.content || 'audio' in lesson.content) ? durationSecondsOf(lesson.content) || null : null,
         description: lesson.description,
         status: lesson.status,
         completion_method: lesson.completion_method,

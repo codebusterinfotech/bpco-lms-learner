@@ -141,6 +141,16 @@ test.describe('M4 · Lesson viewers', () => {
   });
 });
 
+test.describe('M4 · Lesson length (LF28)', () => {
+  test('LF28 the sidebar and the lesson page show the same real clip length', async ({ page }) => {
+    await loginTenant(page);
+    await page.goto(lessonUrl(L.audio)); // a 382 s podcast whose typed estimate is "6 min"
+    await expect(page.locator('.ls-submeta')).toContainText('6 min 22 sec');
+    const row = page.locator('.linfo', { hasText: 'Principles of Processing (Podcast)' }).first();
+    await expect(row.locator('.lmeta')).toContainText('Audio · 6 min 22 sec');
+  });
+});
+
 test.describe('M4 · Lesson action bar (LF27)', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 

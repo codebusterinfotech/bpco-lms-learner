@@ -30,6 +30,17 @@ export const CONTENT_TYPE_META: Readonly<Record<ContentType, ContentTypeMeta>> =
 });
 
 /** Format a duration in minutes as "14 min" / "1 hr 20 min" (duration.pipe parity). */
+/** LF28: a clip length in the same words everywhere: "22 sec", "1 min", "13 min 24 sec", "1 hr 5 min". */
+export function formatClipLength(secs: number | null | undefined): string {
+  if (secs == null || secs <= 0) return '';
+  const s = Math.round(secs);
+  if (s < 60) return `${s} sec`;
+  const mins = Math.floor(s / 60);
+  const rest = s % 60;
+  if (mins >= 60) return formatDurationMinutes(Math.round(s / 60));
+  return rest ? `${mins} min ${rest} sec` : `${mins} min`;
+}
+
 export function formatDurationMinutes(mins: number | null | undefined): string {
   if (mins == null || mins <= 0) return '';
   const h = Math.floor(mins / 60);
