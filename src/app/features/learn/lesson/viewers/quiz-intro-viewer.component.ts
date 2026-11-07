@@ -7,6 +7,7 @@ import type {
   AttemptHistorySummary,
   QuizMeta,
 } from '../../models/learner.models';
+import * as dates from '../../../../shared/format/dates';
 
 type IntroState = 'fresh' | 'retry' | 'locked' | 'passed';
 
@@ -504,10 +505,7 @@ export class QuizIntroViewerComponent {
   }
 
   private formatDate(iso: string | null): string {
-    if (!iso) return '';
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return '';
-    return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    return dates.formatDate(iso); // LF44
   }
 
   private formatDuration(seconds: number): string {

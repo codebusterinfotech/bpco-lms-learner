@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { RouterLink } from '@angular/router';
 import type { LessonFetchResponse, LessonLockedResponse } from '../../models/learner.models';
 import { ContentPillComponent } from '../../shared/components/content-pill.component';
+import * as dates from '../../../../shared/format/dates';
 
 /**
  * Locked lesson view (L13). Shows why the lesson is locked (drip reason / unlock
@@ -126,16 +127,12 @@ export class LockedViewerComponent {
 
   /** "4 July" — used in the hero title. */
   protected unlockDate(l: LessonLockedResponse): string {
-    return l.unlock_at ? new Date(l.unlock_at).toLocaleDateString(undefined, { day: 'numeric', month: 'long' }) : '';
+    return dates.formatDayMonthLong(l.unlock_at); // LF44
   }
 
   /** "4 July, 9:00 AM" — used in the date/time strip. */
   protected unlockWhen(l: LessonLockedResponse): string {
-    if (!l.unlock_at) return '';
-    const d = new Date(l.unlock_at);
-    const date = d.toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
-    const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-    return `${date}, ${time}`;
+    return dates.formatDayMonthLongTime(l.unlock_at); // LF44
   }
 
   protected copy(l: LessonLockedResponse): string {
@@ -152,7 +149,7 @@ export class LockedViewerComponent {
           : 'This lesson is not yet available.';
       case 'prev_lesson_and_date':
         return l.unlock_at
-          ? `Unlocks on ${new Date(l.unlock_at).toLocaleDateString()} once you've completed the previous lesson.`
+          ? `Unlocks on ${dates.formatDate(l.unlock_at)} once you've completed the previous lesson.`
           : 'Complete the previous lesson and wait for the unlock date.';
       default:
         return 'This lesson is not yet available.';

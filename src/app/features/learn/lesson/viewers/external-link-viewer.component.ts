@@ -1,6 +1,7 @@
 // src/app/features/learn/lesson/viewers/external-link-viewer.component.ts
 import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, effect, input, output, signal, untracked, viewChild } from '@angular/core';
 import type { PositionSaveBody, ProgressPayload } from '../../models/learner.models';
+import * as dates from '../../../../shared/format/dates';
 
 interface ExternalLinkContent { url: string; link_title: string; short_description?: string | null }
 
@@ -208,10 +209,7 @@ export class ExternalLinkViewerComponent {
   protected readonly openedTime = computed(() => {
     const iso = this.openedAt();
     if (!iso) return '';
-    const d = new Date(iso);
-    return Number.isNaN(d.getTime())
-      ? ''
-      : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
+    return dates.formatTime(iso); // LF44
   });
 
   /** Blurb shown on screen: the link's own short_description wins; falls back to

@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import type { LessonNode, LockReason, ModuleNode } from '../models/learner.models';
 import { ContentPillComponent } from '../shared/components/content-pill.component';
 import { CONTENT_TYPE_META, formatClipLength, formatDurationMinutes } from '../tokens/content-types';
+import * as dates from '../../../shared/format/dates';
 
 /**
  * Reusable module→lesson accordion (L02 desktop left pane, M02 mobile curriculum,
@@ -239,7 +240,7 @@ export class CurriculumTreeComponent {
         return 'Complete previous module';
       case 'unlocks_on_date':
       case 'prev_lesson_and_date':
-        return l.unlock_at ? `Unlocks ${new Date(l.unlock_at).toLocaleDateString()}` : 'Locked';
+        return l.unlock_at ? `Unlocks ${dates.formatDate(l.unlock_at)}` /* LF44 */ : 'Locked';
       default:
         return 'Locked';
     }

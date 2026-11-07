@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { apiError } from '../../../core/api/api-error';
 import { twoFactorErrorMessage } from '../../../core/auth/auth-errors';
+import * as dates from '../../../shared/format/dates';
 
 type Step = 'details' | 'code' | 'scheduled';
 
@@ -126,7 +127,7 @@ export class TwoFactorResetComponent {
         this.codeForm.controls.code.value,
       );
       this.resetAtLabel.set(
-        new Date(resetAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
+        dates.formatDateTime(resetAt), // LF44
       );
       this.step.set('scheduled');
     } catch (err) {

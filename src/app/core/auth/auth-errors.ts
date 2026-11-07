@@ -4,6 +4,7 @@
 // Keeping these in one place keeps the login / callback / picker / reset screens
 // consistent and easy to audit against the spec.
 import type { ApiErrorBody } from '../api/api-error';
+import * as dates from '../../shared/format/dates';
 
 /** Google OAuth failure codes surfaced via `/login?error=<code>` (api-spec.md §5). */
 export const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
@@ -70,15 +71,7 @@ export function describeLock(details: Record<string, unknown> | undefined): Lock
 
 /** Format an ISO `lockedUntil` to a friendly local time, or null if absent/invalid. */
 function formatLockTime(iso: string | undefined): string | null {
-  if (!iso) return null;
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return null;
-  return d.toLocaleString(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-    month: 'short',
-    day: 'numeric',
-  });
+  return dates.formatDayMonthTime(iso) || null; // LF44
 }
 
 /**
