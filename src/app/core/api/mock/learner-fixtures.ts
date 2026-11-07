@@ -266,7 +266,7 @@ interface FxCourse {
   short_description: string;
   full_description_html: string;
   cover_image_url: string | null;
-  duration_estimate_minutes: number;
+  duration_estimate_minutes: number | null;
   drip_mode: DripMode;
   completion_rule: 'all_required' | 'percent_of_required';
   certificate_trigger: 'on_completion' | 'on_quiz_pass' | 'manual' | 'none';
@@ -665,7 +665,7 @@ export const ENROLMENTS: FxEnrolment[] = [
       full_description_html:
         '<p>A short onboarding course covering our Code of Conduct, ethical decision-making, and how to raise concerns.</p>',
       cover_image_url: 'https://picsum.photos/seed/ethics-cover/1200/675',
-      duration_estimate_minutes: 26,
+      duration_estimate_minutes: null, // LF34: a course with no time estimate
       drip_mode: 'free',
       completion_rule: 'all_required',
       certificate_trigger: 'on_completion',

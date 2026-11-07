@@ -110,7 +110,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6" /></svg>Back to my courses
         </a>
         <h2 class="c-pane-title">{{ courseTitle() }}</h2>
-        <div class="c-pane-meta">{{ modules().length }} module{{ modules().length === 1 ? '' : 's' }} · {{ totalLessons() }} lesson{{ totalLessons() === 1 ? '' : 's' }} · {{ courseDurationLabel() }}</div>
+        <div class="c-pane-meta">{{ [modules().length + (modules().length === 1 ? ' module' : ' modules'), totalLessons() + (totalLessons() === 1 ? ' lesson' : ' lessons'), courseDurationLabel()] | learnerMetaLine }}</div>
         <div class="c-pane-prog"><span class="c-pane-prog-label">Your progress</span><span class="c-pane-prog-frac">Complete</span></div>
         <div class="c-bar"><span style="width: 100%"></span></div>
         @if (modules().length) {

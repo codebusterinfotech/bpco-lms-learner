@@ -224,7 +224,7 @@
                   <span class="en-cat">{{ cat.name }}</span>
                 }
                 <span class="en-title">{{ r.course.title }}</span>
-                <span class="en-meta">Enrolled {{ r.enrolled_at | relativeTime }} · {{ r.course.duration_estimate_minutes | learnerDuration }}</span>
+                <span class="en-meta">{{ ['Enrolled ' + (r.enrolled_at | relativeTime), (r.course.duration_estimate_minutes | learnerDuration)] | learnerMetaLine }}</span>
                 <span class="en-cta">Start course →</span>
               </div>
             </a>

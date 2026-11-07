@@ -24,7 +24,7 @@
       <aside class="pane">
         <div class="pane-head">
           <h2 class="pane-title">{{ c.title }}</h2>
-          <div class="pane-meta">{{ moduleLabel(modules().length) }} · {{ lessonLabel(totalLessons()) }} · {{ c.duration_estimate_minutes | learnerDuration }}</div>
+          <div class="pane-meta">{{ [moduleLabel(modules().length), lessonLabel(totalLessons()), (c.duration_estimate_minutes | learnerDuration)] | learnerMetaLine }}</div>
           <div class="pane-prog">
             <span class="prog-pct">{{ progressPercent() }}% complete</span>
             <span class="prog-frac">{{ completedLessons() }} of {{ lessonLabel(totalLessons()) }}</span>
@@ -99,7 +99,7 @@
           </div>
           <div class="ms-item">
             <span class="ms-ico ms-ico--amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg></span>
-            <div><span class="ms-label">Due date</span><span class="ms-val ms-val--amber">@if (enrolment()?.due_date; as due) { {{ due | date: 'd MMM' }} · {{ dueLabel() }} } @else { — }</span></div>
+            <div><span class="ms-label">Due date</span>@if (enrolment()?.due_date; as due) {<span class="ms-val ms-val--amber ms-val--nowrap">{{ due | date: 'd MMM' }}</span><span class="ms-sub ms-sub--amber" data-testid="due-left">{{ dueLabel() }}</span>} @else {<span class="ms-val">—</span>}</div>
           </div>
           <div class="ms-item">
             <span class="ms-ico ms-ico--purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2" /><polyline points="2 17 12 22 22 17" /><polyline points="2 12 12 17 22 12" /></svg></span>
@@ -169,7 +169,7 @@
         <div class="m-hero-info">
           @if (c.category?.name; as cat) { <span class="m-cat">{{ cat }}</span> }
           <h1 class="m-hero-title">{{ c.title }}</h1>
-          <div class="m-hero-meta">{{ lessonLabel(totalLessons()) }} · {{ c.duration_estimate_minutes | learnerDuration }} · {{ moduleLabel(modules().length) }}</div>
+          <div class="m-hero-meta">{{ [lessonLabel(totalLessons()), (c.duration_estimate_minutes | learnerDuration), moduleLabel(modules().length)] | learnerMetaLine }}</div>
           <div class="m-hero-bar"><span [style.width.%]="progressPercent()"></span><em>{{ progressPercent() }}%</em></div>
         </div>
       </div>

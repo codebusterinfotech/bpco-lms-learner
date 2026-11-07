@@ -308,7 +308,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6" /></svg>Back to my courses
         </button>
         <h2 class="q-pane-title">{{ courseTitle() }}</h2>
-        <div class="q-pane-meta">{{ modules().length }} modules · {{ totalLessons() }} lessons · {{ courseDurationLabel() }}</div>
+        <div class="q-pane-meta">{{ [modules().length + (modules().length === 1 ? ' module' : ' modules'), totalLessons() + (totalLessons() === 1 ? ' lesson' : ' lessons'), courseDurationLabel()] | learnerMetaLine }}</div>
         <div class="q-bar"><span [style.width.%]="progressPercent()"></span></div>
         <app-curriculum-tree [modules]="modules()" [enrolmentId]="enrolmentId()" [currentLessonId]="lessonId()" />
       </aside>

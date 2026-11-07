@@ -35,6 +35,7 @@ import { QuizIntroViewerComponent } from './viewers/quiz-intro-viewer.component'
 import { TextViewerComponent } from './viewers/text-viewer.component';
 import { VideoViewerComponent } from './viewers/video-viewer.component';
 import { YoutubeViewerComponent } from './viewers/youtube-viewer.component';
+import { MetaLinePipe } from '../shared/pipes/meta-line.pipe';
 
 /**
  * Lesson runtime shell + content dispatcher (L03–L09 desktop, M03–M09 mobile,
@@ -47,7 +48,7 @@ import { YoutubeViewerComponent } from './viewers/youtube-viewer.component';
 @Component({
   selector: 'app-lesson',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [MetaLinePipe, 
     NgTemplateOutlet,
     RouterLink,
     SkeletonComponent,

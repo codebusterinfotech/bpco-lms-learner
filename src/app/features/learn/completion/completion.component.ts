@@ -11,6 +11,7 @@ import { LearnerApiClient } from '../data/learner-api.client';
 import type { CertificateListItem, CompletionSummaryResponse, CourseDetailResponse, ModuleNode } from '../models/learner.models';
 import { SkeletonComponent } from '../shared/components/skeleton.component';
 import { formatDurationMinutes } from '../tokens/content-types';
+import { MetaLinePipe } from '../shared/pipes/meta-line.pipe';
 
 /**
  * Course completion celebration (L14 desktop / M14 mobile). Fetches the
@@ -25,7 +26,7 @@ import { formatDurationMinutes } from '../tokens/content-types';
 @Component({
   selector: 'app-completion',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, NgTemplateOutlet, RouterLink, SkeletonComponent, CurriculumTreeComponent],
+  imports: [MetaLinePipe, DatePipe, NgTemplateOutlet, RouterLink, SkeletonComponent, CurriculumTreeComponent],
   templateUrl: './completion.component.html',
   styleUrl: './completion.component.scss',
 })

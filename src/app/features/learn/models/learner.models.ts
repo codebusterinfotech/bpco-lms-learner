@@ -60,7 +60,7 @@ export interface CourseCompact {
   title: string;
   slug: string;
   cover_image_url: string | null;
-  duration_estimate_minutes: number;
+  duration_estimate_minutes: number | null; // LF34: null when the course has no time estimate
   lesson_count: number;
 }
 
@@ -169,7 +169,7 @@ export interface CourseDetailResponse {
     short_description: string;
     full_description_html: string;
     cover_image_url: string | null;
-    duration_estimate_minutes: number;
+    duration_estimate_minutes: number | null; // LF34: null when the course has no time estimate
     drip_mode: DripMode;
     completion_rule: CompletionRule;
     certificate_trigger: CertificateTrigger;

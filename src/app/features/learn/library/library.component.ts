@@ -16,6 +16,7 @@ import { ContentPillComponent } from '../shared/components/content-pill.componen
 import { SkeletonComponent } from '../shared/components/skeleton.component';
 import { DurationPipe } from '../shared/pipes/duration.pipe';
 import { RelativeTimePipe } from '../shared/pipes/relative-time.pipe';
+import { MetaLinePipe } from '../shared/pipes/meta-line.pipe';
 
 /** Mobile alert-chip filter buckets (M01); null = no filter. */
 type LibFilter = 'overdue' | 'due_week' | 'in_progress' | 'completed';
@@ -34,7 +35,7 @@ type LibFilter = 'overdue' | 'due_week' | 'in_progress' | 'completed';
 @Component({
   selector: 'app-library',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, RouterLink, ContentPillComponent, SkeletonComponent, DurationPipe, RelativeTimePipe],
+  imports: [MetaLinePipe, DatePipe, RouterLink, ContentPillComponent, SkeletonComponent, DurationPipe, RelativeTimePipe],
   templateUrl: './library.component.html',
   styleUrl: './library.component.scss',
 })

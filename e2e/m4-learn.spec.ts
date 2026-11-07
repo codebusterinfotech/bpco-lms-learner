@@ -151,6 +151,36 @@ test.describe('M4 · Lesson length (LF28)', () => {
   });
 });
 
+test.describe('M4 · Meta lines without a time estimate (LF34)', () => {
+  // "Workplace Ethics & Code of Conduct" has no time estimate in the mock.
+  const noDot = /(·\s*$)|(·\s*·)/;
+
+  test('LF34 Home, My Courses and the course page show no stray or double dot', async ({ page }) => {
+    await loginTenant(page);
+    await expectLibraryHome(page);
+    const recent = page.locator('.en-meta').filter({ hasText: 'Enrolled' }).first();
+    await expect(recent).toBeVisible();
+    expect(await recent.textContent()).not.toMatch(noDot);
+
+    await page.goto(`${TENANT}/courses`);
+    const card = page.locator('.mc-card', { hasText: 'Workplace Ethics' }).locator('.mc-card__meta');
+    await expect(card).toContainText('lessons');
+    expect(await card.textContent()).not.toMatch(noDot);
+
+    await page.goto(`${TENANT}/courses/enr-onboard`);
+    const meta = page.locator('.pane-meta').first();
+    await expect(meta).toContainText('lesson');
+    expect(await meta.textContent()).not.toMatch(noDot);
+
+    // Due date tile: the date on one line, the days in plain words on their own line.
+    const left = page.getByTestId('due-left');
+    await expect(left).toHaveText(/^(\d+ days? (left|overdue)|Due today)$/);
+    const date = left.locator('xpath=preceding-sibling::span[contains(@class,"ms-val")]');
+    const lines = await date.evaluate((e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight || '20')));
+    expect(lines, 'the due date breaks across lines').toBeLessThanOrEqual(1);
+  });
+});
+
 test.describe('M4 · Auto-complete at the end (LF29)', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 

@@ -150,3 +150,6 @@
   .cs-desktop { display: none; }
   .cs-mobile { display: block; }
 }
+/* LF34 follow-up: the days line under the due date, so "6 Jan · 60d left" never breaks mid-phrase. */
+.ms-sub { display: block; margin-top: 1px; font-size: 0.72rem; font-weight: 600; color: var(--text-muted, #64748b); white-space: nowrap; }
+.ms-sub--amber { color: #b45309; }

@@ -8,6 +8,7 @@ import type { CertificateListItem, CourseDetailResponse, DripMode, EnrolmentStat
 import { SkeletonComponent } from '../shared/components/skeleton.component';
 import { DurationPipe } from '../shared/pipes/duration.pipe';
 import { CurriculumTreeComponent } from './curriculum-tree.component';
+import { MetaLinePipe } from '../shared/pipes/meta-line.pipe';
 
 interface CurrentLessonRef {
   lessonId: string;
@@ -27,7 +28,7 @@ interface CurrentLessonRef {
 @Component({
   selector: 'app-course-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, RouterLink, SkeletonComponent, DurationPipe, CurriculumTreeComponent, CertCardComponent],
+  imports: [MetaLinePipe, DatePipe, RouterLink, SkeletonComponent, DurationPipe, CurriculumTreeComponent, CertCardComponent],
   templateUrl: './course-shell.component.html',
   styleUrl: './course-shell.component.scss',
 })
@@ -228,9 +229,10 @@ export class CourseShellComponent {
   protected dueLabel(): string {
     const d = this.dueDays();
     if (d == null) return 'No due date';
-    if (d < 0) return `${Math.abs(d)}d overdue`;
+    // Plain words on its own line under the date (was "60d left" squeezed after it).
+    if (d < 0) return `${Math.abs(d)} day${Math.abs(d) === 1 ? '' : 's'} overdue`;
     if (d === 0) return 'Due today';
-    return `${d}d left`;
+    return `${d} day${d === 1 ? '' : 's'} left`;
   }
   protected moduleLocked(m: ModuleNode): boolean {
     return m.lessons.length > 0 && m.lessons.every((l) => l.locked);

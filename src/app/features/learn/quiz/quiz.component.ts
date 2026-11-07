@@ -21,6 +21,7 @@ import type {
 import { ScoreRingComponent } from '../shared/components/score-ring.component';
 import { SkeletonComponent } from '../shared/components/skeleton.component';
 import { formatDurationMinutes } from '../tokens/content-types';
+import { MetaLinePipe } from '../shared/pipes/meta-line.pipe';
 
 type Phase = 'loading' | 'active' | 'submitting' | 'result' | 'error';
 
@@ -34,7 +35,7 @@ type Phase = 'loading' | 'active' | 'submitting' | 'result' | 'error';
 @Component({
   selector: 'app-quiz',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet, RouterLink, SkeletonComponent, ScoreRingComponent, CurriculumTreeComponent, CelebrationSparklesComponent],
+  imports: [MetaLinePipe, NgTemplateOutlet, RouterLink, SkeletonComponent, ScoreRingComponent, CurriculumTreeComponent, CelebrationSparklesComponent],
   templateUrl: './quiz.component.html',
   styleUrl: './quiz.component.scss',
 })
