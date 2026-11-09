@@ -141,7 +141,7 @@
         <div class="ls-pane-meta">{{ [modules().length + (modules().length === 1 ? ' module' : ' modules'), totalLessons() + (totalLessons() === 1 ? ' lesson' : ' lessons'), courseDurationLabel()] | learnerMetaLine }}</div>
         <div class="ls-pane-prog">
           <span class="ls-pane-prog-label">Your progress</span>
-          <span class="ls-pane-prog-frac">{{ completedLessons() }} of {{ totalLessons() }}</span>
+          <span class="ls-pane-prog-frac">{{ progressText() }}</span>
         </div>
         <div class="ls-bar"><span [style.width.%]="progressPercent()"></span></div>
         <app-curriculum-tree [modules]="modules()" [enrolmentId]="enrolmentId()" [currentLessonId]="lessonId()" />

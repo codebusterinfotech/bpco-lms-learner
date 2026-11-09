@@ -71,6 +71,9 @@ export interface ContinueLearningItem {
   enrolment_id: string;
   course: CourseCompact;
   progress_percent: number;
+  /** LF59: completed required lessons and how many are required (the counts behind the percent). */
+  lessons_completed_count?: number;
+  total_required_lessons?: number;
   current_lesson: {
     id: string;
     title: string;

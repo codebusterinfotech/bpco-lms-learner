@@ -1,4 +1,5 @@
 // src/app/features/learn/lesson/lesson.component.ts
+import { lessonProgressText, requiredProgress } from '../shared/lesson-progress-text';
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, viewChild } from '@angular/core';
@@ -115,6 +116,11 @@ export class LessonComponent {
   protected readonly completedLessons = computed(() =>
     this.modules().reduce((n, m) => n + m.lessons.filter((l) => l.status === 'completed').length, 0),
   );
+  /** LF59: "1 of 4 required lessons", like the percent. */
+  protected readonly progressText = computed(() => {
+    const p = requiredProgress(this.modules().flatMap((m) => m.lessons));
+    return lessonProgressText(p.done, p.required, p.hasOptional);
+  });
   protected readonly courseDurationLabel = computed(() =>
     formatDurationMinutes(this.course()?.course.duration_estimate_minutes ?? 0),
   );

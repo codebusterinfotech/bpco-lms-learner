@@ -1281,6 +1281,8 @@ export function buildHome(params: URLSearchParams): LearnerResult {
         enrolment_id: e.id,
         course: toCourseCompact(e),
         progress_percent: progressPercent(e),
+        lessons_completed_count: completedRequiredCount(e),
+        total_required_lessons: totalRequired(e),
         current_lesson: {
           id: cur?.lesson.id ?? '',
           title: cur?.lesson.title ?? '',

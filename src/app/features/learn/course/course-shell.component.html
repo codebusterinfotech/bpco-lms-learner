@@ -27,7 +27,7 @@
           <div class="pane-meta">{{ [moduleLabel(modules().length), lessonLabel(totalLessons()), (c.duration_estimate_minutes | learnerDuration)] | learnerMetaLine }}</div>
           <div class="pane-prog">
             <span class="prog-pct">{{ progressPercent() }}% complete</span>
-            <span class="prog-frac">{{ completedLessons() }} of {{ lessonLabel(totalLessons()) }}</span>
+            <span class="prog-frac">{{ progressText() }}</span>
           </div>
           <div class="bar"><span [style.width.%]="progressPercent()"></span></div>
           <div class="pane-search">
@@ -91,7 +91,7 @@
         <div class="meta-strip">
           <div class="ms-item">
             <span class="ms-ico ms-ico--orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" /></svg></span>
-            <div><span class="ms-label">Lessons</span><span class="ms-val">{{ completedLessons() }} of {{ totalLessons() }}</span></div>
+            <div><span class="ms-label">{{ progress().hasOptional ? 'Required lessons' : 'Lessons' }}</span><span class="ms-val">{{ progress().done }} of {{ progress().required }}</span></div>
           </div>
           <div class="ms-item">
             <span class="ms-ico ms-ico--blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg></span>
@@ -128,7 +128,7 @@
                   <span class="ov-locked">Unlocks after Module {{ m.position - 1 }}</span>
                 } @else {
                   <div class="ov-bar"><span [class.is-done]="m.status === 'completed'" [style.width.%]="m.total_required_lessons ? (m.lessons_completed / m.total_required_lessons) * 100 : 0"></span></div>
-                  <span class="ov-count">{{ m.lessons_completed }} of {{ lessonLabel(m.total_required_lessons) }}@if (m.status === 'in_progress') { · in progress }</span>
+                  <span class="ov-count">{{ moduleProgressText(m) }}@if (m.status === 'in_progress') { · in progress }</span>
                 }
               </a>
             }

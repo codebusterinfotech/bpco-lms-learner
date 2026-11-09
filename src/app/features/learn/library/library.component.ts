@@ -1,4 +1,5 @@
 // src/app/features/learn/library/library.component.ts
+import { lessonProgressText } from '../shared/lesson-progress-text';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -64,11 +65,12 @@ export class LibraryComponent {
   protected mc(enrolmentId: string): MyCoursesItem | undefined {
     return this.mcMap().get(enrolmentId);
   }
-  /** Exact lessons-completed for a continue-learning card; derived if not in my-courses page. */
-  protected lessonsDone(c: ContinueLearningItem): number {
+  /** LF59: "1 of 4 required lessons" on a continue-learning card, from the API's real counts. */
+  protected progressText(c: ContinueLearningItem): string {
     const m = this.mc(c.enrolment_id);
-    if (m) return m.lessons_completed_count;
-    return Math.round((c.progress_percent / 100) * c.course.lesson_count);
+    const done = c.lessons_completed_count ?? m?.lessons_completed_count ?? 0;
+    const required = c.total_required_lessons ?? m?.total_required_lessons ?? c.course.lesson_count;
+    return lessonProgressText(done, required, c.course.lesson_count > required);
   }
 
   protected readonly continueLearning = computed(() => this.home()?.continue_learning ?? []);

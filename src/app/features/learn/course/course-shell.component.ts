@@ -1,4 +1,5 @@
 // src/app/features/learn/course/course-shell.component.ts
+import { lessonProgressText, requiredProgress } from '../shared/lesson-progress-text';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -76,6 +77,12 @@ export class CourseShellComponent {
   protected readonly completedLessons = computed(
     () => this.allLessons().filter((l) => l.status === 'completed').length,
   );
+  /** LF59: progress counts required lessons, like the percent. */
+  protected readonly progress = computed(() => requiredProgress(this.allLessons()));
+  protected readonly progressText = computed(() => {
+    const p = this.progress();
+    return lessonProgressText(p.done, p.required, p.hasOptional);
+  });
   protected readonly progressPercent = computed(() => this.enrolment()?.progress_percent ?? 0);
 
   /** Resolve the current lesson (enrolment.current_lesson_id) for the resume CTA. */
@@ -232,6 +239,10 @@ export class CourseShellComponent {
   /** Pluralize counts: "1 module" / "N modules", "1 lesson" / "N lessons". */
   protected moduleLabel(n: number): string {
     return `${n} ${n === 1 ? 'module' : 'modules'}`;
+  }
+  /** LF59: a module's progress, with "required" when the module also has optional lessons. */
+  protected moduleProgressText(m: ModuleNode): string {
+    return lessonProgressText(m.lessons_completed, m.total_required_lessons, m.lessons.length > m.total_required_lessons);
   }
   protected lessonLabel(n: number): string {
     return `${n} ${n === 1 ? 'lesson' : 'lessons'}`;
