@@ -186,6 +186,25 @@ export class CourseShellComponent {
   // ---- cover images ---------------------------------------------------------
   /** Course ids whose cover image failed to load → fall back to the gradient tile. */
   protected readonly coverFailed = signal<ReadonlySet<string>>(new Set<string>());
+
+  /** LF50: square thumbnails that failed to load (by course id); the tile then uses the cover. */
+  protected readonly thumbFailed = signal<ReadonlySet<string>>(new Set<string>());
+  /**
+   * LF50 (user 2026-11-09, 1a): what a small square tile shows: the course's square thumbnail,
+   * else its cover (cut to a square), else nothing (the gradient with initials).
+   */
+  protected squareSrc(course: { id: string; cover_image_url: string | null; thumbnail_url?: string | null }): string | null {
+    if (course.thumbnail_url && !this.thumbFailed().has(course.id)) return course.thumbnail_url;
+    return this.coverOk(course) ? course.cover_image_url : null;
+  }
+  /** (error) on a square tile: a broken thumbnail falls back to the cover, a broken cover to the gradient. */
+  protected onSquareError(course: { id: string; thumbnail_url?: string | null }, src: string): void {
+    if (course.thumbnail_url && src === course.thumbnail_url) {
+      this.thumbFailed.update((s) => (s.has(course.id) ? s : new Set(s).add(course.id)));
+    } else {
+      this.onCoverError(course.id);
+    }
+  }
   /** Show the cover photo only when a URL exists and hasn't previously failed. */
   protected coverOk(course: { id: string; cover_image_url: string | null }): boolean {
     return !!course.cover_image_url && !this.coverFailed().has(course.id);

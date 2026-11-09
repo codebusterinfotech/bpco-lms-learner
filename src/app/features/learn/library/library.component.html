@@ -182,8 +182,8 @@
           @for (d of visibleDueSoon(); track d.enrolment_id) {
             <a class="due-row" [class.due-row--overdue]="d.is_overdue" [routerLink]="['/courses', d.enrolment_id]">
               <span class="tile" [class]="'grad-' + gradient(d.course.id)">
-                @if (coverOk(d.course)) {
-                  <img class="card-cover-img" [src]="d.course.cover_image_url!" alt="" loading="lazy" (error)="onCoverError(d.course.id)" />
+                @if (squareSrc(d.course); as sq) {
+                  <img class="card-cover-img" [src]="sq" alt="" loading="lazy" (error)="onSquareError(d.course, sq)" />
                 } @else {
                   {{ initials(d.course.title) }}
                 }
@@ -213,8 +213,8 @@
           @for (r of recentlyEnrolled(); track r.enrolment_id) {
             <a class="en-card" [routerLink]="['/courses', r.enrolment_id]">
               <span class="tile" [class]="'grad-' + gradient(r.course.id)">
-                @if (coverOk(r.course)) {
-                  <img class="card-cover-img" [src]="r.course.cover_image_url!" alt="" loading="lazy" (error)="onCoverError(r.course.id)" />
+                @if (squareSrc(r.course); as sq) {
+                  <img class="card-cover-img" [src]="sq" alt="" loading="lazy" (error)="onSquareError(r.course, sq)" />
                 } @else {
                   {{ initials(r.course.title) }}
                 }

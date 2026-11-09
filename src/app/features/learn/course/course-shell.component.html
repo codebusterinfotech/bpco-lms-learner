@@ -160,8 +160,8 @@
 
       <div class="m-hero">
         <span class="m-tile" [class]="'grad-' + gradient(c.id)">
-          @if (coverOk(c)) {
-            <img class="card-cover-img" [src]="c.cover_image_url!" alt="" loading="lazy" (error)="onCoverError(c.id)" />
+          @if (squareSrc(c); as sq) {
+            <img class="card-cover-img" [src]="sq" alt="" loading="lazy" (error)="onSquareError(c, sq)" />
           } @else {
             {{ initials(c.title) }}
           }

@@ -266,6 +266,8 @@ interface FxCourse {
   short_description: string;
   full_description_html: string;
   cover_image_url: string | null;
+  /** LF50: square thumbnail (optional). */
+  thumbnail_url?: string | null;
   duration_estimate_minutes: number | null;
   drip_mode: DripMode;
   completion_rule: 'all_required' | 'percent_of_required';
@@ -336,6 +338,7 @@ export const ENROLMENTS: FxEnrolment[] = [
       full_description_html:
         '<p>This course demystifies the Digital Personal Data Protection Act (DPDPA), 2023. Across four modules you will learn who the law protects, the obligations it places on organisations, and how consent, rights, and breach response work in practice — ending with a short assessment and a certification path.</p>',
       cover_image_url: 'https://picsum.photos/seed/dpdpa-cover/1200/675',
+      thumbnail_url: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'><rect width='1' height='1' fill='%232563eb'/></svg>",
       duration_estimate_minutes: 118,
       drip_mode: 'sequential_lesson',
       completion_rule: 'all_required',
@@ -1249,6 +1252,7 @@ function toCourseCompact(enr: FxEnrolment): CourseCompact {
     title: enr.course.title,
     slug: enr.course.slug,
     cover_image_url: enr.course.cover_image_url,
+    thumbnail_url: enr.course.thumbnail_url ?? null,
     duration_estimate_minutes: enr.course.duration_estimate_minutes,
     lesson_count: lessonCount,
   };
@@ -1449,6 +1453,7 @@ export function buildCourseDetail(enrolmentId: string): LearnerResult {
       short_description: enr.course.short_description,
       full_description_html: enr.course.full_description_html,
       cover_image_url: enr.course.cover_image_url,
+      thumbnail_url: enr.course.thumbnail_url ?? null,
       duration_estimate_minutes: enr.course.duration_estimate_minutes,
       drip_mode: enr.course.drip_mode,
       completion_rule: enr.course.completion_rule,
