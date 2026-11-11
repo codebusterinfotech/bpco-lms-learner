@@ -36,7 +36,7 @@ const FALLBACK_ASPECT = 1.294;
  * on the pages (LF31). Zoom (50–200%) and Fit-to-width genuinely re-scale the
  * render; Fullscreen (Fullscreen API on the viewer container, with a fixed-overlay
  * CSS fallback) behaves as before. On
- * mobile (<=767px) the toolbar collapses to the M04 treatment — a floating page
+ * mobile (<=1023px, the lesson page's phone layout) the toolbar collapses to the M04 treatment — a floating page
  * pill + floating fullscreen button — and pages always render fit-to-width.
  */
 @Component({
@@ -222,7 +222,7 @@ const FALLBACK_ASPECT = 1.294;
       .pdf-float__label { display: inline-flex; align-items: center; gap: 0.375rem; color: #fff; font-size: 0.625rem; font-weight: 700; letter-spacing: 0.03em; font-variant-numeric: tabular-nums; padding: 0 0.1875rem; white-space: nowrap; svg { width: 11px; height: 11px; } }
 
       /* ===== Mobile (M04): floating pill + fullscreen only ===== */
-      @media (max-width: 767px) {
+      @media (max-width: 1023px) { /* phone layout covers tablets too (lesson.component.ts) */
         /* Fill the lesson's mobile content region instead of a fixed 420px box, so
            the scroll area reaches the action row (no dead space below the page).
            :host takes 100% of the definite-height .lm-stage; .pdf flex-fills :host
@@ -275,7 +275,7 @@ export class PdfViewerComponent {
   // Render lifecycle state.
   protected readonly loading = signal(true);
   protected readonly errored = signal(false);
-  /** Mirrors the <=767px breakpoint: mobile always renders fit-to-width. */
+  /** Mirrors the lesson page's <=1023px phone layout: mobile always renders fit-to-width. */
   protected readonly mobile = signal(false);
   /** Bumped on resize (while fit/mobile) to re-run render + resize the placeholders. */
   private readonly viewportTick = signal(0);
@@ -328,7 +328,7 @@ export class PdfViewerComponent {
 
       // Track the mobile breakpoint so rendering can force fit-to-width (the
       // mobile treatment hides the zoom/fit toolbar).
-      const mq = window.matchMedia('(max-width: 767px)');
+      const mq = window.matchMedia('(max-width: 1023px)');
       this.mobile.set(mq.matches);
       const onMq = (e: MediaQueryListEvent): void => this.mobile.set(e.matches);
       mq.addEventListener('change', onMq);

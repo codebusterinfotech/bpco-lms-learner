@@ -43,7 +43,7 @@ interface NavItem {
     NotificationsBellComponent,
   ],
   template: `
-    <div class="shell" [class.shell--collapsed]="collapsed()" [class.shell--immersive]="isImmersive()">
+    <div class="shell" [class.shell--collapsed]="collapsed()" [class.shell--immersive]="isImmersive()" [class.shell--lesson]="isLessonPage()">
       <!-- ===== Sidebar (desktop) ===================================== -->
       <aside class="sidebar ui-chrome" [class.is-collapsed]="collapsed()">
         <a class="brand" routerLink="/" aria-label="ElevityHub home">
@@ -271,6 +271,11 @@ export class AppShellComponent {
     const u = this.currentUrl();
     return u.includes('/lessons/') || u.includes('/quiz') || u.endsWith('/complete');
   });
+  /**
+   * The lesson page itself (not its /quiz child). On tablets (768-1023px) it uses
+   * the phone layout, so the shell hides the sidebar there and gives it full height.
+   */
+  protected readonly isLessonPage = computed(() => /\/lessons\/[^/?#]+(?:[?#]|$)/.test(this.currentUrl()));
 
   protected readonly navItems: NavItem[] = [
     { label: 'Home', path: '/', key: 'home', exact: true },

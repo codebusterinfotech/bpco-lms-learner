@@ -470,6 +470,18 @@
   white-space: nowrap;
 }
 
+/* ===== Lesson page on tablets ============================================ */
+/* The lesson page uses its phone layout up to 1023px (lesson.component.ts), so
+   on tablets the sidebar hides and the page gets the full screen height. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .shell--lesson .sidebar {
+    display: none;
+  }
+  .shell--lesson .content {
+    height: 100dvh;
+  }
+}
+
 /* ===== Mobile ============================================================ */
 @media (max-width: 767px) {
   .sidebar {

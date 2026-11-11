@@ -351,7 +351,8 @@ export class LessonComponent {
 
   constructor() {
     if (typeof window !== 'undefined' && window.matchMedia) {
-      const mq = window.matchMedia('(max-width: 767px)');
+      // Phone layout on phones AND tablets (<=1023px); desktop layout from 1024px.
+      const mq = window.matchMedia('(max-width: 1023px)');
       this.isMobile.set(mq.matches);
       mq.addEventListener('change', (e) => this.isMobile.set(e.matches));
     }

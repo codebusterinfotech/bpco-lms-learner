@@ -146,7 +146,7 @@ function byPosition(images: GalleryImage[]): GalleryImage[] {
       /* Mobile immersive (L07): fill the lesson stage, vertically center the image,
          and PIN the carousel/progress to the bottom so it stays put regardless of
          the selected image's height or caption (was shifting up/down with it). */
-      @media (max-width: 767px) {
+      @media (max-width: 1023px) { /* phone layout covers tablets too (lesson.component.ts) */
         :host { height: 100%; }
         .gal--immersive { flex: 1; min-height: 0; display: flex; flex-direction: column; }
         .gal--immersive .gal-main {

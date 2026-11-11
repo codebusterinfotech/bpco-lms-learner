@@ -145,6 +145,11 @@ import * as dates from '../../../shared/format/dates';
         .mod-lock { display: none; }
         .mod-lock-chip { display: inline-flex; }
       }
+      /* The lesson page's drawer is also used on tablets (<=1023px): same chip there. */
+      @media (max-width: 1023px) {
+        .tree--drawer .mod-lock { display: none; }
+        .tree--drawer .mod-lock-chip { display: inline-flex; }
+      }
     `,
   ],
 })
