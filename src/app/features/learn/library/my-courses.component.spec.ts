@@ -60,4 +60,20 @@ describe('MyCoursesComponent', () => {
     expect(cards[0].querySelector('.mc-card__cat')?.textContent?.trim()).toBe('Compliance');
     expect(cards[1].querySelector('.mc-card__cat')).toBeNull();
   });
+
+  it('LF81: the card counts lessons in the shared wording ("1 of 1 lesson", "required" with optional ones)', async () => {
+    const counts = (i: MyCoursesItem, done: number, required: number, all: number): MyCoursesItem =>
+      ({ ...i, lessons_completed_count: done, total_required_lessons: required, course: { ...i.course, lesson_count: all } }) as MyCoursesItem;
+    const el = await render([
+      counts(item('a', 'One lesson', null), 1, 1, 1),
+      counts(item('b', 'Three lessons', null), 1, 3, 3),
+      counts(item('c', 'With an optional one', null), 1, 3, 4),
+    ]);
+
+    const meta = [...el.querySelectorAll('.mc-card__meta')].map((m) => m.textContent?.trim());
+    expect(meta[0]).toContain('1 of 1 lesson');
+    expect(meta[0]).not.toContain('lessons');
+    expect(meta[1]).toContain('1 of 3 lessons');
+    expect(meta[2]).toContain('1 of 3 required lessons');
+  });
 });

@@ -7,6 +7,7 @@ import type { EnrolmentStatus, MyCoursesItem, MyCoursesQuery } from '../models/l
 import { SkeletonComponent } from '../shared/components/skeleton.component';
 import { DurationPipe } from '../shared/pipes/duration.pipe';
 import { MetaLinePipe } from '../shared/pipes/meta-line.pipe';
+import { lessonProgressText } from '../shared/lesson-progress-text';
 
 type FilterKey = 'all' | 'active' | 'completed' | 'overdue';
 
@@ -58,7 +59,7 @@ type FilterKey = 'all' | 'active' | 'completed' | 'overdue';
               <div class="mc-card__body">
                 <h3 class="mc-card__title">{{ c.course.title }}</h3>
                 <div class="mc-card__bar"><span [style.width.%]="c.progress_percent"></span></div>
-                <span class="mc-card__meta">{{ [c.lessons_completed_count + '/' + c.total_required_lessons + ' lessons', (c.course.duration_estimate_minutes | learnerDuration)] | learnerMetaLine }}</span>
+                <span class="mc-card__meta">{{ [lessonsText(c), (c.course.duration_estimate_minutes | learnerDuration)] | learnerMetaLine }}</span>
                 <span class="mc-card__status" [class]="'mc-card__status--' + statusTone(c)">{{ statusLabel(c) }}</span>
               </div>
             </a>
@@ -129,6 +130,11 @@ export class MyCoursesComponent {
   ];
 
   protected readonly filter = signal<FilterKey>('all');
+
+  /** LF81: the same wording as Home and the course page ("1 of 1 lesson", "1 of 3 required lessons"). */
+  protected lessonsText(c: MyCoursesItem): string {
+    return lessonProgressText(c.lessons_completed_count, c.total_required_lessons, c.course.lesson_count > c.total_required_lessons);
+  }
   protected readonly search = signal('');
   protected readonly items = signal<MyCoursesItem[]>([]);
   protected readonly loading = signal(true);
