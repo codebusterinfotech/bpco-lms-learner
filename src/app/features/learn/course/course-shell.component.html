@@ -35,7 +35,7 @@
             <input type="search" placeholder="Search lessons" [value]="search()" (input)="onSearch($event)" aria-label="Search lessons" />
           </div>
         </div>
-        <app-curriculum-tree [modules]="filteredModules()" [enrolmentId]="enrolmentId()" [currentLessonId]="enrolment()?.current_lesson_id ?? null" [searchQuery]="search()" />
+        <app-curriculum-tree [modules]="filteredModules()" [enrolmentId]="enrolmentId()" [currentLessonId]="treeLessonId()" [searchQuery]="search()" />
       </aside>
 
       <!-- Right main -->
@@ -208,7 +208,7 @@
 
       <div class="m-curric">
         <span class="m-sec-head">Curriculum</span>
-        <app-curriculum-tree [modules]="modules()" [enrolmentId]="enrolmentId()" [currentLessonId]="enrolment()?.current_lesson_id ?? null" />
+        <app-curriculum-tree [modules]="modules()" [enrolmentId]="enrolmentId()" [currentLessonId]="treeLessonId()" />
       </div>
     </div>
 

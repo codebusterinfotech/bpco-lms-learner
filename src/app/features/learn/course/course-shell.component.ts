@@ -126,6 +126,12 @@ export class CourseShellComponent {
   /** ITEM #7: first-visit — enrolment has no current lesson (never started). */
   protected readonly notStarted = computed(() => !this.enrolment()?.current_lesson_id);
 
+  /** LF80 (user A): the lesson list marks the same lesson as the resume panel; none before the first visit. */
+  protected readonly treeLessonId = computed(() => {
+    const e = this.enrolment();
+    return this.notStarted() ? null : (e?.resume_lesson_id ?? e?.current_lesson_id ?? null);
+  });
+
   /** ITEM #8: enrolment lifecycle status drives the read-only / review banners. */
   protected readonly status = computed<EnrolmentStatus | null>(() => this.enrolment()?.status ?? null);
   /** Cancelled or expired ⇒ read-only "Access ended" mode. */
