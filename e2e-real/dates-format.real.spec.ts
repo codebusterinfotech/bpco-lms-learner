@@ -35,7 +35,7 @@ test('LF44 unlock and due dates read "5 Oct 2027" style in a US-English browser'
   await ok(await admin.patch(`/api/v1/admin/courses/${course['id']}`, {
     data: {
       full_description: '<p>About.</p>',
-      cover_image_url: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=',
+      cover_image_url: 'data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==',
       drip_mode: 'scheduled_and_sequential',
       schedule_granularity: 'lesson',
       schedule_date_mode: 'absolute',
