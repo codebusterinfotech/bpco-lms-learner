@@ -1,0 +1,67 @@
+// LF49: learner Home "Your next step", header line and no repeated courses.
+import type { LearnerHomeResponse } from '../models/learner.models';
+import * as hv from './home-view';
+
+const course = (id: string) => ({ id, title: `Course ${id}`, slug: id, cover_image_url: null, duration_estimate_minutes: 30, lesson_count: 8 });
+const lesson = { id: 'l1', title: 'Fire exits', content_type: 'video' as const, module_title: 'Module 3' };
+const due = (id: string, days: number, progress = 40) => ({
+  enrolment_id: id, course: course(id), progress_percent: progress, due_date: '2026-11-20T00:00:00Z', days_until_due: days, is_overdue: days < 0,
+});
+const cont = (id: string, progress = 70) => ({
+  enrolment_id: id, course: course(id), progress_percent: progress, current_lesson: { ...lesson, id: `l-${id}` }, due_date: null, last_accessed_at: '2026-11-12T10:00:00Z',
+});
+const ns = (id: string, due_date: string | null = null) => ({ enrolment_id: id, course: course(id), enrolled_at: '2026-11-12T10:00:00Z', due_date });
+const home = (over: Partial<LearnerHomeResponse> = {}): LearnerHomeResponse => ({
+  continue_learning: [], due_soon: [], recently_enrolled: [], not_started: [], completed: [], time_spent_seconds: 0, ...over,
+});
+
+describe('learner Home view (LF49)', () => {
+  it('L3: the most overdue course comes first, with its resume lesson when it is in progress', () => {
+    const h = home({ due_soon: [due('a', 5), due('b', -1), due('c', -3)], continue_learning: [cont('c'), cont('d')] });
+    const n = hv.pickNextStep(h)!;
+    expect(n).toMatchObject({ kind: 'overdue', enrolmentId: 'c', days: -3 });
+    expect(hv.nextLink(n)).toEqual(['/courses', 'c', 'lessons', 'l-c']);
+    expect(hv.nextEyebrow(n)).toBe('Your next step · overdue by 3 days');
+    expect(hv.nextButton(n)).toBe('Resume');
+  });
+
+  it('nothing overdue: the nearest due one; a due course not in progress opens its course page', () => {
+    const n = hv.pickNextStep(home({ due_soon: [due('a', 9), due('b', 1, 0)] }))!;
+    expect(n).toMatchObject({ kind: 'due', enrolmentId: 'b' });
+    expect(hv.nextLink(n)).toEqual(['/courses', 'b']);
+    expect(hv.nextEyebrow(n)).toBe('Your next step · due tomorrow');
+    expect(hv.nextButton(n)).toBe('Start course');
+  });
+
+  it('L4: nothing due: the course opened last; Finish from 90%', () => {
+    const n = hv.pickNextStep(home({ continue_learning: [cont('x', 92), cont('y')] }))!;
+    expect(n).toMatchObject({ kind: 'resume', enrolmentId: 'x' });
+    expect(hv.nextButton(n)).toBe('Finish');
+  });
+
+  it('L5: only not-started courses: the newest one; an older API without not_started still works', () => {
+    expect(hv.pickNextStep(home({ not_started: [ns('n1', '2026-11-27T00:00:00Z'), ns('n2')] }))).toMatchObject({ kind: 'new', enrolmentId: 'n1', dueDate: '2026-11-27T00:00:00Z' });
+    const older = home({ not_started: undefined, recently_enrolled: [{ enrolment_id: 'r1', course: course('r1'), enrolled_at: '2026-11-01T00:00:00Z' }] });
+    expect(hv.notStartedOf(older)).toEqual([{ enrolment_id: 'r1', course: course('r1'), enrolled_at: '2026-11-01T00:00:00Z', due_date: null }]);
+    expect(hv.pickNextStep(older)?.enrolmentId).toBe('r1');
+  });
+
+  it('L6 / L2: nothing to do: no next step', () => {
+    expect(hv.pickNextStep(home())).toBeNull();
+    expect(hv.pickNextStep(null)).toBeNull();
+  });
+
+  it('header line, worst news first', () => {
+    const c = { overdue: 0, dueWeek: 0, inProgress: 0, notStarted: 0, active: 0, completed: 0 };
+    expect(hv.headerLine({ ...c, overdue: 1, dueWeek: 2 })).toEqual({ lead: '1 course is overdue.', rest: 'Start there.', tone: 'red' });
+    expect(hv.headerLine({ ...c, overdue: 2 }).lead).toBe('2 courses are overdue.');
+    expect(hv.headerLine({ ...c, dueWeek: 2 }).lead).toBe('2 courses are due this week.');
+    expect(hv.headerLine({ ...c, notStarted: 2, active: 2 }).lead).toBe('You have 2 courses to start.');
+    expect(hv.headerLine({ ...c, completed: 6 }).lead).toBe('All done. Nice work.');
+    expect(hv.headerLine({ ...c, inProgress: 2, active: 2 }).lead).toBe("You're all caught up.");
+  });
+
+  it('lists leave out a course already shown higher up', () => {
+    expect(hv.without([due('a', 1), due('b', 2)], 'a', null).map((d) => d.enrolment_id)).toEqual(['b']);
+  });
+});

@@ -4,7 +4,7 @@ import { TENANT, loginTenant } from './helpers';
 /**
  * LF50 (user 2026-11-09, 1a): the small square tiles show the course's square thumbnail;
  * with no thumbnail they show the cover (cut to a square), and with neither the gradient.
- * Tiles: Home "Due soon" / "Recently enrolled" (desktop) and the course page header on phones.
+ * Tiles: Home "Due and overdue" / "Not started yet" (desktop, LF49 names) and the course page header on phones.
  * Mock data: DPDPA has a square thumbnail; Ethics (onboarding) has only a cover; InfoSec has neither.
  */
 
@@ -20,9 +20,11 @@ test.describe('Square tiles use the square thumbnail (LF50)', () => {
   test('Home: thumbnail when there is one, cover when not, gradient when neither', async ({ page }) => {
     await serveCovers(page);
     await loginTenant(page);
-    await expect(tileImg(page, 'Due soon', 'Data Privacy')).toHaveAttribute('src', /^data:image\/svg\+xml/);
-    await expect(tileImg(page, 'Recently enrolled', 'Code of Conduct')).toHaveAttribute('src', /picsum\.photos\/seed\/ethics-cover/);
-    await expect(tileImg(page, 'Due soon', 'Information Security')).toHaveCount(0);
+    await expect(tileImg(page, 'Due and overdue', 'Data Privacy')).toHaveAttribute('src', /^data:image\/svg\+xml/);
+    await expect(tileImg(page, 'Not started yet', 'Code of Conduct')).toHaveAttribute('src', /picsum\.photos\/seed\/ethics-cover/);
+    // InfoSec (overdue) is "Your next step" now: a big card on its gradient, no cover photo.
+    await expect(page.getByTestId('next-step')).toContainText('Information Security');
+    await expect(page.getByTestId('next-step').locator('img')).toHaveCount(0);
   });
 
   test('Home: a square thumbnail that fails to load falls back to the cover', async ({ page }) => {
@@ -36,7 +38,7 @@ test.describe('Square tiles use the square thumbnail (LF50)', () => {
       });
     });
     await loginTenant(page);
-    await expect(tileImg(page, 'Due soon', 'Data Privacy')).toHaveAttribute('src', /picsum\.photos\/seed\/dpdpa-cover/);
+    await expect(tileImg(page, 'Due and overdue', 'Data Privacy')).toHaveAttribute('src', /picsum\.photos\/seed\/dpdpa-cover/);
   });
 
   test('Phone course page: the header tile shows the square thumbnail', async ({ page }) => {

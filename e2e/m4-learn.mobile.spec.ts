@@ -15,7 +15,8 @@ test.describe('M4 mobile · Library + bottom nav', () => {
   test('library home renders and the bottom tab routes to Courses', async ({ page }) => {
     await loginTenant(page, ACCOUNTS.alice);
     await expectLibraryHome(page);
-    await expect(page.getByText('Pick up where you left off')).toBeVisible();
+    // LF49: "Your next step" replaced the "Pick up where you left off" hero (the overdue course here).
+    await expect(page.getByTestId('next-step')).toContainText('Your next step');
 
     await page.getByRole('link', { name: 'Courses', exact: true }).click();
     await expect(page).toHaveURL(`${TENANT}/courses`);

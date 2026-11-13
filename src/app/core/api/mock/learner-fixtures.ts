@@ -1308,10 +1308,14 @@ export function buildHome(params: URLSearchParams): LearnerResult {
       is_overdue: isOverdue(e),
     }));
 
-  const recentlyEnrolled = ENROLMENTS.filter((e) => e.status === 'active' && e.started_at === null)
+  const notStartedAll = ENROLMENTS.filter((e) => e.status === 'active' && e.started_at === null)
     .sort((a, b) => b.enrolled_at.localeCompare(a.enrolled_at))
-    .slice(0, clampLimit(params, 'recently_enrolled_limit'))
-    .map((e) => ({ enrolment_id: e.id, course: toCourseCompact(e), enrolled_at: e.enrolled_at }));
+    .slice(0, clampLimit(params, 'recently_enrolled_limit'));
+  const recentlyEnrolled = notStartedAll.map((e) => ({ enrolment_id: e.id, course: toCourseCompact(e), enrolled_at: e.enrolled_at }));
+  // LF49: same courses with their due date, like the real API.
+  const notStarted = notStartedAll.map((e) => ({
+    enrolment_id: e.id, course: toCourseCompact(e), enrolled_at: e.enrolled_at, due_date: (e.due_date as string | null) ?? null,
+  }));
 
   const completed = ENROLMENTS.filter((e) => e.status === 'completed')
     .sort((a, b) => (b.completed_at ?? '').localeCompare(a.completed_at ?? ''))
@@ -1327,6 +1331,7 @@ export function buildHome(params: URLSearchParams): LearnerResult {
     continue_learning: continueItems,
     due_soon: dueSoon,
     recently_enrolled: recentlyEnrolled,
+    not_started: notStarted,
     completed,
     time_spent_seconds: 12_000, // LF21: 3h 20m of tracked lesson time
   };

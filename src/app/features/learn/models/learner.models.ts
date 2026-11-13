@@ -99,6 +99,14 @@ export interface RecentlyEnrolledItem {
   enrolled_at: string;
 }
 
+/** LF49: an active course the learner has not started yet, with its due date. */
+export interface NotStartedItem {
+  enrolment_id: string;
+  course: CourseCompact;
+  enrolled_at: string;
+  due_date: string | null;
+}
+
 export interface CompletedItem {
   enrolment_id: string;
   course: CourseCompact;
@@ -110,6 +118,8 @@ export interface LearnerHomeResponse {
   continue_learning: ContinueLearningItem[];
   due_soon: DueSoonItem[];
   recently_enrolled: RecentlyEnrolledItem[];
+  /** LF49: replaces recently_enrolled on Home (missing from an API older than LF49). */
+  not_started?: NotStartedItem[];
   completed: CompletedItem[];
   /** LF21: real tracked lesson time across the learner's courses (not cancelled), in seconds. */
   time_spent_seconds: number;

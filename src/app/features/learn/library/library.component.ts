@@ -18,6 +18,7 @@ import { SkeletonComponent } from '../shared/components/skeleton.component';
 import { DurationPipe } from '../shared/pipes/duration.pipe';
 import { RelativeTimePipe } from '../shared/pipes/relative-time.pipe';
 import { MetaLinePipe } from '../shared/pipes/meta-line.pipe';
+import * as hv from './home-view';
 
 /** Mobile alert-chip filter buckets (M01); null = no filter. */
 type LibFilter = 'overdue' | 'due_week' | 'in_progress' | 'completed';
@@ -75,13 +76,35 @@ export class LibraryComponent {
 
   protected readonly continueLearning = computed(() => this.home()?.continue_learning ?? []);
   protected readonly dueSoon = computed(() => this.home()?.due_soon ?? []);
-  protected readonly recentlyEnrolled = computed(() => this.home()?.recently_enrolled ?? []);
+  protected readonly notStarted = computed(() => hv.notStartedOf(this.home()));
   protected readonly completed = computed(() => this.home()?.completed ?? []);
 
-  /** Top continue-learning item, promoted to the mobile hero. */
-  protected readonly hero = computed<ContinueLearningItem | null>(
-    () => this.continueLearning()[0] ?? null,
+  // ---- LF49: "Your next step" and lists that never repeat a course ---------------
+  protected readonly hv = hv;
+  /** The one course to open first (overdue, nearest due, last opened, newest not started). */
+  protected readonly next = computed(() => hv.pickNextStep(this.home()));
+  /** Due and overdue, without the next-step course. */
+  protected readonly dueList = computed(() => hv.without(this.dueSoon(), this.next()?.enrolmentId));
+  /** Continue learning, without the next-step course and anything already under deadlines. */
+  protected readonly continueList = computed(() =>
+    hv.without(this.continueLearning(), this.next()?.enrolmentId, ...this.dueList().map((d) => d.enrolment_id)),
   );
+  /** Not started yet, without the next-step course and anything already under deadlines. */
+  protected readonly notStartedList = computed(() =>
+    hv.without(this.notStarted(), this.next()?.enrolmentId, ...this.dueList().map((d) => d.enrolment_id)),
+  );
+  protected readonly line = computed(() =>
+    hv.headerLine({
+      overdue: this.overdueCount(),
+      dueWeek: this.dueSoon().filter((d) => !d.is_overdue && d.days_until_due <= 7).length,
+      inProgress: this.continueLearning().length,
+      notStarted: this.notStarted().length,
+      active: this.activeCount(),
+      completed: this.completedCount(),
+    }),
+  );
+  /** Everything finished and nothing open: a calm "all done" box instead of a next step. */
+  protected readonly allDone = computed(() => !this.next() && this.completed().length > 0);
 
   // ---- Stat cards (derived; see class note) ---------------------------------
   protected readonly activeCount = computed(
@@ -108,7 +131,7 @@ export class LibraryComponent {
       !this.loading() &&
       this.continueLearning().length === 0 &&
       this.dueSoon().length === 0 &&
-      this.recentlyEnrolled().length === 0 &&
+      this.notStarted().length === 0 &&
       this.completed().length === 0,
   );
 
@@ -126,7 +149,7 @@ export class LibraryComponent {
   /** Due-soon rows narrowed to the active chip bucket (overdue / due-this-week). */
   protected readonly visibleDueSoon = computed(() => {
     const f = this.filter();
-    const list = this.dueSoon();
+    const list = this.dueList();
     if (f === 'overdue') return list.filter((d) => d.is_overdue);
     if (f === 'due_week') return list.filter((d) => d.days_until_due <= 7);
     return list;
@@ -149,6 +172,20 @@ export class LibraryComponent {
 
   /** Skeleton placeholder rows. */
   protected readonly skeletons = [0, 1, 2];
+  protected readonly skeletons4 = [0, 1, 2, 3];
+
+  /** "8 lessons" on a next-step card for a course not started yet. */
+  protected lessonsLabel(n: number): string {
+    return `${n} ${n === 1 ? 'lesson' : 'lessons'}`;
+  }
+  /** Progress ring on the next-step card (r = 36, circumference 226.19). */
+  protected ringOffset(progress: number): number {
+    return 226.19 * (1 - Math.min(100, Math.max(0, progress)) / 100);
+  }
+  /** "Due 27 Nov" or "No due date" on a Not started card. */
+  protected dueText(iso: string | null): string {
+    return iso ? `Due ${new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : 'No due date';
+  }
 
   constructor() {
     void this.load();

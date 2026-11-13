@@ -21,20 +21,23 @@ const L = {
 const lessonUrl = (id: string) => `${TENANT}/courses/${COURSE}/lessons/${id}`;
 
 test.describe('M4 · Library home', () => {
-  test('renders greeting, stats, continue-learning and links to My Courses', async ({ page }) => {
+  test('renders greeting, next step, stats, deadlines and links to My Courses', async ({ page }) => {
     await loginTenant(page, ACCOUNTS.alice);
     await expectLibraryHome(page);
 
     await expect(page.getByText('Active courses')).toBeVisible();
-    await expect(page.getByRole('heading', { name: /Continue learning/ })).toBeVisible();
-    // The continue card deep-links to the current lesson.
-    await expect(
-      page.getByRole('link', { name: /Data Privacy & DPDPA Fundamentals/ }).first(),
-    ).toBeVisible();
+    // LF49: the overdue course is "Your next step" and opens its resume lesson.
+    const next = page.getByTestId('next-step');
+    await expect(next).toContainText('overdue by');
+    await expect(next).toHaveAttribute('href', /\/courses\/enr-infosec\/lessons\//);
+    await expect(page.getByTestId('home-line')).toContainText('1 course is overdue.');
+    // Deadlines come next; the in-progress DPDPA course shows there, not twice.
+    await expect(page.getByRole('heading', { name: /Due and overdue/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Data Privacy & DPDPA Fundamentals/ })).toHaveCount(1);
 
-    // "See all" now deep-links to My Courses with the matching status filter.
+    // "See all" deep-links to My Courses with the matching filter.
     await page.getByRole('link', { name: 'See all →' }).first().click();
-    await expect(page).toHaveURL(/\/courses\?filter=active/);
+    await expect(page).toHaveURL(/\/courses\?filter=overdue/);
     await expect(page.getByRole('heading', { name: 'My Courses' })).toBeVisible();
   });
 });
@@ -158,7 +161,7 @@ test.describe('M4 · Meta lines without a time estimate (LF34)', () => {
   test('LF34 Home, My Courses and the course page show no stray or double dot', async ({ page }) => {
     await loginTenant(page);
     await expectLibraryHome(page);
-    const recent = page.locator('.en-meta').filter({ hasText: 'Enrolled' }).first();
+    const recent = page.locator('.en-meta').filter({ hasText: 'Assigned' }).first(); // LF49: "Not started yet" says Assigned
     await expect(recent).toBeVisible();
     expect(await recent.textContent()).not.toMatch(noDot);
 
