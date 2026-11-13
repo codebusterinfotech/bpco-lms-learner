@@ -148,6 +148,20 @@ export class LearnerApiClient {
   private readonly base = environment.apiBaseUrl; // '/api/v1'
 
   // ---- §1 Library + home ----------------------------------------------------
+  /**
+   * Sidebar facts (user 2026-11-14): whether "Certificates" is of use to this learner
+   * (workspace on + a certificate held or a course that gives one). Fetched once per
+   * page load and shared by the shell and Home; a failure means "hide" and is retried next time.
+   */
+  private navPromise: Promise<{ show_certificates: boolean }> | null = null;
+  getNav(): Promise<{ show_certificates: boolean }> {
+    this.navPromise ??= firstValueFrom(this.http.get<{ show_certificates: boolean }>(`${this.base}/learner/nav`)).catch(() => {
+      this.navPromise = null;
+      return { show_certificates: false };
+    });
+    return this.navPromise;
+  }
+
   getHome(limits?: HomeLimits): Promise<LearnerHomeResponse> {
     return firstValueFrom(
       this.http.get<LearnerHomeResponse>(`${this.base}/learner/home`, {

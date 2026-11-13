@@ -127,6 +127,8 @@ export class LibraryComponent {
   });
 
   // ---- LF49 review (user 2026-11-14): My progress ring, activity chart, course bars, quiz results ----
+  /** Same answer as the sidebar (one shared call): Certificates is of use to this learner. */
+  protected readonly showCertificates = signal(false);
   protected readonly overallPct = computed(() => hv.overallPercent(this.home()?.progress));
   protected readonly lessonsLine = computed(() => {
     const p = this.home()?.progress;
@@ -223,6 +225,7 @@ export class LibraryComponent {
     this.error.set(false);
     this.filter.set(null);
     try {
+      void this.api.getNav().then((n) => this.showCertificates.set(n.show_certificates));
       const [home, mc] = await Promise.all([this.api.getHome(), this.api.getMyCourses()]);
       this.home.set(home);
       this.myCourses.set(mc.data);

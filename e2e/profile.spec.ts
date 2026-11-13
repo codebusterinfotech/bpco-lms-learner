@@ -84,7 +84,8 @@ test.describe('My Profile', () => {
     await page.locator('input[formcontrolname="name"]').fill('Dirty Edit');
 
     // Try to leave via a sidebar link → CanDeactivate guard pops the modal.
-    await page.getByRole('link', { name: 'Browse' }).click();
+    // (Was "Browse", now hidden: only a Coming soon page, user 2026-11-14.)
+    await page.getByRole('link', { name: 'My Courses' }).click();
     const modal = page.locator('.cd-modal');
     await expect(modal).toBeVisible();
     await expect(modal.getByText('Discard changes?')).toBeVisible();
@@ -95,8 +96,19 @@ test.describe('My Profile', () => {
     await expect(page).toHaveURL(`${TENANT}/profile`);
 
     // "Discard" lets the navigation through.
-    await page.getByRole('link', { name: 'Browse' }).click();
+    await page.getByRole('link', { name: 'My Courses' }).click();
     await page.locator('.cd-modal').getByRole('button', { name: 'Discard' }).click();
-    await expect(page).toHaveURL(`${TENANT}/catalog`);
+    await expect(page).toHaveURL(`${TENANT}/courses`);
+  });
+
+  // User 2026-11-14: Browse hidden (Coming soon only); Certificates gets its own item when of use.
+  test('sidebar: no Browse; Certificates lights alone on the certificates page', async ({ page }) => {
+    await loginTenant(page, ACCOUNTS.alice);
+    const side = page.locator('.side-nav');
+    await expect(side.getByRole('link', { name: 'Browse' })).toHaveCount(0);
+    await side.getByRole('link', { name: 'Certificates' }).click();
+    await expect(page).toHaveURL(`${TENANT}/profile/certificates`);
+    await expect(side.getByRole('link', { name: 'Certificates' })).toHaveClass(/is-active/);
+    await expect(side.getByRole('link', { name: 'My Profile' })).not.toHaveClass(/is-active/);
   });
 });

@@ -80,6 +80,8 @@ export function matchLearner(
 
   // --- §1 Library + home -----------------------------------------------------
   if (path === '/learner/home' && method === 'GET') return respond(buildHome(params));
+  // Sidebar: Alice holds a certificate, so the Certificates link shows (user 2026-11-14).
+  if (path === '/learner/nav' && method === 'GET') return ok({ show_certificates: true }, 200);
   if (path === '/learner/my-courses' && method === 'GET') return respond(buildMyCourses(params));
 
   // --- §6 Notifications (before the generic /courses matchers) ---------------

@@ -2,7 +2,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { ADMIN_APP_ROLES, adminAppUrl } from '../../core/auth/auth.guard';
 import { AuthService } from '../../core/auth/auth.service';
@@ -23,6 +23,8 @@ interface NavItem {
    * active-enrolment total. Desktop-only; the mobile bottom nav stays clean.
    */
   badgeKey?: 'activeCourses';
+  /** Not active under this path (Profile while Certificates has its own item). */
+  notUnder?: string;
 }
 
 /**
@@ -38,7 +40,6 @@ interface NavItem {
     NgTemplateOutlet,
     RouterOutlet,
     RouterLink,
-    RouterLinkActive,
     NavIconComponent,
     NotificationsBellComponent,
   ],
@@ -66,8 +67,8 @@ interface NavItem {
             <a
               class="side-link"
               [routerLink]="item.path"
-              routerLinkActive="is-active"
-              [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
+              [class.is-active]="isItemActive(item)"
+              [attr.aria-current]="isItemActive(item) ? 'page' : null"
               [attr.title]="collapsed() ? item.label : null"
             >
               <span class="side-icon"><app-nav-icon [name]="item.key" /></span>
@@ -80,12 +81,12 @@ interface NavItem {
         </ng-template>
 
         <nav class="side-nav" aria-label="Primary">
-          @for (item of navItems; track item.path) {
+          @for (item of navItems(); track item.path) {
             <ng-container [ngTemplateOutlet]="sideLink" [ngTemplateOutletContext]="{ $implicit: item }" />
           }
 
           <div class="side-section-label">Settings</div>
-          @for (item of settingsNavItems; track item.path) {
+          @for (item of settingsNavItems(); track item.path) {
             <ng-container [ngTemplateOutlet]="sideLink" [ngTemplateOutletContext]="{ $implicit: item }" />
           }
         </nav>
@@ -186,7 +187,7 @@ interface NavItem {
 
       <!-- ===== Bottom nav (mobile) ================================== -->
       <nav class="bottom-nav ui-chrome" aria-label="Primary">
-        @for (item of bottomNavItems; track item.path) {
+        @for (item of bottomNavItems(); track item.path) {
           <a
             class="tab"
             [routerLink]="item.path"
@@ -236,6 +237,7 @@ export class AppShellComponent {
       .catch(() => {
         /* Menu chrome only: on failure the item stays hidden. */
       });
+    void this.api.getNav().then((n) => this.showCertificates.set(n.show_certificates));
     this.api
       .getMyCourses({ status: ['active'] })
       .then((res) => this.activeCourseCount.set(res.pagination.total))
@@ -277,34 +279,42 @@ export class AppShellComponent {
    */
   protected readonly isLessonPage = computed(() => /\/lessons\/[^/?#]+(?:[?#]|$)/.test(this.currentUrl()));
 
-  protected readonly navItems: NavItem[] = [
+  /**
+   * "Certificates" only when it is of use (user 2026-11-14): the API says the workspace has
+   * certificates on and the learner holds one or has a course that gives one.
+   */
+  protected readonly showCertificates = signal(false);
+  private readonly certItem: NavItem = { label: 'Certificates', path: '/profile/certificates', key: 'certificates' };
+
+  protected readonly navItems = computed<NavItem[]>(() => [
     { label: 'Home', path: '/', key: 'home', exact: true },
     { label: 'My Courses', path: '/courses', key: 'courses', badgeKey: 'activeCourses' },
-    { label: 'Browse', path: '/catalog', key: 'browse' },
+    // Browse (/catalog) is hidden: it is only a "Coming soon" page, learners cannot pick courses yet (user 2026-11-14).
+    // { label: 'Browse', path: '/catalog', key: 'browse' },
+    ...(this.showCertificates() ? [this.certItem] : []),
     // Activity (weekly-activity chart / learning streak) is hidden until it has
     // an endpoint and an M5 route — restore the line below when the page lands.
     // { label: 'Activity', path: '/activity', key: 'activity', disabled: true },
-  ];
+  ]);
 
   /**
-   * Settings group (mockup IA). Certificates now live under My Profile
-   * ("My content"), not the top-level nav. Preferences (notification
-   * preferences, PRD §23.5) is hidden until its M5 route exists — restore the
-   * line below when the page lands.
+   * Settings group (mockup IA). Certificates also live under My Profile; when they have
+   * their own item, Profile stays unlit on the certificates pages.
+   * Preferences (notification preferences, PRD §23.5) is hidden until its M5 route exists.
    */
-  protected readonly settingsNavItems: NavItem[] = [
-    { label: 'My Profile', path: '/profile', key: 'profile' },
+  protected readonly settingsNavItems = computed<NavItem[]>(() => [
+    { label: 'My Profile', path: '/profile', key: 'profile', notUnder: this.showCertificates() ? '/profile/certificates' : undefined },
     // { label: 'Preferences', path: '/preferences', key: 'preferences', disabled: true },
-  ];
+  ]);
 
-  protected readonly bottomNavItems: NavItem[] = [
+  protected readonly bottomNavItems = computed<NavItem[]>(() => [
     { label: 'Home', path: '/', key: 'home', exact: true },
     { label: 'Courses', path: '/courses', key: 'courses' },
-    { label: 'Search', path: '/search', key: 'search' },
-    // Profile also owns the certificate library (mockup IA) at /profile/certificates,
-    // which the segment-prefix match lights automatically (M6-UI-LNR-209).
-    { label: 'Profile', path: '/profile', key: 'profile' },
-  ];
+    // Search (/search) is hidden: only a "Coming soon" page (user 2026-11-14). Certificates takes its place when of use.
+    // { label: 'Search', path: '/search', key: 'search' },
+    ...(this.showCertificates() ? [{ ...this.certItem, label: 'Certificates' }] : []),
+    { label: 'Profile', path: '/profile', key: 'profile', notUnder: this.showCertificates() ? '/profile/certificates' : undefined },
+  ]);
 
   /** Segment-prefix URL match mirroring routerLinkActive's default/exact behavior. */
   private urlMatches(url: string, path: string, exact: boolean): boolean {
@@ -314,9 +324,14 @@ export class AppShellComponent {
     return clean === path || clean.startsWith(path + '/');
   }
 
-  /** Active state for a bottom-nav tab (segment-prefix match). */
+  /** Active state for a sidebar item or bottom-nav tab (segment-prefix match). */
+  protected isItemActive(item: NavItem): boolean {
+    const url = this.currentUrl();
+    if (item.notUnder && this.urlMatches(url, item.notUnder, false)) return false;
+    return this.urlMatches(url, item.path, item.exact ?? false);
+  }
   protected isBottomTabActive(item: NavItem): boolean {
-    return this.urlMatches(this.currentUrl(), item.path, item.exact ?? false);
+    return this.isItemActive(item);
   }
 
   /** Tenant display name for the workspace pill. */

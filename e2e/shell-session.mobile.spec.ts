@@ -23,7 +23,9 @@ test.describe('Mobile app shell', () => {
     await expect(bottomNav).toBeVisible();
     await expect(bottomNav.locator('.tab', { hasText: 'Home' })).toBeVisible();
     await expect(bottomNav.locator('.tab', { hasText: 'Courses' })).toBeVisible();
-    await expect(bottomNav.locator('.tab', { hasText: 'Search' })).toBeVisible();
+    // Search (Coming soon only) is hidden; Certificates shows when of use (mock: yes). User 2026-11-14.
+    await expect(bottomNav.locator('.tab', { hasText: 'Search' })).toHaveCount(0);
+    await expect(bottomNav.locator('.tab', { hasText: 'Certificates' })).toBeVisible();
     await expect(bottomNav.locator('.tab', { hasText: 'Profile' })).toBeVisible();
 
     // The desktop user-pill menu is not shown on the mobile topbar.
