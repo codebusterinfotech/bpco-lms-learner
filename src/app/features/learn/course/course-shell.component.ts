@@ -85,9 +85,13 @@ export class CourseShellComponent {
   });
   protected readonly progressPercent = computed(() => this.enrolment()?.progress_percent ?? 0);
 
-  /** Resolve the current lesson (enrolment.current_lesson_id) for the resume CTA. */
+  /**
+   * The lesson for the resume CTA. LF80: the API's resume lesson (the last one opened while
+   * it is not done, else the next open one), not simply the last lesson opened.
+   */
   protected readonly current = computed<CurrentLessonRef | null>(() => {
-    const id = this.enrolment()?.current_lesson_id;
+    const e = this.enrolment();
+    const id = e?.resume_lesson_id ?? e?.current_lesson_id;
     const mods = this.modules();
     for (const m of mods) {
       const idx = m.lessons.findIndex((l) => l.id === id);

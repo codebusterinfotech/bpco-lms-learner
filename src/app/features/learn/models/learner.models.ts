@@ -166,6 +166,8 @@ export interface CourseDetailResponse {
     is_overdue: boolean;
     progress_percent: number;
     current_lesson_id: string | null;
+    /** LF80: where "Resume lesson" goes (the last lesson opened while not done, else the next open one). */
+    resume_lesson_id?: string | null;
   };
   course: {
     id: string;
