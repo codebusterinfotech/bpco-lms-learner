@@ -33,7 +33,8 @@ test.describe('M4 · Library home', () => {
     await expect(page.getByTestId('home-line')).toContainText('1 course is overdue.');
     // Deadlines come next; the in-progress DPDPA course shows there, not twice.
     await expect(page.getByRole('heading', { name: /Due and overdue/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: /Data Privacy & DPDPA Fundamentals/ })).toHaveCount(1);
+    // Course cards only (.sec): the charts row repeats course names on purpose (LF49 review, 2026-11-14).
+    await expect(page.locator('.sec').getByRole('link', { name: /Data Privacy & DPDPA Fundamentals/ })).toHaveCount(1);
 
     // "See all" deep-links to My Courses with the matching filter.
     await page.getByRole('link', { name: 'See all →' }).first().click();
@@ -54,6 +55,31 @@ test.describe('M4 · Library home (LF21)', () => {
     );
     await expect(page.getByText('Time invested')).toHaveCount(0);
     await expect(page.getByText(/streak/i)).toHaveCount(0);
+  });
+
+  // LF49 review (user 2026-11-14): Home has charts and quiz results, not empty space.
+  test('LF49 Home shows My progress, the activity chart, progress by course and recent quiz results', async ({ page }) => {
+    await loginTenant(page, ACCOUNTS.alice);
+    await expectLibraryHome(page);
+    const prog = page.getByTestId('my-progress');
+    await expect(prog).toContainText('My progress');
+    await expect(prog).toContainText(/\d+ of \d+ lessons done/);
+
+    const act = page.getByTestId('activity-chart');
+    await expect(act.locator('.bar-col')).toHaveCount(8);
+    await expect(act).toContainText('2 lessons finished this week'); // mock: this week = 2
+    await expect(act).toContainText('3 weeks in a row');              // mock: last three weeks 3, 4, 2
+    await expect(act.locator('.bar-col--now')).toContainText('This wk');
+
+    const cp = page.getByTestId('course-progress');
+    await expect(cp.locator('.cp-row').first()).toBeVisible();
+    await expect(cp.locator('.cp-bar--od')).toHaveCount(1); // the overdue Information Security course
+
+    const qr = page.getByTestId('quiz-results');
+    await expect(qr).toContainText('Avg best 78%');
+    await expect(qr.locator('.qr-row')).toHaveCount(2);
+    await expect(qr.locator('.qr-row').first()).toContainText('Passed');
+    await expect(qr.locator('.qr-row').nth(1)).toContainText('Not passed');
   });
 });
 

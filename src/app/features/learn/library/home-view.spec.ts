@@ -65,3 +65,24 @@ describe('learner Home view (LF49)', () => {
     expect(hv.without([due('a', 1), due('b', 2)], 'a', null).map((d) => d.enrolment_id)).toEqual(['b']);
   });
 });
+
+describe('Home charts helpers (LF49 review)', () => {
+  it('streakWeeks counts weeks in a row ending this week, or last week while this week is empty', () => {
+    expect(hv.streakWeeks([{ lessons: 0 }, { lessons: 2 }, { lessons: 1 }, { lessons: 3 }])).toBe(3);
+    expect(hv.streakWeeks([{ lessons: 1 }, { lessons: 0 }, { lessons: 2 }, { lessons: 0 }])).toBe(1);
+    expect(hv.streakWeeks([{ lessons: 1 }, { lessons: 0 }, { lessons: 0 }])).toBe(0);
+    expect(hv.streakWeeks([])).toBe(0);
+  });
+  it('barHeight scales to the tallest week with a stub for empty weeks', () => {
+    expect(hv.barHeight(0, 5)).toBe(4);
+    expect(hv.barHeight(5, 5)).toBe(100);
+    expect(hv.barHeight(1, 50)).toBe(12);
+  });
+  it('shortWeek and overallPercent', () => {
+    expect(hv.shortWeek('2026-11-03')).toBe('3 Nov');
+    expect(hv.shortWeek('2026-09-21')).toBe('21 Sep');
+    expect(hv.overallPercent({ lessons_done: 3, lessons_total: 10 })).toBe(30);
+    expect(hv.overallPercent({ lessons_done: 0, lessons_total: 0 })).toBe(0);
+    expect(hv.overallPercent(undefined)).toBe(0);
+  });
+});

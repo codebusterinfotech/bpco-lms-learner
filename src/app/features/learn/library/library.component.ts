@@ -126,6 +126,27 @@ export class LibraryComponent {
     return h > 0 ? `${h}h ${m}m` : `${m}m`;
   });
 
+  // ---- LF49 review (user 2026-11-14): My progress ring, activity chart, course bars, quiz results ----
+  protected readonly overallPct = computed(() => hv.overallPercent(this.home()?.progress));
+  protected readonly lessonsLine = computed(() => {
+    const p = this.home()?.progress;
+    return p && p.lessons_total > 0 ? `${p.lessons_done} of ${p.lessons_total} lessons done` : 'No lessons to do right now';
+  });
+  protected readonly weeks = computed(() => this.home()?.weekly_lessons ?? []);
+  private readonly weekMax = computed(() => Math.max(0, ...this.weeks().map((w) => w.lessons)));
+  protected readonly bars = computed(() =>
+    this.weeks().map((w, i, all) => ({
+      label: hv.shortWeek(w.week_start), lessons: w.lessons, height: hv.barHeight(w.lessons, this.weekMax()), current: i === all.length - 1,
+    })),
+  );
+  protected readonly thisWeekLessons = computed(() => this.weeks().at(-1)?.lessons ?? 0);
+  protected readonly streak = computed(() => hv.streakWeeks(this.weeks()));
+  protected readonly hasActivity = computed(() => this.weekMax() > 0);
+  protected readonly courseBars = computed(() => this.home()?.course_progress ?? []);
+  protected readonly quiz = computed(() => this.home()?.quiz_results ?? null);
+  /** The new row shows only with an API that sends it (older API: page as before). */
+  protected readonly hasInsights = computed(() => !!this.home()?.weekly_lessons);
+
   protected readonly isEmpty = computed(
     () =>
       !this.loading() &&

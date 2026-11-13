@@ -75,7 +75,16 @@
           <a class="all-done__btn" routerLink="/catalog">Browse courses</a>
         </div>
       }
-      <div class="summary-strip">
+      <!-- My progress (LF49 review, user 2026-11-14): ring over active courses + the four counts -->
+      <div class="prog-card" data-testid="my-progress">
+        <div class="prog-head">
+          <span class="prog-ring" aria-hidden="true">
+            <svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="36" class="pr-bg" /><circle cx="42" cy="42" r="36" class="pr-fg" [attr.stroke-dashoffset]="ringOffset(overallPct())" transform="rotate(-90 42 42)" /></svg>
+            <b>{{ overallPct() }}%</b>
+          </span>
+          <div><h2 class="prog-title">My progress</h2><p class="prog-sub">{{ lessonsLine() }}</p></div>
+        </div>
+        <div class="summary-strip prog-cells">
         <div class="sum-cell">
           <span class="sum-cell__icon sum-cell__icon--orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" /></svg></span>
           <div><div class="sum-cell__num">{{ activeCount() }}</div><div class="sum-cell__lbl">Active courses</div></div>
@@ -92,6 +101,7 @@
           <span class="sum-cell__icon sum-cell__icon--blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg></span>
           <div><div class="sum-cell__num" data-testid="time-spent">{{ timeSpentLabel() }}</div><div class="sum-cell__lbl" title="Time you have spent with lessons open, across all your courses.">Time spent</div></div>
         </div>
+      </div>
       </div>
     </div>
 
@@ -145,6 +155,73 @@
       </div>
     }
 
+    <!-- ===== Your learning: activity, course progress, quiz results (LF49 review, user 2026-11-14) ===== -->
+    @if (hasInsights()) {
+      <div class="insights">
+        <section class="ins-card" data-testid="activity-chart" aria-labelledby="h-act">
+          <div class="ins-head">
+            <h2 id="h-act">Your learning activity</h2>
+            @if (streak() > 1) { <span class="streak">{{ streak() }} weeks in a row</span> }
+          </div>
+          <p class="ins-sub"><b>{{ thisWeekLessons() }}</b> {{ thisWeekLessons() === 1 ? 'lesson' : 'lessons' }} finished this week</p>
+          <div class="bars" role="img" [attr.aria-label]="'Lessons finished per week, last 8 weeks'">
+            @for (b of bars(); track b.label) {
+              <div class="bar-col" [class.bar-col--now]="b.current">
+                <span class="bar-n">{{ b.lessons || '' }}</span>
+                <span class="bar" [style.height.%]="b.height"></span>
+                <span class="bar-lb">{{ b.current ? 'This wk' : b.label }}</span>
+              </div>
+            }
+          </div>
+          @if (!hasActivity()) { <p class="ins-empty">Finish a lesson and your first bar shows up here.</p> }
+        </section>
+
+        <section class="ins-card" data-testid="course-progress" aria-labelledby="h-cp">
+          <div class="ins-head"><h2 id="h-cp">Progress by course</h2><a class="see-all" routerLink="/courses" [queryParams]="{ filter: 'active' }">See all →</a></div>
+          @if (courseBars().length === 0) {
+            <p class="ins-empty">No courses in progress. Finished ones are under Completed.</p>
+          } @else {
+            <ul class="cp-list">
+              @for (c of courseBars(); track c.enrolment_id) {
+                <li>
+                  <a class="cp-row" [routerLink]="['/courses', c.enrolment_id]">
+                    <span class="cp-top"><span class="cp-title" [title]="c.title">{{ c.title }}</span><span class="cp-pct">{{ c.progress_percent }}%</span></span>
+                    <span class="cp-bar" [class.cp-bar--od]="c.is_overdue"><span [style.width.%]="c.progress_percent"></span></span>
+                    @if (c.due_date) {
+                      <span class="cp-due" [class.cp-due--od]="c.is_overdue">{{ c.is_overdue ? 'Overdue since' : 'Due' }} {{ c.due_date | date: 'd MMM' }}</span>
+                    }
+                  </a>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+
+        @if (quiz(); as q) {
+          <section class="ins-card" data-testid="quiz-results" aria-labelledby="h-qr">
+            <div class="ins-head"><h2 id="h-qr">Recent quiz results</h2>
+              @if (q.average_best_percent !== null) { <span class="qavg" title="Average of your best score in each quiz">Avg best {{ q.average_best_percent }}%</span> }
+            </div>
+            @if (q.recent.length === 0) {
+              <p class="ins-empty">No quizzes taken yet. Your scores will show here.</p>
+            } @else {
+              <ul class="qr-list">
+                @for (r of q.recent; track $index) {
+                  <li>
+                    <a class="qr-row" [routerLink]="r.lesson_id ? ['/courses', r.enrolment_id, 'lessons', r.lesson_id] : ['/courses', r.enrolment_id]">
+                      <span class="qr-score" [class.qr-score--pass]="r.passed">{{ r.score_percent }}%</span>
+                      <span class="qr-main"><span class="qr-title">{{ r.quiz_title }}</span><span class="qr-meta">{{ r.course_title }} · {{ r.submitted_at | relativeTime }}</span></span>
+                      <span class="qr-pill" [class.qr-pill--pass]="r.passed">{{ r.passed ? 'Passed' : 'Not passed' }}</span>
+                    </a>
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+        }
+      </div>
+    }
+
     <!-- ===== Continue learning ============================================= -->
     @if (continueList().length && sectionVisible('in_progress')) {
       <section class="sec">
@@ -152,7 +229,7 @@
           <h2>Continue learning <span class="sec-count">{{ continueList().length }} {{ continueList().length === 1 ? 'course' : 'courses' }} in progress</span></h2>
           <a class="see-all" routerLink="/courses" [queryParams]="{ filter: 'active' }">See all →</a>
         </div>
-        <div class="cards continue">
+        <div class="cards continue" [class.single]="continueList().length === 1">
           @for (c of continueList(); track c.enrolment_id) {
             <a class="cl-card" [routerLink]="['/courses', c.enrolment_id, 'lessons', c.current_lesson.id]">
               <div class="cl-head" [class]="'grad-' + gradient(c.course.id)">

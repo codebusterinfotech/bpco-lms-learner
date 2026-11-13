@@ -398,7 +398,7 @@
 .mini-card__due--soon { color: #b45309; }
 
 /* ===== Due soon ======================================================= */
-.due-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-3); }
+.due-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: var(--space-3); }
 .due-row {
   display: flex;
   align-items: center;
@@ -434,7 +434,8 @@
 .due-chip--later { background: #f1f5f9; color: #475569; }
 
 /* ===== Recently enrolled ============================================= */
-.cards.enrolled { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-4); }
+// Fills the row with any count (LF49 review, user 2026-11-14: two cards no longer leave half the row empty).
+.cards.enrolled { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--space-4); }
 .en-card {
   display: flex;
   gap: 12px;
@@ -453,7 +454,7 @@
 .en-cta { margin-top: 6px; font-size: 0.8rem; font-weight: 700; color: var(--brand, #ea580c); }
 
 /* ===== Recently completed =========================================== */
-.done-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-3); }
+.done-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-3); }
 .done-row {
   display: flex;
   align-items: center;
@@ -663,4 +664,83 @@
   .all-done { flex-wrap: wrap; }
   .all-done__btn { margin-left: 0; }
   .due-btn { display: none; }
+}
+
+/* ===== LF49 review (user 2026-11-14): My progress, insights row, fuller layout ===== */
+// My progress: ring + line on top, the four counts under it (the old counts panel, now inside one card).
+.prog-card {
+  display: flex; flex-direction: column; justify-content: center; gap: 16px; padding: 18px 20px;
+  background: var(--card-bg, #fff); border: 1px solid var(--border, #ece5d8); border-radius: 14px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+.prog-head { display: flex; align-items: center; gap: 14px; }
+.prog-ring { position: relative; flex: 0 0 auto; width: 72px; height: 72px;
+  svg { width: 100%; height: 100%; }
+  .pr-bg { fill: none; stroke: var(--surface-alt, #f1ece4); stroke-width: 8; }
+  .pr-fg { fill: none; stroke: var(--brand, #ea580c); stroke-width: 8; stroke-linecap: round; stroke-dasharray: 226.19; transition: stroke-dashoffset .4s ease; }
+  b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1rem; font-weight: 800; color: var(--text); } }
+.prog-title { font-size: 1rem; font-weight: 700; color: var(--text); margin: 0; }
+.prog-sub { font-size: 0.8rem; color: var(--text-muted); margin: 2px 0 0; }
+.top .prog-cells, .prog-cells { padding: 14px 0 0; border: 0; border-top: 1px solid var(--border, #ece5d8); border-radius: 0; background: none; box-shadow: none; gap: 14px; margin: 0; }
+.top--solo .prog-card { flex-direction: row; align-items: center; .prog-cells { flex: 1; border-top: 0; padding: 0; } }
+
+// Insights row: three cards on wide screens, two then one on smaller ones.
+.insights { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4, 1rem); margin-bottom: var(--space-8); }
+.ins-card { display: flex; flex-direction: column; min-width: 0; padding: 18px 20px; background: var(--card-bg, #fff);
+  border: 1px solid var(--border, #ece5d8); border-radius: 16px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03); }
+.ins-head { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  h2 { font-size: 1rem; font-weight: 700; color: var(--text); margin: 0; } .see-all { font-size: 0.8rem; } }
+.ins-sub { font-size: 0.8rem; color: var(--text-muted); margin: 4px 0 0; b { color: var(--text); font-size: 0.95rem; } }
+.ins-empty { font-size: 0.8rem; color: var(--text-muted); margin: 10px 0 0; }
+.streak { font-size: 0.72rem; font-weight: 700; color: #047857; background: #d1fae5; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+
+// Activity: eight bars, this week in brand colour.
+.bars { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); align-items: end; gap: 8px; height: 150px; margin-top: 14px; }
+.bar-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
+.bar-n { font-size: 0.7rem; font-weight: 700; color: var(--text); min-height: 1em; margin-bottom: 4px; }
+.bar { width: 100%; max-width: 28px; border-radius: 6px 6px 3px 3px; background: var(--brand-bg-soft, #fde3cc); transition: height .4s ease; }
+.bar-col--now .bar { background: var(--brand, #ea580c); }
+.bar-lb { font-size: 0.62rem; color: var(--text-muted); margin-top: 6px; white-space: nowrap; }
+.bar-col--now .bar-lb { color: var(--brand, #ea580c); font-weight: 700; }
+
+// Progress by course: one bar per active course.
+.cp-list, .qr-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.cp-row { display: flex; flex-direction: column; gap: 5px; padding: 7px 0; color: inherit; text-decoration: none; &:hover .cp-title { color: var(--brand, #ea580c); } }
+.cp-top { display: flex; justify-content: space-between; gap: 8px; font-size: 0.85rem; font-weight: 600; color: var(--text); }
+.cp-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-pct { font-variant-numeric: tabular-nums; }
+.cp-bar { display: block; height: 7px; border-radius: 999px; background: var(--surface-alt, #f1ece4); overflow: hidden;
+  span { display: block; height: 100%; border-radius: 999px; background: var(--brand, #ea580c); }
+  &--od span { background: #dc2626; } }
+.cp-due { font-size: 0.7rem; color: var(--text-muted); &--od { color: #b91c1c; font-weight: 700; } }
+
+// Recent quiz results.
+.qavg { font-size: 0.72rem; font-weight: 700; color: var(--text); background: var(--surface-alt, #f1ece4); padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.qr-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; color: inherit; text-decoration: none; border-bottom: 1px solid var(--surface-alt, #f1ece4);
+  &:hover .qr-title { color: var(--brand, #ea580c); } }
+.qr-list li:last-child .qr-row { border-bottom: 0; }
+.qr-score { flex: 0 0 auto; width: 46px; height: 32px; border-radius: 8px; display: grid; place-items: center; font-size: 0.8rem; font-weight: 800;
+  background: #fef2f2; color: #b91c1c; &--pass { background: #ecfdf5; color: #047857; } }
+.qr-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.qr-title { font-size: 0.85rem; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qr-meta { font-size: 0.7rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qr-pill { flex: 0 0 auto; font-size: 0.68rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: #fef2f2; color: #b91c1c;
+  &--pass { background: #ecfdf5; color: #047857; } }
+
+// Fuller layout: one course in progress = one wide card.
+.cards.continue.single { grid-template-columns: minmax(0, 1fr);
+  .cl-card { flex-direction: row; }
+  .cl-head { flex: 0 0 38%; min-height: 190px; }
+  .cl-body { justify-content: center; } }
+
+@media (max-width: 1180px) {
+  .insights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .insights > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@media (max-width: 768px) {
+  .insights { grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: var(--space-5); }
+  .insights > :last-child:nth-child(odd) { grid-column: auto; }
+  .ins-card { padding: 16px; }
+  .bars { height: 120px; gap: 5px; }
+  .prog-card { padding: 14px 16px; }
+  .top--solo .prog-card { flex-direction: column; align-items: stretch; }
 }

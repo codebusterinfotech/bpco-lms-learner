@@ -102,3 +102,33 @@ export function without<T extends { enrolment_id: string }>(list: T[], ...ids: (
   const skip = new Set(ids.filter((x): x is string => !!x));
   return list.filter((x) => !skip.has(x.enrolment_id));
 }
+
+// ---- LF49 review (user 2026-11-14): charts and quiz results on Home ----------------------
+
+/** Weeks in a row with at least one lesson finished, ending this week (or last week, while this week is still empty). */
+export function streakWeeks(weeks: { lessons: number }[]): number {
+  let i = weeks.length - 1;
+  if (i >= 0 && weeks[i].lessons === 0) i -= 1; // this week has not started yet: count from last week
+  let n = 0;
+  for (; i >= 0 && weeks[i].lessons > 0; i--) n += 1;
+  return n;
+}
+
+/** Bar height in percent of the tallest week; a small stub for empty weeks so the row still reads as a chart. */
+export function barHeight(lessons: number, max: number): number {
+  if (lessons <= 0 || max <= 0) return 4;
+  return Math.max(12, Math.round((lessons / max) * 100));
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "3 Nov" from "2026-11-03" (fixed names: the browser locale wrote "Sept"). */
+export function shortWeek(weekStart: string): string {
+  const d = new Date(`${weekStart}T00:00:00Z`);
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+}
+
+/** Share of required lessons done over active courses, 0 to 100. */
+export function overallPercent(p: { lessons_done: number; lessons_total: number } | undefined): number {
+  if (!p || p.lessons_total <= 0) return 0;
+  return Math.min(100, Math.round((p.lessons_done / p.lessons_total) * 100));
+}

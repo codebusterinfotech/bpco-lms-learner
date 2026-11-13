@@ -1334,6 +1334,34 @@ export function buildHome(params: URLSearchParams): LearnerResult {
     not_started: notStarted,
     completed,
     time_spent_seconds: 12_000, // LF21: 3h 20m of tracked lesson time
+    // LF49 review (user 2026-11-14): like the real API. 8 Monday weeks ending this week; 3-week run.
+    weekly_lessons: [0, 2, 0, 1, 0, 3, 4, 2].map((lessons, i) => {
+      const d = new Date();
+      const monday = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - ((d.getUTCDay() + 6) % 7) - (7 - i) * 7));
+      return { week_start: monday.toISOString().slice(0, 10), lessons };
+    }),
+    quiz_results: {
+      recent: [
+        { quiz_title: 'Phishing check', course_title: 'Information Security Essentials', score_percent: 85, passed: true,
+          submitted_at: new Date(Date.now() - 2 * 3_600_000).toISOString(), enrolment_id: 'enr-infosec', lesson_id: null },
+        { quiz_title: 'Consent basics', course_title: 'Data Privacy & DPDPA Fundamentals', score_percent: 55, passed: false,
+          submitted_at: new Date(Date.now() - 26 * 3_600_000).toISOString(), enrolment_id: 'enr-dpdpa', lesson_id: null },
+      ],
+      average_best_percent: 78,
+      quizzes_taken: 3,
+    },
+    progress: {
+      lessons_done: ENROLMENTS.filter((e) => e.status === 'active').reduce((a, e) => a + Math.round((progressPercent(e) / 100) * 10), 0),
+      lessons_total: ENROLMENTS.filter((e) => e.status === 'active').length * 10,
+      active_courses: ENROLMENTS.filter((e) => e.status === 'active').length,
+    },
+    course_progress: ENROLMENTS.filter((e) => e.status === 'active')
+      .sort((a, b) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999'))
+      .slice(0, 6)
+      .map((e) => ({
+        enrolment_id: e.id, title: toCourseCompact(e).title, progress_percent: progressPercent(e),
+        due_date: (e.due_date as string | null) ?? null, is_overdue: isOverdue(e),
+      })),
   };
   return ok(body);
 }

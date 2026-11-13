@@ -123,6 +123,40 @@ export interface LearnerHomeResponse {
   completed: CompletedItem[];
   /** LF21: real tracked lesson time across the learner's courses (not cancelled), in seconds. */
   time_spent_seconds: number;
+  // LF49 review (user 2026-11-14): charts and quiz results. Optional: missing from an older API.
+  /** Lessons finished per IST week (Monday start), last 8 weeks, oldest first. */
+  weekly_lessons?: { week_start: string; lessons: number }[];
+  quiz_results?: HomeQuizResults;
+  /** Required lessons done / total over active courses. */
+  progress?: { lessons_done: number; lessons_total: number; active_courses: number };
+  /** Up to 6 active courses, soonest due first. */
+  course_progress?: HomeCourseProgress[];
+}
+
+export interface HomeQuizResult {
+  quiz_title: string;
+  course_title: string;
+  score_percent: number;
+  passed: boolean;
+  submitted_at: string;
+  enrolment_id: string;
+  lesson_id: string | null;
+}
+
+export interface HomeQuizResults {
+  /** Last 5 scored attempts, newest first. */
+  recent: HomeQuizResult[];
+  /** Average of the best score per quiz taken; null when none. */
+  average_best_percent: number | null;
+  quizzes_taken: number;
+}
+
+export interface HomeCourseProgress {
+  enrolment_id: string;
+  title: string;
+  progress_percent: number;
+  due_date: string | null;
+  is_overdue: boolean;
 }
 
 export interface MyCoursesItem {
