@@ -61,12 +61,16 @@
     "@angular/build": "^21.0.1",
     "@angular/cli": "^21.0.1",
     "@angular/compiler-cli": "^21.0.0",
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.61.1",
     "@types/lodash-es": "^4.17.12",
+    "angular-eslint": "21.4.0",
+    "eslint": "10.14.0",
     "jsdom": "^27.1.0",
     "openapi-typescript-codegen": "^0.29.0",
     "otplib": "^13.5.0",
     "typescript": "~5.9.2",
+    "typescript-eslint": "8.59.2",
     "vitest": "^4.0.8"
   }
 }

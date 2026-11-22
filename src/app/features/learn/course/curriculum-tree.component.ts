@@ -1,6 +1,6 @@
 // src/app/features/learn/course/curriculum-tree.component.ts
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { LessonNode, LockReason, ModuleNode } from '../models/learner.models';
 import { ContentPillComponent } from '../shared/components/content-pill.component';

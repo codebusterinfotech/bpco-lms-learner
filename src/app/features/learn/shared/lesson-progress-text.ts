@@ -5,7 +5,7 @@ export function lessonProgressText(done: number, required: number, hasOptional: 
 }
 
 /** Required-lesson progress from a course's lesson list (course page, lesson page). */
-export function requiredProgress(lessons: ReadonlyArray<{ is_required: boolean; status: string }>) {
+export function requiredProgress(lessons: readonly { is_required: boolean; status: string }[]) {
   const required = lessons.filter((l) => l.is_required);
   const done = required.filter((l) => l.status === 'completed').length;
   return { done, required: required.length, hasOptional: lessons.length > required.length };

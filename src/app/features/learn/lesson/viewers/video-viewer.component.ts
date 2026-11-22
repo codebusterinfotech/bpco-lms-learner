@@ -91,7 +91,7 @@ export class VideoViewerComponent {
     // An empty url would resolve to this app's own origin and frame the learner
     // inside itself; blank it instead.
     if (!raw.trim()) return this.sanitizer.bypassSecurityTrustResourceUrl('about:blank');
-    let src = raw;
+    let src: string;
     try {
       const u = new URL(raw, window.location.origin);
       u.searchParams.set('autoplay', 'false');

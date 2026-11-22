@@ -13,12 +13,10 @@ export const loggingInterceptor: HttpInterceptorFn = (req, next) => {
     tap({
       next: (event) => {
         if (event.type === HttpEventType.Response) {
-          // eslint-disable-next-line no-console
           console.log(`[API] ${req.method} ${req.urlWithParams} → ${event.status}`, event.body);
         }
       },
       error: (err: HttpErrorResponse) => {
-        // eslint-disable-next-line no-console
         console.error(`[API] ${req.method} ${req.urlWithParams} → ${err.status}`, err.error);
       },
     }),

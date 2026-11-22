@@ -4,7 +4,7 @@
 import { TestBed } from '@angular/core/testing';
 import { VideoViewerComponent } from './video-viewer.component';
 
-type Sent = { method?: string; value?: unknown };
+interface Sent { method?: string; value?: unknown }
 
 describe('VideoViewerComponent resume (LF9)', () => {
   const setup = (o: { position: number; maxSeen: number; completed?: boolean; duration?: number }) => {
