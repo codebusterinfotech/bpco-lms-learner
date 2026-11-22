@@ -22,6 +22,21 @@ export const fx: E2eFixtures = JSON.parse(
 
 const PORT = Number(process.env['E2E_PORT'] ?? 4201);
 
+/**
+ * LF82: a course needs a category. Id of the seeded "Test category" (e2e-seed), else any category,
+ * else one made now (admins only).
+ */
+export async function testCategoryId(api: APIRequestContext): Promise<string> {
+  const list = await api.get('/api/v1/admin/categories');
+  if (!list.ok()) throw new Error(`categories failed: ${list.status()} ${await list.text()}`);
+  const items = (await list.json()).items as Array<{ id: string; name: string }>;
+  const found = items.find((c) => c.name === 'Test category') ?? items[0];
+  if (found) return found.id;
+  const made = await api.post('/api/v1/admin/categories', { data: { name: 'Test category' } });
+  if (!made.ok()) throw new Error(`category create failed: ${made.status()} ${await made.text()}`);
+  return (await made.json()).id;
+}
+
 /** Origin of a workspace on the dev server, e.g. http://e2eco.localtest.me:4201 */
 export const origin = (tenant = fx.tenant) => `http://${tenant}.localtest.me:${PORT}`;
 

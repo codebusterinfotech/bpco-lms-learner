@@ -4,7 +4,7 @@
 // A real browser and the real API, so a genuine learner is proved not to be refused:
 // the app saves its latest position before Mark Complete, and these tests really wait.
 import { APIRequestContext, Page, expect, test } from '@playwright/test';
-import { apiClient, fx, origin } from './fixtures';
+import { apiClient, fx, origin, testCategoryId } from './fixtures';
 
 test.describe('Lesson completion rules (SEC40)', () => {
   let admin: APIRequestContext;
@@ -20,7 +20,7 @@ test.describe('Lesson completion rules (SEC40)', () => {
   async function lessonFor(type: string, addContent: (lessonId: string) => Promise<unknown>) {
     courseNo += 1;
     const title = `Rules ${courseNo} ${Date.now()}`;
-    const course = await ok(await admin.post('/api/v1/admin/courses', { data: { title, short_description: 'Short' } }));
+    const course = await ok(await admin.post('/api/v1/admin/courses', { data: { category_id: await testCategoryId(admin), title, short_description: 'Short' } }));
     const mod = await ok(await admin.post(`/api/v1/admin/courses/${course['id']}/modules`, { data: { title: 'M' } }));
     const lesson = await ok(await admin.post(`/api/v1/admin/modules/${mod['id']}/lessons`, { data: { title: `${type} lesson`, content_type: type } }));
     await addContent(lesson['id']);

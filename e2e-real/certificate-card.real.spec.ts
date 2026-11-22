@@ -5,7 +5,7 @@
 // sees "being prepared" (no reason, no button). A course that gives no certificate shows
 // no certificate card at all (answer 1a). Desktop and phone widths.
 import { APIRequestContext, Page, expect, test } from '@playwright/test';
-import { apiClient, fx, origin } from './fixtures';
+import { apiClient, fx, origin, testCategoryId } from './fixtures';
 
 test.describe('Certificate card on Course complete (LF6)', () => {
   let admin: APIRequestContext;
@@ -21,7 +21,7 @@ test.describe('Certificate card on Course complete (LF6)', () => {
   async function completedCourse(page: Page, extra: Record<string, unknown> = {}): Promise<string> {
     courseNo += 1;
     const title = `Cert card ${courseNo} ${Date.now()}`;
-    const course = await ok(await admin.post('/api/v1/admin/courses', { data: { title, short_description: 'Short' } }));
+    const course = await ok(await admin.post('/api/v1/admin/courses', { data: { category_id: await testCategoryId(admin), title, short_description: 'Short' } }));
     const mod = await ok(await admin.post(`/api/v1/admin/courses/${course['id']}/modules`, { data: { title: 'M' } }));
     const lesson = await ok(await admin.post(`/api/v1/admin/modules/${mod['id']}/lessons`, { data: { title: 'Read', content_type: 'text' } }));
     await ok(await admin.patch(`/api/v1/admin/lessons/${lesson['id']}/text`, { data: { content_html: '<p>Read me.</p>' } }));

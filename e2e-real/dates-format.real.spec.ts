@@ -2,7 +2,7 @@
 // own format: in a US-English browser a lesson opening on 5 Oct must not read "Unlocks 10/5/2027"
 // (10 May in India), and the My courses due date must not be "Nov 7, 2026".
 import { APIRequestContext, expect, test } from '@playwright/test';
-import { apiClient, fx, origin } from './fixtures';
+import { apiClient, fx, origin, testCategoryId } from './fixtures';
 
 test.use({ locale: 'en-US', timezoneId: 'Asia/Kolkata' });
 
@@ -23,7 +23,7 @@ test('LF44 unlock and due dates read "5 Oct 2027" style in a US-English browser'
   // Scheduled + sequential: lesson 2 needs lesson 1 done AND 5 Oct 2027 ("prev_lesson_and_date", the reason
   // the learner app shows a date for; date-only lessons show none, see LF53). Due 30 days after enrolment.
   const title = `LF44 dates ${Date.now()}`;
-  const course = await ok(await admin.post('/api/v1/admin/courses', { data: { title, short_description: 'Short' } }));
+  const course = await ok(await admin.post('/api/v1/admin/courses', { data: { category_id: await testCategoryId(admin), title, short_description: 'Short' } }));
   const mod = await ok(await admin.post(`/api/v1/admin/courses/${course['id']}/modules`, { data: { title: 'M' } }));
   const lessons: string[] = [];
   for (const [name, at] of [['Open lesson', '2026-01-01T00:00:00Z'], ['Later lesson', UNLOCK]]) {
@@ -69,5 +69,11 @@ test('LF44 unlock and due dates read "5 Oct 2027" style in a US-English browser'
   await page.goto(`${origin()}/courses/${enrolment.enrolment_id}/lessons/${lessons[0]}`);
   await expect(page.getByText('Text.').first()).toBeVisible();
   await page.goto(`${origin()}/`);
-  await expect(page.locator(`[title="Due ${due}"]`).first()).toBeAttached();
+  // LF49 Home: the course is either the "Your next step" card ("Due 22 Dec") or a Continue learning
+  // row (hover "Due 22 Dec 2026"); never both. Either way the date is in the fixed day-month style.
+  const dueShort = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
+    .format(new Date(enrolment.due_date!));
+  await expect(
+    page.locator(`[title="Due ${due}"]`).or(page.locator('.next-meta', { hasText: `Due ${dueShort}` })).first(),
+  ).toBeAttached();
 });
