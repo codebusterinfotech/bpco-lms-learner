@@ -5,7 +5,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
-import { openCertificate } from '../certificates/cert-certificate';
+import { MOCK_CERTIFICATE_PREVIEW } from '../certificates/cert-preview.component';
 import { CurriculumTreeComponent } from '../course/curriculum-tree.component';
 import { LearnerApiClient } from '../data/learner-api.client';
 import type { CertificateListItem, CompletionSummaryResponse, CourseDetailResponse, ModuleNode } from '../models/learner.models';
@@ -160,7 +160,7 @@ export class CompletionComponent {
   }
 
   /** Download PDF (M6): on live, open the backend-rendered branded PDF directly;
-   *  on the mock (no PDF generator), open the printable client-side render. */
+   *  on the mock (no PDF generator), open the mock image drawn by the API layout (OP114). */
   protected downloadPdf(): void {
     const cert = this.issuedCert();
     if (!cert) return;
@@ -174,15 +174,6 @@ export class CompletionComponent {
       }
       return;
     }
-    openCertificate({
-      courseTitle: this.summary()?.enrolment.course_title ?? '',
-      learnerName: this.auth.currentUser()?.name ?? '',
-      issuedAt: cert.issued_at,
-      certIdText: cert.cert_id_text,
-      signatoryName: cert.signatory_name,
-      signatoryTitle: cert.signatory_title,
-      tenantName: this.issuer(),
-      brandColor: '',
-    });
+    if (typeof window !== 'undefined') window.open(MOCK_CERTIFICATE_PREVIEW, '_blank', 'noopener,noreferrer');
   }
 }

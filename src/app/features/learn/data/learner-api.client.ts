@@ -94,6 +94,7 @@ function normalizeCertItem(raw: RawCertItem): CertificateListItem {
     signatory_name: raw.signatory_name ?? null,
     signatory_title: raw.signatory_title ?? null,
     verification_url: raw.verification_url ?? null,
+    preview_version: raw.preview_version ?? 0,
   };
 }
 
@@ -323,8 +324,8 @@ export class LearnerApiClient {
 
   /** True when GET .../download serves a ready-made `application/pdf` (the LIVE
    *  backend — confirmed: 200 application/pdf, A4 landscape). The mock has no PDF
-   *  generator, so it returns readiness JSON and callers render the printable cert
-   *  client-side (openCertificate) instead. Callers branch on this to pick the path. */
+   *  generator, so it returns readiness JSON and callers open the mock preview image
+   *  (MOCK_CERTIFICATE_PREVIEW) instead. Callers branch on this to pick the path. */
   readonly certificateDownloadReturnsPdf = !environment.enableMockApi;
 
   /** Same-origin URL of the certificate PDF. On live, opening this in a new tab
@@ -343,6 +344,28 @@ export class LearnerApiClient {
         this.certificateDownloadUrl(certIdText),
       ),
     );
+  }
+
+  /**
+   * OP114: the certificate image is drawn ONLY by the API (same layout as the PDF and
+   * the public verify page). 200 = PNG; 202 = still being drawn (retry after
+   * `retryMs`); 410 = revoked (thrown as HttpErrorResponse, like other errors).
+   * `version` busts the 1-day browser cache after a re-issue.
+   */
+  async getCertificatePreview(certIdText: string, version = 0): Promise<{ kind: 'ready'; blob: Blob } | { kind: 'generating'; retryMs: number }> {
+    const res = await firstValueFrom(
+      this.http.get(`${this.base}/learner/certificates/${encodeURIComponent(certIdText)}/preview.png`, {
+        params: new HttpParams().set('v', String(version)),
+        observe: 'response',
+        responseType: 'blob',
+      }),
+    );
+    if (res.status === 202) {
+      let retryMs = 5000;
+      try { retryMs = Number(JSON.parse(await res.body!.text()).retry_after_ms) || 5000; } catch { /* keep default */ }
+      return { kind: 'generating', retryMs };
+    }
+    return { kind: 'ready', blob: res.body as Blob };
   }
 
   // ---- helpers --------------------------------------------------------------

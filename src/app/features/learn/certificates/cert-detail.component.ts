@@ -9,8 +9,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { LearnerApiClient } from '../data/learner-api.client';
 import type { CertificateDetail } from '../models/learner.models';
 import { SkeletonComponent } from '../shared/components/skeleton.component';
-import { openCertificate } from './cert-certificate';
-import { CertRenderComponent } from './cert-render.component';
+import { CertPreviewComponent, MOCK_CERTIFICATE_PREVIEW } from './cert-preview.component';
 import { CertStatusBadgeComponent } from './cert-status-badge.component';
 
 /**
@@ -18,7 +17,8 @@ import { CertStatusBadgeComponent } from './cert-status-badge.component';
  * /certificates/:certId. There is no dedicated detail GET — the list row already
  * carries everything (§7), so we fetch GET /learner/certificates and resolve the
  * matching cert_id_text, then enrich it with the learner + tenant (auth context)
- * into a CertificateDetail for the inline render + metadata block.
+ * into a CertificateDetail for the metadata block. The certificate image itself is
+ * drawn by the API (OP114, <app-cert-preview>), the same drawing as the PDF.
  *
  * Two-column on desktop (sticky preview left, metadata + actions right); the same
  * DOM stacks to a single column below 720px (mockup 05) via CSS only.
@@ -26,7 +26,7 @@ import { CertStatusBadgeComponent } from './cert-status-badge.component';
 @Component({
   selector: 'app-cert-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, SkeletonComponent, CertRenderComponent, CertStatusBadgeComponent],
+  imports: [RouterLink, SkeletonComponent, CertPreviewComponent, CertStatusBadgeComponent],
   templateUrl: './cert-detail.component.html',
   styleUrl: './cert-detail.component.scss',
 })
@@ -136,18 +136,9 @@ export class CertDetailComponent {
         }
         return;
       }
-      // Mock: no server PDF — confirm readiness, then open the printable client render.
+      // Mock: no server PDF. Confirm readiness, then open the mock image drawn by the API layout (OP114).
       await this.api.downloadCertificate(cert.cert_id_text);
-      openCertificate({
-        courseTitle: cert.course_title,
-        learnerName: cert.awarded_to_name,
-        issuedAt: cert.issued_at,
-        certIdText: cert.cert_id_text,
-        signatoryName: cert.signatory_name,
-        signatoryTitle: cert.signatory_title,
-        tenantName: cert.tenant_name,
-        brandColor: '',
-      });
+      if (typeof window !== 'undefined') window.open(MOCK_CERTIFICATE_PREVIEW, '_blank', 'noopener,noreferrer');
     } catch (e) {
       if (e instanceof HttpErrorResponse && e.status === 410) {
         this.downloadBlocked.set(true);

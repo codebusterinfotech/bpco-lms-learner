@@ -71,17 +71,18 @@ test.describe('M6 · Certificate library', () => {
 });
 
 test.describe('M6 · Certificate detail', () => {
-  test('active cert renders the certificate + metadata and Download opens a printable tab', async ({
+  test('active cert shows the API-drawn certificate image + metadata and Download opens it (OP114)', async ({
     page,
     context,
   }) => {
     await loginTenant(page);
     await page.goto(cert(ID.active));
 
-    // The inline certificate render carries the course title + learner name; the
-    // metadata panel repeats "Awarded to …" as a labeled field (exact match scopes
-    // to that field, not the certificate body).
-    await expect(page.getByText('Certificate of Completion').first()).toBeVisible();
+    // OP114: the preview is the image the API draws (one design for preview, PDF and
+    // verify page); mock mode shows a fixed image drawn by that same API layout.
+    const img = page.getByTestId('cert-preview').getByRole('img', { name: 'Certificate for Alice Learner' });
+    await expect(img).toBeVisible();
+    await expect.poll(() => img.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     await expect(page.getByText('Awarded to Alice Learner', { exact: true })).toBeVisible();
     // The deterministic cert id shows in the metadata panel.
     await expect(page.getByText(ID.active).first()).toBeVisible();
@@ -89,9 +90,9 @@ test.describe('M6 · Certificate detail', () => {
     const download = page.getByRole('button', { name: 'Download PDF' });
     await expect(download).toBeEnabled();
 
-    // Download opens the printable certificate in a new tab (blob URL).
+    // Mock download opens the certificate image in a new tab (live opens the API PDF).
     const [popup] = await Promise.all([context.waitForEvent('page'), download.click()]);
-    await expect(popup).toHaveURL(/^blob:/);
+    await expect(popup).toHaveURL(/mock\/certificate-preview\.png$/);
     await popup.close();
   });
 
@@ -102,6 +103,10 @@ test.describe('M6 · Certificate detail', () => {
     await expect(page.getByText('Revoked').first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Download PDF' })).toBeDisabled();
     await expect(page.getByText(/Revoked certificates can.?t be downloaded/i)).toBeVisible();
+    // OP114: no certificate image for a revoked certificate, a plain note instead.
+    await expect(page.getByTestId('cert-preview')).toHaveAttribute('data-state', 'revoked');
+    await expect(page.getByText('This certificate has been revoked')).toBeVisible();
+    await expect(page.getByTestId('cert-preview').getByRole('img')).toHaveCount(0);
   });
 });
 
@@ -122,7 +127,7 @@ test.describe('M6 · Completion certificate activation', () => {
     await expect(download).toBeEnabled();
 
     const [popup] = await Promise.all([context.waitForEvent('page'), download.click()]);
-    await expect(popup).toHaveURL(/^blob:/);
+    await expect(popup).toHaveURL(/mock\/certificate-preview\.png$/);
     await popup.close();
 
     // "View all certificates" routes to the library.

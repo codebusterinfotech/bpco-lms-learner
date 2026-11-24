@@ -45,15 +45,8 @@
 
       <!-- LEFT: sticky preview + cert-id caption -->
       <div class="preview-col">
-        <app-cert-render
-          [courseTitle]="c.course_title"
-          [learnerName]="c.awarded_to_name"
-          [issuedAt]="c.issued_at"
-          [certIdText]="c.cert_id_text"
-          [signatoryName]="c.signatory_name"
-          [signatoryTitle]="c.signatory_title"
-          [tenantName]="c.tenant_name"
-        />
+        <!-- OP114: the one certificate design, drawn by the API (same as the PDF and the verify page). -->
+        <app-cert-preview [certId]="c.cert_id_text" [version]="c.preview_version ?? 0" [revoked]="isRevoked()" [learnerName]="c.awarded_to_name" />
 
         <div class="cert-id-caption-wrap">
           <button type="button" class="cert-id-caption" (click)="copy('caption', c.cert_id_text)" title="Tap to copy" [attr.aria-label]="'Copy certificate ID ' + c.cert_id_text">

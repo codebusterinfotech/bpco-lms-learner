@@ -626,6 +626,8 @@ export interface CertificateListItem {
   signatory_name: string | null;
   signatory_title: string | null;
   verification_url?: string | null; // absolute public verify URL (env-correct); absent in mock data
+  /** OP114: changes on every re-issue; added to the preview image URL so an old drawing is never shown from cache. */
+  preview_version?: number;
 }
 
 export interface CertificatesListResponse {
