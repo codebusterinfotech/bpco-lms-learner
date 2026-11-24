@@ -55,6 +55,7 @@
 /* Close button: only shown on the mobile left-drawer (a small dropdown needs no X). */
 .nb-close { display: none; width: 28px; height: 28px; place-items: center; border: none; background: var(--surface-alt, #f1f5f9); border-radius: 999px; color: var(--text-muted, #64748b); cursor: pointer; svg { width: 15px; height: 15px; } &:hover { background: var(--border, #e2e8f0); } }
 
+.nb-error { margin: 10px 12px 0; padding: 9px 12px; border-radius: 10px; background: #fef2f2; color: #b91c1c; font-size: 0.82rem; line-height: 1.4; } // OP115: "Mark all read" failed
 .nb-list { max-height: min(440px, 70vh); overflow-y: auto; }
 .nb-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 40px 20px; color: var(--text-soft, #94a3b8); svg { width: 32px; height: 32px; } p { font-size: 0.88rem; } }
 

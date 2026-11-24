@@ -1,10 +1,13 @@
 // src/app/features/learn/notifications/notifications-bell.component.ts
-import { ChangeDetectionStrategy, Component, HostListener, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { LearnerApiClient } from '../data/learner-api.client';
 import type { Notification } from '../models/learner.models';
 import { RelativeTimePipe } from '../shared/pipes/relative-time.pipe';
+
+/** OP119: coming back to the tab fetches again only if the last fetch is at least this old. */
+export const REFETCH_AFTER_MS = 30_000;
 
 /**
  * Notification bell + dropdown (M4 §6). Fetches on mount for an accurate badge,
@@ -45,8 +48,9 @@ import { RelativeTimePipe } from '../shared/pipes/relative-time.pipe';
             </span>
           </div>
 
+          @if (markError()) { <div class="nb-error" role="alert">{{ markError() }}</div> }
           <div class="nb-list">
-            @if (loading()) {
+            @if (loading() && items().length === 0) {
               <div class="nb-empty">Loading…</div>
             } @else if (items().length === 0) {
               <div class="nb-empty">
@@ -105,48 +109,89 @@ export class NotificationsBellComponent {
   /** The notification whose detail modal is open (null = closed). */
   protected readonly selected = signal<Notification | null>(null);
   private readonly fetched = signal(false);
-  /** Badge count: the fetched list once loaded, else seed from /me's
-   *  unreadNotificationCount so a suspicious-login badge still shows when the
-   *  notifications list is empty/absent (M1-LU-043). */
+  /** OP115 (2a): the server's unread count for ALL learner notices, not only the 25 loaded. */
+  private readonly serverUnread = signal(0);
+  /** OP115 (2a): "Mark all read" failed; the notices are unread again and this says so. */
+  protected readonly markError = signal<string | null>(null);
+  private lastFetch = 0;
+  private inFlight: Promise<void> | null = null;
+  /** Badge count: the server's unread count once loaded, else seed from /me's
+   *  unreadNotificationCount (M1-LU-043). */
   protected readonly unread = computed(() =>
-    this.fetched()
-      ? this.items().filter((n) => !n.is_read).length
-      : this.auth.unreadNotificationCount(),
+    this.fetched() ? this.serverUnread() : this.auth.unreadNotificationCount(),
   );
 
   constructor() {
     void this.fetch();
+    // OP119 (1a): no open connection and no timer. The list is fetched again when the bell is
+    // opened and when the learner comes back to the tab, so an idle learner costs the server nothing.
+    if (typeof document !== 'undefined') {
+      const onVisible = () => {
+        if (document.visibilityState === 'visible' && Date.now() - this.lastFetch >= REFETCH_AFTER_MS) void this.fetch();
+      };
+      document.addEventListener('visibilitychange', onVisible);
+      inject(DestroyRef).onDestroy(() => document.removeEventListener('visibilitychange', onVisible));
+    }
   }
 
-  private async fetch(): Promise<void> {
+  /** Load the latest notices + the true unread count. One request at a time; failures keep what we have. */
+  private fetch(): Promise<void> {
+    if (this.inFlight) return this.inFlight;
     this.loading.set(true);
-    try {
-      const res = await this.api.getNotifications();
-      this.items.set(res.data);
-      this.fetched.set(true);
-    } catch {
-      // keep whatever we have; badge stays at last known value
-    } finally {
-      this.loading.set(false);
-    }
+    this.inFlight = (async () => {
+      try {
+        const res = await this.api.getNotifications();
+        this.items.set(res.data);
+        this.serverUnread.set(res.unread_count ?? res.data.filter((n) => !n.is_read).length);
+        this.fetched.set(true);
+        this.lastFetch = Date.now();
+      } catch {
+        // keep whatever we have; badge stays at last known value
+      } finally {
+        this.loading.set(false);
+        this.inFlight = null;
+      }
+    })();
+    return this.inFlight;
   }
 
   protected toggle(): void {
     const next = !this.open();
     this.open.set(next);
-    if (next && !this.fetched()) void this.fetch();
+    if (next) {
+      this.markError.set(null);
+      void this.fetch(); // OP119: always fresh when opened; the old list stays visible meanwhile
+    }
   }
   protected close(): void { this.open.set(false); }
 
   protected async markAll(): Promise<void> {
+    const before = { items: this.items(), unread: this.serverUnread() };
+    this.markError.set(null);
     this.items.update((list) => list.map((n) => ({ ...n, is_read: true })));
-    try { await this.api.markAllNotificationsRead(); } catch { /* optimistic */ }
+    this.serverUnread.set(0);
+    try {
+      const res = await this.api.markAllNotificationsRead();
+      this.serverUnread.set(res?.unread_count ?? 0);
+    } catch {
+      // OP115 (2a): never pretend. Put the unread state back and say so.
+      this.items.set(before.items);
+      this.serverUnread.set(before.unread);
+      this.markError.set('Could not mark all as read. Please try again.');
+    }
   }
 
   protected onClick(n: Notification): void {
     if (!n.is_read) {
       this.items.update((list) => list.map((x) => (x.id === n.id ? { ...x, is_read: true } : x)));
-      this.api.markNotificationRead(n.id).catch(() => {});
+      this.serverUnread.update((c) => Math.max(0, c - 1));
+      this.api
+        .markNotificationRead(n.id)
+        .then((res) => {
+          const count = (res as { unread_count?: number } | null)?.unread_count;
+          if (typeof count === 'number') this.serverUnread.set(count);
+        })
+        .catch(() => void this.fetch()); // the server is the truth: reload instead of guessing
     }
     // Open the detail modal instead of navigating away immediately; the list panel
     // closes so the modal owns focus (and the mobile left-drawer slides away).
@@ -174,9 +219,15 @@ export class NotificationsBellComponent {
     }
   }
 
-  /** Contextual label for the detail-modal CTA, derived from the event type. */
+  /** Detail-modal CTA label: the API's own label when it sends one (OP115 3a), else from the event type. */
   protected actionLabel(n: Notification): string {
+    if (n.action_label?.trim()) return n.action_label.trim();
     switch (n.event_key) {
+      case 'certificate_issued':
+      case 'certificate_reissued':
+        return 'View certificate';
+      case 'enrolment_reminder':
+        return 'Continue course';
       case 'course_completed':
       case 'quiz_passed':
         return 'View course';
@@ -201,7 +252,12 @@ export class NotificationsBellComponent {
         return 'danger';
       case 'course_completed':
       case 'quiz_passed':
+      case 'certificate_issued':
+      case 'certificate_reissued':
         return 'success';
+      case 'completion_expired':
+        return 'danger';
+      case 'enrolment_reminder':
       case 'due_in_2_days':
       case 'due_in_7_days':
       case 'enrolment_created':
@@ -215,6 +271,10 @@ export class NotificationsBellComponent {
     switch (n.event_key) {
       case 'course_completed': return '🏆';
       case 'quiz_passed': return '✓';
+      case 'certificate_issued':
+      case 'certificate_reissued': return '🎓';
+      case 'enrolment_reminder': return '⏳';
+      case 'completion_expired': return '⌛';
       case 'overdue':
       case 'due_today': return '⏰';
       case 'due_in_2_days':
