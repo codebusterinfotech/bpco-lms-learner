@@ -103,6 +103,9 @@ export class VideoViewerComponent {
   });
 
   private readonly onMessage = (e: MessageEvent) => {
+    // SEC75: only our own player frame may move progress; another page that holds this tab
+    // (opened it, or is framed in it) could otherwise send fake "timeupdate" or "ended".
+    if (!e.source || e.source !== this.frame()?.nativeElement.contentWindow) return;
     let data: unknown = e.data;
     if (typeof data === 'string') {
       try { data = JSON.parse(data); } catch { return; }
@@ -204,6 +207,11 @@ export class VideoViewerComponent {
     this.clockTimer = null;
   }
 
+  /**
+   * Commands to the player go to any origin ('*'): they carry nothing private (which events to
+   * send, where to seek), and the player's own origin can differ from playback_url after redirects.
+   * What matters is that replies are only taken from this frame (onMessage, SEC75).
+   */
   private subscribe(): void {
     const win = this.frame().nativeElement.contentWindow;
     if (!win) return;

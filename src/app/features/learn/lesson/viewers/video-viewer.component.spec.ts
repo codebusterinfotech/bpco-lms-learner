@@ -17,13 +17,14 @@ describe('VideoViewerComponent resume (LF9)', () => {
     const iframe = fixture.nativeElement.querySelector('iframe') as HTMLIFrameElement;
     const sent: Sent[] = [];
     vi.spyOn(iframe.contentWindow!, 'postMessage').mockImplementation((m: unknown) => { sent.push(JSON.parse(String(m)) as Sent); });
-    const player = (event: string, value?: unknown) => {
-      window.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ context: 'player.js', event, value }) }));
+    const player = (event: string, value?: unknown, source: Window | null = iframe.contentWindow) => {
+      window.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ context: 'player.js', event, value }), source }));
       fixture.detectChanges();
     };
     const seeks = () => sent.filter((s) => s.method === 'setCurrentTime').map((s) => s.value);
     const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
-    return { fixture, player, seeks, text };
+    const maxSeen = () => (fixture.componentInstance as unknown as { maxSeen: () => number }).maxSeen();
+    return { fixture, player, seeks, text, maxSeen };
   };
 
   afterEach(() => TestBed.resetTestingModule());
@@ -72,5 +73,14 @@ describe('VideoViewerComponent resume (LF9)', () => {
     t.fixture.componentInstance.positionSave.subscribe((b) => saves.push(b as never));
     t.player('timeupdate', { seconds: 150, duration: 300 });
     expect(saves.at(-1)).toMatchObject({ position_seconds: 150, max_seen_seconds: 200 });
+  });
+
+  it('V-06 SEC75 a message from any other window is ignored; the player frame still moves progress', () => {
+    const t = setup({ position: 0, maxSeen: 0 });
+    t.player('timeupdate', { seconds: 290, duration: 300 }, window); // another page posting into this tab
+    t.player('ended', undefined, null);
+    expect(t.maxSeen()).toBe(0);
+    t.player('timeupdate', { seconds: 12, duration: 300 });
+    expect(t.maxSeen()).toBe(12);
   });
 });

@@ -119,7 +119,9 @@ test.describe('Lesson completion rules (SEC40)', () => {
   test('a working player not played yet: Mark complete stays locked, as before', async ({ page }) => {
     await openLesson(page, await videoLesson());
     await markButton(page).waitFor();
-    await page.evaluate(() => window.postMessage(JSON.stringify({ context: 'player.js', event: 'ready' }), '*'));
+    // From inside the player frame, as the real player does (SEC75: other windows are ignored).
+    const player = await (await page.locator('iframe.vid-iframe').elementHandle())!.contentFrame();
+    await player!.evaluate(() => window.parent.postMessage(JSON.stringify({ context: 'player.js', event: 'ready' }), '*'));
     await page.waitForTimeout(8_000);
     await expect(markButton(page)).toBeDisabled();
   });
