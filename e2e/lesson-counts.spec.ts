@@ -16,9 +16,13 @@ const numbers = async (text: string) => {
 const firstLessonId = async (page: Page) =>
   (await page.locator('a[href*="/lessons/"]').first().getAttribute('href'))!.split('/lessons/')[1];
 
-test('LF59 Home, course page and lesson page show the same required-lesson progress', async ({ page }) => {
+test('LF59 My Courses, course page and lesson page show the same required-lesson progress', async ({ page }) => {
   await loginTenant(page);
-  const home = await numbers(await page.locator('.cl-lessons').first().innerText());
+  // OP109: since the LF49 Home, DPDPA sits under "Due and overdue" (percent only), so its
+  // "X of Y" is read from its My Courses card (same wording, LF81); the meta line is "X of Y ... · duration".
+  await page.goto(`${TENANT}/courses`);
+  const card = page.locator('.mc-card', { hasText: 'Data Privacy & DPDPA Fundamentals' });
+  const home = await numbers((await card.locator('.mc-card__meta').innerText()).split(' · ')[0]);
 
   await page.goto(`${TENANT}/courses/${COURSE}`);
   const course = await numbers(await page.locator('.prog-frac').first().innerText());
