@@ -395,7 +395,7 @@
 
   <!-- ============ Navigator overlay ============ -->
   @if (navigatorOpen()) {
-    <div class="ov-backdrop" (click)="navigatorOpen.set(false)"></div>
+    <div class="ov-backdrop" aria-hidden="true" (click)="navigatorOpen.set(false)"></div>
     <div class="nav-sheet" [class.nav-sheet--mobile]="isMobile()" role="dialog" aria-label="Question navigator">
       <div class="nav-sheet-head">
         <div class="nav-sheet-head-text">
@@ -435,7 +435,7 @@
 
   <!-- ============ Submit confirm ============ -->
   @if (confirmOpen()) {
-    <div class="ov-backdrop" (click)="closeConfirm()"></div>
+    <div class="ov-backdrop" aria-hidden="true" (click)="closeConfirm()"></div>
     <div class="confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
       <div class="confirm-head">
         <span class="confirm-head-ico" aria-hidden="true">
@@ -492,7 +492,7 @@
 
   <!-- ============ Exit confirm (M4LR-261) ============ -->
   @if (exitConfirmOpen()) {
-    <div class="ov-backdrop" (click)="cancelExit()"></div>
+    <div class="ov-backdrop" aria-hidden="true" (click)="cancelExit()"></div>
     <div class="confirm" role="alertdialog" aria-modal="true" aria-labelledby="exit-title">
       <div class="confirm-head">
         <span class="confirm-head-ico" aria-hidden="true">
@@ -576,7 +576,7 @@
 
   <!-- ============ Re-attempt confirm (P4) ============ -->
   @if (retakeConfirmOpen()) {
-    <div class="ov-backdrop" (click)="closeRetakeConfirm()"></div>
+    <div class="ov-backdrop" aria-hidden="true" (click)="closeRetakeConfirm()"></div>
     @if (isMobile()) {
       <div class="retake-sheet" role="alertdialog" aria-modal="true" aria-labelledby="retake-title">
         <div class="retake-sheet-handle"><span></span></div>

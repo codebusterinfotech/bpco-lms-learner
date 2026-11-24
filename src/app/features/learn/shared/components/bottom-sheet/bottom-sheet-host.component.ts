@@ -15,7 +15,9 @@ import { BottomSheetService, TIER_VH } from './bottom-sheet.service';
   imports: [NgComponentOutlet],
   template: `
     @if (active(); as a) {
-      <div class="bs-backdrop" (click)="dismiss()">
+      <div class="bs-backdrop" role="presentation" (click)="dismiss()">
+        <!-- OP95: the click only stops at the panel so it does not reach the backdrop; it is not an action. -->
+        <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events -->
         <div
           #panel
           class="bs-panel"

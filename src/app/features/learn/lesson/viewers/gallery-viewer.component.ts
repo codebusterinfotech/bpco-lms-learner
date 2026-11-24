@@ -2,6 +2,7 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
 import type { GalleryImage, PositionSaveBody, ProgressPayload } from '../../models/learner.models';
 import { LinkRenewal, type RenewContent } from './link-renewal';
+import { KeyActivateDirective } from '../../../../shared/a11y/key-activate.directive';
 
 interface GalleryContent { images: GalleryImage[] }
 
@@ -18,12 +19,13 @@ function byPosition(images: GalleryImage[]): GalleryImage[] {
 @Component({
   selector: 'app-gallery-viewer',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [KeyActivateDirective],
   template: `
     <div class="gal" [class.gal--immersive]="immersive()" (contextmenu)="$event.preventDefault()">
       <div class="gal-main">
       <figure class="gal-figure" (touchstart)="onTouchStart($event)" (touchend)="onTouchEnd($event)">
         @if (current(); as img) {
-          <img [src]="img.thumbnail_large_url || img.storage_url" [alt]="img.caption || 'Gallery image ' + (index() + 1)" (click)="openZoom()" (error)="onImageError(img)" />
+          <img [src]="img.thumbnail_large_url || img.storage_url" [alt]="img.caption || 'Gallery image ' + (index() + 1)" role="button" tabindex="0" appKeyActivate (click)="openZoom()" (error)="onImageError(img)" />
           @if (img.caption) { <figcaption class="gal-cap"><span class="gal-cap__text">{{ img.caption }}</span></figcaption> }
         }
         <span class="gal-counter" aria-hidden="true">
@@ -68,6 +70,8 @@ function byPosition(images: GalleryImage[]): GalleryImage[] {
     </div>
 
     @if (zoomOpen()) {
+      <!-- OP95: a click on the dark area closes the zoom; Escape does the same (listener in the constructor). -->
+      <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events -->
       <div class="gal-lightbox" role="dialog" aria-modal="true" aria-label="Zoomed image" (click)="closeZoom()" (contextmenu)="$event.preventDefault()">
         <button type="button" class="gal-lightbox__close" (click)="closeZoom()" aria-label="Close">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
@@ -75,6 +79,9 @@ function byPosition(images: GalleryImage[]): GalleryImage[] {
         @if (current(); as img) {
           <img
             class="gal-lightbox__img"
+            role="button"
+            tabindex="0"
+            appKeyActivate
             [class.gal-lightbox__img--panning]="panning()"
             [src]="img.storage_url || img.thumbnail_large_url"
             [alt]="img.caption || 'Image ' + (index() + 1)"
@@ -88,7 +95,7 @@ function byPosition(images: GalleryImage[]): GalleryImage[] {
             (error)="onImageError(img)"
           />
         }
-        <div class="gal-lightbox__bar" (click)="$event.stopPropagation()">
+        <div class="gal-lightbox__bar" role="presentation" (click)="$event.stopPropagation()">
           <button type="button" (click)="setZoom(zoom() - 0.5)" [disabled]="zoom() <= 1" aria-label="Zoom out">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7" /><line x1="20.5" y1="20.5" x2="16" y2="16" /><line x1="8" y1="11" x2="14" y2="11" /></svg>
           </button>

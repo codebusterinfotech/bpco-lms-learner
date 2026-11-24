@@ -2,7 +2,7 @@
 import { lessonProgressText, requiredProgress } from '../shared/lesson-progress-text';
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MessageService } from 'primeng/api';
@@ -537,6 +537,13 @@ export class LessonComponent {
     this.infoTrigger = null;
     // Return focus to the ⓘ trigger after the sheet leaves the DOM (a11y).
     if (t) setTimeout(() => t.focus());
+  }
+
+  /** OP95: Escape does what tapping the backdrop does (drawer first, then the info sheet). */
+  @HostListener('document:keydown.escape')
+  protected onEscape(): void {
+    if (this.drawerOpen()) this.closeDrawer();
+    else if (this.infoOpen()) this.closeInfo();
   }
   /** Swipe-down-to-close on the sheet grip: close if dragged down > ~60px. */
   protected onInfoTouchStart(e: TouchEvent): void {

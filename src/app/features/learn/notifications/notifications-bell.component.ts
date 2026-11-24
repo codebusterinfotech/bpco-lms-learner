@@ -1,5 +1,5 @@
 // src/app/features/learn/notifications/notifications-bell.component.ts
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { LearnerApiClient } from '../data/learner-api.client';
@@ -33,7 +33,7 @@ import { RelativeTimePipe } from '../shared/pipes/relative-time.pipe';
       </button>
 
       @if (open()) {
-        <div class="nb-backdrop" (click)="close()"></div>
+        <div class="nb-backdrop" aria-hidden="true" (click)="close()"></div>
         <div class="nb-panel" role="dialog" aria-label="Notifications">
           <div class="nb-head">
             <span class="nb-title">Notifications</span>
@@ -71,7 +71,7 @@ import { RelativeTimePipe } from '../shared/pipes/relative-time.pipe';
       }
 
       @if (selected(); as n) {
-        <div class="nb-modal-backdrop" (click)="closeDetail()"></div>
+        <div class="nb-modal-backdrop" aria-hidden="true" (click)="closeDetail()"></div>
         <div class="nb-modal" role="dialog" aria-modal="true" aria-label="Notification detail">
           <div class="nb-modal-head">
             <span class="nb-modal-ico" [class]="'accent-' + accent(n)">{{ glyph(n) }}</span>
@@ -156,6 +156,13 @@ export class NotificationsBellComponent {
 
   protected closeDetail(): void {
     this.selected.set(null);
+  }
+
+  /** OP95: Escape does what tapping the backdrop does (the detail modal first, then the list). */
+  @HostListener('document:keydown.escape')
+  protected onEscape(): void {
+    if (this.selected()) this.closeDetail();
+    else if (this.open()) this.close();
   }
 
   /** Detail-modal primary CTA: navigate to the notification's target, then close. */

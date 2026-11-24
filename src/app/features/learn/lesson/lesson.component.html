@@ -303,7 +303,7 @@
 
   <!-- ================= Overlays (mobile) ================= -->
   @if (drawerOpen()) {
-    <div class="ov-backdrop" (click)="closeDrawer()"></div>
+    <div class="ov-backdrop" aria-hidden="true" (click)="closeDrawer()"></div>
     <div class="ov-drawer" role="dialog" aria-label="Course curriculum">
       <div class="ov-drawer-grip"></div>
       <div class="ov-drawer-head">
@@ -328,7 +328,7 @@
   }
 
   @if (infoOpen()) {
-    <div class="ov-backdrop" (click)="closeInfo()"></div>
+    <div class="ov-backdrop" aria-hidden="true" (click)="closeInfo()"></div>
     <div class="ov-sheet" role="dialog" aria-label="Lesson details">
       <div class="ov-sheet-grip" (touchstart)="onInfoTouchStart($event)" (touchend)="onInfoTouchEnd($event)"></div>
       <div class="ov-sheet-head">

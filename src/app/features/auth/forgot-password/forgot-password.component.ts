@@ -1,5 +1,5 @@
 // src/app/features/auth/forgot-password/forgot-password.component.ts
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, afterNextRender, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   FormBuilder,
@@ -11,6 +11,13 @@ import { MessageService } from 'primeng/api';
 import { AuthService } from '../../../core/auth/auth.service';
 import { TenantContextService } from '../../../core/tenant/tenant-context.service';
 import { apiError } from '../../../core/api/api-error';
+
+/**
+ * OP95: the email field used the `autofocus` attribute, which the browser honours only once per
+ * page load (opened directly or from the sign-in link: focused; back then forward: not focused).
+ * The same rule is kept here in code, so the screen behaves exactly as before.
+ */
+let emailFocusUsed = false;
 
 /**
  * Forgot-password screen (Flow 7 / api-spec.md §12). Works on BOTH origins:
@@ -99,7 +106,7 @@ import { apiError } from '../../../core/api/api-error';
                 inputmode="email"
                 [attr.aria-invalid]="showEmailError()"
                 [attr.aria-describedby]="showEmailError() ? 'email-error' : null"
-                autofocus
+                #emailInput
               />
             </div>
             @if (showEmailError()) {
@@ -201,7 +208,16 @@ export class ForgotPasswordComponent {
     email: ['', [Validators.required, Validators.email]],
   });
 
+  private readonly emailInput = viewChild<ElementRef<HTMLInputElement>>('emailInput');
+
   constructor() {
+    afterNextRender(() => {
+      if (emailFocusUsed) return;
+      emailFocusUsed = true;
+      const active = document.activeElement;
+      if (!active || active === document.body) this.emailInput()?.nativeElement.focus();
+    });
+
     // Clear the stale server-side field error as soon as the user edits the
     // email, so a corrected value drops the red error/aria-invalid state
     // immediately instead of lingering until the next submit.

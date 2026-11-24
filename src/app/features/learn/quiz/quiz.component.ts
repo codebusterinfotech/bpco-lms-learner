@@ -2,7 +2,7 @@
 import { reviewRows } from './quiz-review';
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MessageService } from 'primeng/api';
@@ -487,6 +487,15 @@ export class QuizComponent {
   }
   protected closeRetakeConfirm(): void {
     this.retakeConfirmOpen.set(false);
+  }
+
+  /** OP95: Escape does what tapping the backdrop does, on whichever overlay is open (top one first). */
+  @HostListener('document:keydown.escape')
+  protected onEscape(): void {
+    if (this.retakeConfirmOpen()) this.closeRetakeConfirm();
+    else if (this.exitConfirmOpen()) this.cancelExit();
+    else if (this.confirmOpen()) this.closeConfirm();
+    else if (this.navigatorOpen()) this.navigatorOpen.set(false);
   }
   protected async confirmRetake(): Promise<void> {
     this.retakeConfirmOpen.set(false);

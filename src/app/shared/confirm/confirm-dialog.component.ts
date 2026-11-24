@@ -13,7 +13,9 @@ import { ConfirmService } from './confirm.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (req(); as r) {
-      <div class="cd-backdrop" (click)="cancel()">
+      <div class="cd-backdrop" role="presentation" (click)="cancel()">
+        <!-- OP95: the click only stops at the box so it does not reach the backdrop; it is not an action. -->
+        <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events -->
         <div
           class="cd-modal"
           role="alertdialog"

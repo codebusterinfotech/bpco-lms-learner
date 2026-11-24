@@ -1,6 +1,6 @@
 // src/app/layout/app-shell/app-shell.component.ts
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -149,7 +149,7 @@ interface NavItem {
               </button>
 
               @if (menuOpen()) {
-                <div class="menu-backdrop" (click)="closeMenu()"></div>
+                <div class="menu-backdrop" aria-hidden="true" (click)="closeMenu()"></div>
                 <div class="menu" role="menu">
                   <div class="menu-head">
                     <div class="menu-name">{{ user()?.name }}</div>
@@ -365,6 +365,12 @@ export class AppShellComponent {
   }
   protected closeMenu(): void {
     this.menuOpen.set(false);
+  }
+
+  /** OP95: Escape closes the account menu, as tapping outside it does. */
+  @HostListener('document:keydown.escape')
+  protected onEscape(): void {
+    if (this.menuOpen()) this.closeMenu();
   }
 
   protected async onLogout(): Promise<void> {

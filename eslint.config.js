@@ -42,12 +42,13 @@ module.exports = defineConfig([
       angular.configs.templateRecommended,
       angular.configs.templateAccessibility,
     ],
-    // OP95: keyboard and label findings stay visible as warnings until the accessibility batch (before the DEV round).
+    // OP95 (done 2026-11-24): keyboard and label rules are errors, so new screens cannot bring the problems back.
+    // appKeyActivate (shared/a11y/key-activate.directive.ts) adds Enter and Space to clickable elements that are not buttons.
     rules: {
-      "@angular-eslint/template/click-events-have-key-events": "warn",
-      "@angular-eslint/template/interactive-supports-focus": "warn",
-      "@angular-eslint/template/label-has-associated-control": "warn",
-      "@angular-eslint/template/no-autofocus": "warn",
+      "@angular-eslint/template/click-events-have-key-events": ["error", { ignoreWithDirectives: ["appKeyActivate"] }],
+      "@angular-eslint/template/interactive-supports-focus": "error",
+      "@angular-eslint/template/label-has-associated-control": "error",
+      "@angular-eslint/template/no-autofocus": "error",
       // x != null means "not null and not undefined"; every other comparison must be strict.
       "@angular-eslint/template/eqeqeq": ["error", { allowNullOrUndefined: true }],
     },
