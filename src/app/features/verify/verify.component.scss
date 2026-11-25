@@ -19,6 +19,7 @@
 .public-topbar {
   padding: 18px 32px; border-bottom: 1px solid #f5f5f4; background: #fff;
   display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; /* OP118: the link never touches the wordmark */
 }
 .brand { display: flex; align-items: center; gap: 10px; }
 /* ElevityHub logo + wordmark, same as the sign-in pages (user 2026-10-29; was an orange dot + the old lowercase name). */
@@ -28,6 +29,9 @@
 /* Help link: blue like website links, info icon, underline on hover (user 2026-10-29: looked like plain text). */
 .about-link { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: #2563eb; text-decoration: none; border-radius: 4px; }
 .about-link svg { width: 15px; height: 15px; flex-shrink: 0; }
+/* OP118 (user 2026-11-25, option a): short label on phones so the top bar stays one line. */
+.about-link { white-space: nowrap; }
+.about-short { display: none; }
 .about-link:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
 .about-link:hover { color: #1e40af; text-decoration: underline; }
 
@@ -74,6 +78,8 @@
 .page-foot a:hover { color: #1c1917; }
 
 @media (max-width: 640px) {
+  .about-full { display: none; }
+  .about-short { display: inline; }
   .verify-card { padding: 28px 20px; }
   .detail-grid { grid-template-columns: 1fr; gap: 18px; }
   .cert-id-plate .id { font-size: 15px; }

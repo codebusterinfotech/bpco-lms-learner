@@ -61,3 +61,15 @@ test('public verify page: help link is blue with an info icon', async ({ page })
   await expect(about).toHaveCSS('color', BLUE);
   await expect(about.locator('svg')).toBeVisible();
 });
+
+test('OP118 public verify page on a phone: short help link on one line, clear of the name', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto(`${CENTRAL}/verify/CERT-TEST-2026-000001`);
+  const about = page.getByRole('link', { name: 'About verification', exact: true });
+  await expect(about).toHaveAttribute('href', 'https://elevityhub.com/certificate-verification');
+  const link = (await about.boundingBox())!;
+  const name = (await page.locator('.public-topbar .wordmark').boundingBox())!;
+  expect(link.height).toBeLessThan(26); // one line
+  expect(link.x).toBeGreaterThanOrEqual(name.x + name.width + 12); // gap after "ElevityHub"
+  expect(link.x + link.width).toBeLessThanOrEqual(360);
+});
