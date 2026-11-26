@@ -24,7 +24,12 @@ export type LockReason =
   | 'prev_lesson_incomplete'
   | 'prev_module_incomplete'
   | 'unlocks_on_date'
-  | 'prev_lesson_and_date';
+  | 'prev_lesson_and_date'
+  /** SEC69: the enrolment is cancelled or expired and the course's "After access ends" setting does not open this lesson. */
+  | 'access_ended';
+
+/** SEC69: what a cancelled or expired enrolment can still open (course setting "After access ends"). */
+export type ClosedAccess = 'completed_only' | 'all' | 'none';
 
 export type LessonStatus = 'not_started' | 'in_progress' | 'completed';
 export type EnrolmentStatus = 'active' | 'completed' | 'expired' | 'cancelled';
@@ -227,6 +232,8 @@ export interface CourseDetailResponse {
     completion_rule: CompletionRule;
     certificate_trigger: CertificateTrigger;
     validity_period_days: number | null;
+    /** SEC69: what this course keeps open after access ends (absent on old answers = completed_only). */
+    closed_access?: ClosedAccess;
     /** Optional — present on the live backend / my-courses; drives the category eyebrow. */
     category?: { id: string; name: string };
   };

@@ -22,7 +22,7 @@
 
   <ng-template #stage>
     @if (isLocked()) {
-      <app-locked-viewer [data]="lessonData()!" [enrolmentId]="enrolmentId()" />
+      <app-locked-viewer [data]="lessonData()!" [enrolmentId]="enrolmentId()" [closedAccess]="course()?.course?.closed_access ?? 'completed_only'" />
     } @else {
       @switch (contentType()) {
         @case ('video') {
@@ -236,7 +236,8 @@
                     @if (u.locked) {
                       <span class="ls-up-hint">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
-                        Unlocks after you complete this lesson
+                        <!-- SEC69: closed because access ended, not because this lesson is unfinished. -->
+                        {{ accessEnded() ? 'Access ended' : 'Unlocks after you complete this lesson' }}
                       </span>
                     }
                   </span>
@@ -364,7 +365,8 @@
               @if (u.locked) {
                 <span class="ls-up-hint">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
-                  Unlocks after this lesson
+                  <!-- SEC69: same as the desktop Up next card. -->
+                  {{ accessEnded() ? 'Access ended' : 'Unlocks after this lesson' }}
                 </span>
               }
             </span>

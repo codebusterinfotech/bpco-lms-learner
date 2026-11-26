@@ -56,7 +56,7 @@
             <span class="sb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg></span>
             <div class="sb-txt">
               <span class="sb-title">Access ended</span>
-              <span class="sb-sub">Your access to this course has {{ status() === 'expired' ? 'expired' : 'been cancelled' }}. Completed lessons stay available to review, but progress is now read-only.</span>
+              <span class="sb-sub">Your access to this course has {{ status() === 'expired' ? 'expired' : 'been cancelled' }}. {{ endedNote() }}</span>
             </div>
             <a class="sb-back" routerLink="/courses">My Courses ›</a>
           </div>
@@ -125,7 +125,8 @@
                 </div>
                 @if (m.description) { <p class="ov-desc">{{ m.description }}</p> }
                 @if (moduleLocked(m)) {
-                  <span class="ov-locked">Unlocks after Module {{ m.position - 1 }}</span>
+                  <!-- SEC69: locked because access ended, not because of an earlier module. -->
+                  <span class="ov-locked">{{ accessEnded() ? 'Access ended' : 'Unlocks after Module ' + (m.position - 1) }}</span>
                 } @else {
                   <div class="ov-bar"><span [class.is-done]="m.status === 'completed'" [style.width.%]="m.total_required_lessons ? (m.lessons_completed / m.total_required_lessons) * 100 : 0"></span></div>
                   <span class="ov-count">{{ moduleProgressText(m) }}@if (m.status === 'in_progress') { · in progress }</span>

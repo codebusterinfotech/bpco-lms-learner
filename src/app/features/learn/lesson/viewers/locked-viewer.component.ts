@@ -1,7 +1,7 @@
 // src/app/features/learn/lesson/viewers/locked-viewer.component.ts
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { LessonFetchResponse, LessonLockedResponse } from '../../models/learner.models';
+import type { ClosedAccess, LessonFetchResponse, LessonLockedResponse } from '../../models/learner.models';
 import { ContentPillComponent } from '../../shared/components/content-pill.component';
 import * as dates from '../../../../shared/format/dates';
 
@@ -28,6 +28,8 @@ import * as dates from '../../../../shared/format/dates';
           </div>
           @if (drip()) {
             <h2 class="lock-title">Unlocks on {{ unlockDate(l) }}</h2>
+          } @else if (ended()) {
+            <h2 class="lock-title">Access ended</h2>
           } @else {
             <h2 class="lock-title">This lesson is locked</h2>
           }
@@ -68,7 +70,9 @@ import * as dates from '../../../../shared/format/dates';
           }
         </div>
 
-        @if (nextPrereqId(); as pid) {
+        @if (ended()) {
+          <a class="lock-cta" routerLink="/courses">My Courses ›</a>
+        } @else if (nextPrereqId(); as pid) {
           <a class="lock-cta" [routerLink]="['/courses', enrolmentId(), 'lessons', pid]">Go to next prerequisite ›</a>
         }
         <a class="lock-secondary" [routerLink]="['/courses', enrolmentId()]">Back to course</a>
@@ -107,11 +111,16 @@ import * as dates from '../../../../shared/format/dates';
 export class LockedViewerComponent {
   readonly data = input.required<LessonFetchResponse>();
   readonly enrolmentId = input.required<string>();
+  /** SEC69: the course's "After access ends" setting, for the access-ended wording. */
+  readonly closedAccess = input<ClosedAccess>('completed_only');
 
   protected readonly locked = computed<LessonLockedResponse | null>(() => {
     const d = this.data();
     return d.locked ? d : null;
   });
+
+  /** SEC69: the enrolment is cancelled or expired and this lesson stays closed. */
+  protected readonly ended = computed(() => this.locked()?.lock_reason === 'access_ended');
 
   protected readonly nextPrereqId = computed(() => {
     const l = this.locked();
@@ -151,6 +160,10 @@ export class LockedViewerComponent {
         return l.unlock_at
           ? `Unlocks on ${dates.formatDate(l.unlock_at)} once you've completed the previous lesson.`
           : 'Complete the previous lesson and wait for the unlock date.';
+      case 'access_ended': // SEC69, wording agreed 2026-11-26
+        return this.closedAccess() === 'none'
+          ? "This course's lessons can no longer be opened."
+          : 'Only lessons you completed can still be opened.';
       default:
         return 'This lesson is not yet available.';
     }

@@ -140,6 +140,18 @@ export class CourseShellComponent {
     return s === 'cancelled' || s === 'expired';
   });
 
+  /** SEC69: the banner's second sentence follows the course's "After access ends" setting (wording agreed 2026-11-26). */
+  protected readonly endedNote = computed(() => {
+    switch (this.course()?.closed_access ?? 'completed_only') {
+      case 'all':
+        return 'All lessons stay available to review, but progress is now read-only.';
+      case 'none':
+        return 'Its lessons can no longer be opened.';
+      default:
+        return 'Completed lessons stay available to review, but progress is now read-only.';
+    }
+  });
+
   /** ITEM #8: review CTA target — the first non-locked lesson (fallback: overview). */
   protected readonly reviewLink = computed<string[]>(() => {
     for (const m of this.modules()) {

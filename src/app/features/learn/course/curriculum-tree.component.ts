@@ -246,6 +246,8 @@ export class CurriculumTreeComponent {
       case 'unlocks_on_date':
       case 'prev_lesson_and_date':
         return l.unlock_at ? `Unlocks ${dates.formatDate(l.unlock_at)}` /* LF44 */ : 'Locked';
+      case 'access_ended':
+        return 'Access ended'; // SEC69
       default:
         return 'Locked';
     }
