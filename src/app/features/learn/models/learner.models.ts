@@ -312,6 +312,14 @@ export interface QuizMeta {
   allow_retake_after_pass?: boolean;
   /** OP160: during a cooldown, when the learner can start the next attempt; null otherwise. */
   retry_at?: string | null;
+  // OP160: every setting the Rules and guidelines box describes.
+  show_correct_answers?: 'always' | 'only_after_pass' | 'never';
+  show_explanations?: boolean;
+  randomise_question_order?: boolean;
+  randomise_option_order?: boolean;
+  question_count?: number;
+  total_points?: number;
+  has_partial_credit?: boolean;
 }
 
 // Discriminated union on lesson.content_type (each key present ⇒ that type).

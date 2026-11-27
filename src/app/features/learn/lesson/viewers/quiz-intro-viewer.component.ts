@@ -548,38 +548,66 @@ export class QuizIntroViewerComponent {
     return m > 0 ? `${m}m ${s}s` : `${s}s`;
   }
 
-  /** Attempt rules summarised from the live QuizMeta fields (no invented rules). */
+  /**
+   * OP160: one line per quiz setting, built only from the real values, so whatever the admin sets,
+   * the learner reads it before starting (user 2026-11-27). No invented rules.
+   */
   protected readonly rules = computed<string[]>(() => {
     const q = this.content();
     const lines: string[] = [];
+    const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-    lines.push(`You need ${q.pass_mark_percent}% to pass.`);
+    // Size and pass mark.
+    const size = q.question_count != null && q.total_points != null
+      ? `${plural(q.question_count, 'question')}, ${plural(q.total_points, 'point')}. `
+      : '';
+    lines.push(`${size}You need ${q.pass_mark_percent}% to pass.`);
 
+    // Attempts.
     lines.push(
       q.max_attempts == null
-        ? 'Unlimited attempts — your best score counts.'
+        ? 'Unlimited attempts. Your best score counts.'
         : q.max_attempts === 1
-          ? 'You have 1 attempt — make it count.'
-          : `You have ${q.max_attempts} attempts — your best score counts.`,
+          ? 'You have 1 attempt, so make it count.'
+          : `You have ${q.max_attempts} attempts. Your best score counts.`,
     );
 
+    // After passing.
+    lines.push(q.allow_retake_after_pass
+      ? 'Once you pass, you can retake the quiz to improve your score.'
+      : 'Once you pass, the quiz is complete.');
+
+    // Wait between attempts.
+    if (q.cooldown_hours) lines.push(`Wait ${plural(q.cooldown_hours, 'hour')} between attempts.`);
+
+    // Time limit.
     if (q.time_limit_minutes) {
-      lines.push(`The ${q.time_limit_minutes}-minute timer runs continuously once you start and can't be paused.`);
+      lines.push(`${q.time_limit_minutes}-minute timer. It keeps running if you leave the page, and at 0:00 your answers are submitted as they are.`);
     }
 
-    lines.push('You can change your answers and move back to earlier questions during an attempt.');
-    lines.push("Once you submit, that attempt is locked and can't be changed.");
+    // Questions per screen.
+    lines.push(q.questions_per_screen === 'all'
+      ? 'All questions are on one page, with one Submit.'
+      : 'One question at a time. You can go back and change your answers before you submit.');
 
-    if (q.time_limit_minutes) {
-      lines.push('If the timer runs out, your answers are submitted automatically with whatever you have selected.');
-    }
+    // Shuffling.
+    if (q.randomise_question_order && q.randomise_option_order) lines.push('Questions and answer options are shuffled on each attempt.');
+    else if (q.randomise_question_order) lines.push('Questions are shuffled on each attempt.');
+    else if (q.randomise_option_order) lines.push('Answer options are shuffled on each attempt.');
 
-    lines.push('Your answers autosave as you go.');
+    // Part marks.
+    if (q.has_partial_credit) lines.push('Some questions give part marks for partly right answers.');
 
-    if (q.cooldown_hours) {
-      lines.push(`You must wait ${q.cooldown_hours} hour${q.cooldown_hours === 1 ? '' : 's'} between attempts before retrying.`);
-    }
+    // Correct answers and explanations.
+    const show = q.show_correct_answers ?? 'always';
+    lines.push(show === 'always'
+      ? 'After you submit, you will see the correct answers.'
+      : show === 'only_after_pass'
+        ? 'You will see the correct answers once you pass.'
+        : 'Correct answers are not shown.');
+    if (q.show_explanations && show !== 'never') lines.push('Explanations are shown with the correct answers.');
 
+    lines.push('Your answers save as you go. Once you submit, the attempt is locked.');
     return lines;
   });
 }
