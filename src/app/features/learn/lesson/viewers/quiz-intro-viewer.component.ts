@@ -140,7 +140,7 @@ type IntroState = 'fresh' | 'retry' | 'locked' | 'passed';
               </span>
               <div>
                 <div class="qi-locked-title">No further attempts available</div>
-                <div class="qi-locked-desc">Speak to your admin if you need this assessment re-opened. They can grant an additional attempt from the learner enrolment detail.</div>
+                <div class="qi-locked-desc">Speak to your admin if you need this assessment re-opened. They can give you one more attempt.</div>
               </div>
             </div>
           }

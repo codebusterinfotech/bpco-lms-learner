@@ -230,7 +230,7 @@
               <span class="qr-side-eyebrow">All attempts used</span>
               <p class="qr-side-strong">No further attempts</p>
               <p class="qr-side-body">
-                Your best score of {{ bestScorePercent() ?? r.attempt.score_percent }}% is below the {{ r.attempt.pass_mark_percent }}% passing threshold. Speak to your admin if you need this assessment re-opened — they can grant an additional attempt.
+                Your best score of {{ bestScorePercent() ?? r.attempt.score_percent }}% is below the {{ r.attempt.pass_mark_percent }}% passing threshold. Speak to your admin if you need this assessment re-opened. They can give you one more attempt.
               </p>
               <a class="qr-secondary" [routerLink]="['/courses', enrolmentId()]">Back to course</a>
             </div>
