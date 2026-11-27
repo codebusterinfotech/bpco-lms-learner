@@ -63,6 +63,30 @@ describe('Quiz result after a pass (OP160 step 5)', () => {
     expect(await text()).toContain('All attempts used');
   });
 
+  it('R-04 OP160 step 6 failed during a cooldown: "Available from" the time, never "All attempts used"', async () => {
+    const { cmp, text } = await render(started, { can_retry: false, reason: 'cooldown_active', attempts_remaining: null });
+    // This learner failed: make the submit reply say so, with the time the wait ends.
+    const api = TestBed.inject(LearnerApiClient) as unknown as { submitAttempt: { mockResolvedValueOnce(v: unknown): void }; getAttemptHistory: { mockResolvedValue(v: unknown): void } };
+    api.getAttemptHistory.mockResolvedValue({ data: [], summary: { best_score_percent: 0 } });
+    api.submitAttempt.mockResolvedValueOnce({
+      attempt: { id: 'a1', status: 'submitted', started_at: '2026-11-27T10:00:00Z', submitted_at: '2026-11-27T10:05:00Z', score_percent: 0, passed: false, earned_points: 0, total_points: 1, pass_mark_percent: 70, time_spent_seconds: 60 },
+      results: [{ question_id: 'q1', question_text: 'Question 1', question_type: 'single_choice', options: [], selected_option_ids: [], points_earned: 0, points_possible: 1 }],
+      quiz_completion: { lesson_completed: false, course_completed: false, next_lesson_id: null },
+      retry_info: { can_retry: false, reason: 'cooldown_active', retry_at: '2026-11-27T16:15:00Z', attempts_remaining: null },
+    });
+    await cmp.submit();
+    const t = await text();
+    expect(t).toContain('Available from');
+    expect(t).not.toContain('All attempts used');
+  });
+
+  it('R-05 OP160 step 6 opening the quiz during a cooldown: when they can try again, and back to the lesson', async () => {
+    const refused = () => Promise.reject(new HttpErrorResponse({ status: 409, error: { code: 'cooldown_active', details: { retry_at: '2026-11-27T16:15:00Z' } } }));
+    const { toast, nav } = await render(refused, { can_retry: false, reason: 'cooldown_active', attempts_remaining: null });
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ summary: expect.stringMatching(/^You can try again from 27 Nov/) }));
+    expect(nav).toHaveBeenCalledWith(['/courses', 'e1', 'lessons', 'l1']);
+  });
+
   it('R-03 opening a passed quiz that offers no retakes: a plain message and back to the lesson', async () => {
     const refused = () => Promise.reject(new HttpErrorResponse({ status: 409, error: { code: 'already_passed' } }));
     const { toast, nav } = await render(refused, { can_retry: false, reason: 'passed', attempts_remaining: null });

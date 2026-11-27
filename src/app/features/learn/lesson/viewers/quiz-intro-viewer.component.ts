@@ -1,5 +1,5 @@
 // src/app/features/learn/lesson/viewers/quiz-intro-viewer.component.ts
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LearnerApiClient } from '../../data/learner-api.client';
 import type {
@@ -165,10 +165,18 @@ type IntroState = 'fresh' | 'retry' | 'locked' | 'passed';
                 </a>
               }
               @case ('retry') {
-                <a class="qi-start" [routerLink]="quizLink()">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" /></svg>
-                  Retake quiz
-                </a>
+                @if (waitLabel(); as at) {
+                  <!-- OP160 (user 4a): during a cooldown the retake waits, and says until when. -->
+                  <span class="qi-locked-cta" aria-disabled="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
+                    Retake available from {{ at }}
+                  </span>
+                } @else {
+                  <a class="qi-start" [routerLink]="quizLink()">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" /></svg>
+                    Retake quiz
+                  </a>
+                }
               }
               @case ('locked') {
                 <span class="qi-locked-cta" aria-disabled="true">
@@ -185,7 +193,12 @@ type IntroState = 'fresh' | 'retry' | 'locked' | 'passed';
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg>
                   Back to my courses
                 </a>
-                @if (canRetake()) {
+                @if (canRetake() && waitLabel(); as at) {
+                  <span class="qi-locked-cta" aria-disabled="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
+                    Retake available from {{ at }}
+                  </span>
+                } @else if (canRetake()) {
                   <a class="qi-start qi-start--secondary" [routerLink]="quizLink()">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" /></svg>
                     Retake to improve score
@@ -319,7 +332,17 @@ export class QuizIntroViewerComponent {
   private readonly historyItems = signal<AttemptHistoryItem[]>([]);
   private readonly summary = signal<AttemptHistorySummary | null>(null);
 
+  /** OP160 (user 4a): the clock for the cooldown; the Retake button returns by itself when it ends. */
+  private readonly now = signal(Date.now());
+  /** "27 Nov, 9:45 pm" while a cooldown runs, else null. */
+  protected readonly waitLabel = computed<string | null>(() => {
+    const at = this.content().retry_at;
+    return at && new Date(at).getTime() > this.now() ? dates.formatDayMonthTime(at) : null;
+  });
+
   constructor() {
+    const tick = setInterval(() => this.now.set(Date.now()), 30_000);
+    inject(DestroyRef).onDestroy(() => clearInterval(tick));
     // Fetch history whenever the quiz id changes; degrade silently to the
     // QuizMeta-only view on empty/error so every state still renders structurally.
     effect(() => {
@@ -470,7 +493,8 @@ export class QuizIntroViewerComponent {
           last && last.score_percent != null
             ? `Attempt ${last.attempt_number} scored ${last.score_percent}% on ${this.formatDate(last.submitted_at)} and did not pass.`
             : `Attempt ${q.attempts_used} did not pass.`;
-        return `${head} ${remPart} Best score counts.`;
+        const wait = this.waitLabel() ? ` You can try again from ${this.waitLabel()}.` : '';
+        return `${head} ${remPart} Best score counts.${wait}`;
       }
       case 'locked': {
         const best = this.bestScore();
@@ -500,6 +524,7 @@ export class QuizIntroViewerComponent {
         // Passing auto-completes the lesson (completion_method 'quiz_pass'); confirm
         // it when the backend has recorded completion.
         const done = this.completed() ? ' This lesson is complete.' : '';
+        if (tail && this.canRetake() && this.waitLabel()) return `${head} ${tail} You can retake from ${this.waitLabel()}.${done}`;
         return `${head}${tail ? ' ' + tail : ''}${done}`;
       }
     }

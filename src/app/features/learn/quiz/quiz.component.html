@@ -169,6 +169,14 @@
                   Retake quiz
                 </button>
               </div>
+            } @else if (r.retry_info.reason === 'cooldown_active') {
+              <!-- OP160 (user 4a): passed, retakes allowed, waiting for the cooldown -->
+              <div class="qr-side-card">
+                <span class="qr-side-eyebrow">Retake to improve</span>
+                <p class="qr-side-strong">Available from {{ retryAtLabel() }}</p>
+                <p class="qr-side-body">Your best score across attempts is what counts. You can retake after the wait.</p>
+                <button type="button" class="qr-retake-btn" disabled>Retake quiz</button>
+              </div>
             } @else if (r.retry_info.reason === 'max_attempts_reached') {
               <!-- L12b: passed, every attempt used -->
               <div class="qr-side-card qr-side-card--final">
@@ -208,17 +216,21 @@
               <span class="qr-side-eyebrow">Best score counts</span>
               <p class="qr-side-body">Your best score across all attempts is what gets recorded.</p>
             </div>
+          } @else if (r.retry_info.reason === 'cooldown_active') {
+            <!-- OP160 (user 4a): failed, attempts left, waiting for the cooldown -->
+            <div class="qr-side-card">
+              <span class="qr-side-eyebrow">Take another attempt</span>
+              <p class="qr-side-strong">Available from {{ retryAtLabel() }}</p>
+              <p class="qr-side-body">You need {{ r.attempt.pass_mark_percent }}% to pass. Review the questions above, then try again after the wait.</p>
+              <button type="button" class="qr-primary" disabled>Retake quiz</button>
+            </div>
           } @else {
             <!-- L12d: failed, locked -->
             <div class="qr-side-card qr-side-card--final">
               <span class="qr-side-eyebrow">All attempts used</span>
               <p class="qr-side-strong">No further attempts</p>
               <p class="qr-side-body">
-                @if (r.retry_info.reason === 'cooldown_active') {
-                  A cooldown is active before you can retry.
-                } @else {
-                  Your best score of {{ bestScorePercent() ?? r.attempt.score_percent }}% is below the {{ r.attempt.pass_mark_percent }}% passing threshold. Speak to your admin if you need this assessment re-opened — they can grant an additional attempt.
-                }
+                Your best score of {{ bestScorePercent() ?? r.attempt.score_percent }}% is below the {{ r.attempt.pass_mark_percent }}% passing threshold. Speak to your admin if you need this assessment re-opened — they can grant an additional attempt.
               </p>
               <a class="qr-secondary" [routerLink]="['/courses', enrolmentId()]">Back to course</a>
             </div>

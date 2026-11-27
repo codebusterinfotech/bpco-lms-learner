@@ -110,6 +110,8 @@
 .qr-secondary { display: block; text-align: center; margin-top: 6px; color: var(--brand, #ea580c); font-weight: 600; }
 /* Outline retake (L12a passed-retake) */
 .qr-retake-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 11px; background: transparent; color: var(--brand, #ea580c); font-weight: 700; border: 1.5px solid var(--brand, #ea580c); border-radius: 10px; cursor: pointer; svg { width: 15px; height: 15px; } &:hover { background: var(--brand-bg, #fff1da); } }
+/* OP160 step 6: a retake waiting for the cooldown is greyed, like the intro's waiting button. */
+.qr-primary:disabled, .qr-retake-btn:disabled { background: var(--surface-alt, #f1f5f9); color: var(--text-soft, #94a3b8); border: 1px solid var(--border, #ece5d8); box-shadow: none; cursor: not-allowed; }
 /* Final / locked note (L12b, L12d) */
 .qr-side-card--final { background: #f1f5f9; border-color: #cbd5e1; }
 .qr-side-card--final .qr-side-eyebrow { color: #475569; }

@@ -22,6 +22,7 @@ import { ScoreRingComponent } from '../shared/components/score-ring.component';
 import { SkeletonComponent } from '../shared/components/skeleton.component';
 import { formatDurationMinutes } from '../tokens/content-types';
 import { MetaLinePipe } from '../shared/pipes/meta-line.pipe';
+import * as dates from '../../../shared/format/dates';
 
 type Phase = 'loading' | 'active' | 'submitting' | 'result' | 'error';
 
@@ -151,6 +152,11 @@ export class QuizComponent {
     () => this.bestScorePercent() ?? this.result()?.attempt.score_percent ?? null,
   );
   protected readonly retryAttemptsRemaining = computed(() => this.result()?.retry_info.attempts_remaining ?? null);
+  /** OP160 (user 4a): "27 Nov, 9:45 pm", when the next attempt can start after a cooldown. */
+  protected readonly retryAtLabel = computed(() => {
+    const at = this.result()?.retry_info.retry_at;
+    return at ? dates.formatDayMonthTime(at) : '';
+  });
 
   // ---- result stats ---------------------------------------------------------
   /**
@@ -308,6 +314,14 @@ export class QuizComponent {
         if (this.result()) this.phase.set('result');
         else void this.router.navigate(['/courses', this.enrolmentId(), 'lessons', this.lessonId()]);
         return;
+      case 'cooldown_active': {
+        // OP160 (user 4a): say when the next attempt can start, then back to the lesson intro.
+        const at = (e?.error?.details as { retry_at?: string } | undefined)?.retry_at;
+        const when = at ? dates.formatDayMonthTime(at) : '';
+        this.toast.add({ severity: 'info', summary: when ? `You can try again from ${when}.` : 'You can try again after the wait.', life: 6000 });
+        void this.router.navigate(['/courses', this.enrolmentId(), 'lessons', this.lessonId()]);
+        return;
+      }
       case 'already_passed':
         // OP160: the quiz does not offer retakes after a pass; the lesson intro shows the result.
         this.toast.add({ severity: 'info', summary: 'You have already passed this quiz.', life: 5000 });
