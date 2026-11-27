@@ -4,7 +4,7 @@ import { provideRouter } from '@angular/router';
 import { LearnerApiClient } from '../../data/learner-api.client';
 import { QuizIntroViewerComponent } from './quiz-intro-viewer.component';
 
-async function render(allow: boolean, opts: { passed?: boolean; retryAt?: string | null } = {}) {
+async function render(allow: boolean, opts: { passed?: boolean; retryAt?: string | null; max?: number | null } = {}) {
   const passed = opts.passed ?? true;
   const score = passed ? 100 : 20;
   const api = {
@@ -16,7 +16,7 @@ async function render(allow: boolean, opts: { passed?: boolean; retryAt?: string
   TestBed.configureTestingModule({ imports: [QuizIntroViewerComponent], providers: [provideRouter([]), { provide: LearnerApiClient, useValue: api }] });
   const fixture = TestBed.createComponent(QuizIntroViewerComponent);
   fixture.componentRef.setInput('content', {
-    id: 'z1', title: 'Quiz', instructions: null, pass_mark_percent: 70, max_attempts: null, cooldown_hours: null,
+    id: 'z1', title: 'Quiz', instructions: null, pass_mark_percent: 70, max_attempts: opts.max ?? null, cooldown_hours: null,
     time_limit_minutes: null, questions_per_screen: 'one', attempts_used: 1, last_attempt_passed: passed, allow_retake_after_pass: allow,
     retry_at: opts.retryAt ?? null,
   });
@@ -67,5 +67,11 @@ describe('Quiz intro after a pass (OP160 step 5)', () => {
     const text = await render(true, { retryAt: soon });
     expect(text).toContain('Retake available from');
     expect(text).not.toContain('Retake to improve score');
+  });
+
+  it('I-06 OP154 a quiz with one attempt, used and failed, says "Your only attempt is used" (not "All 1 attempts")', async () => {
+    const text = await render(false, { passed: false, max: 1 });
+    expect(text).toContain('Your only attempt is used.');
+    expect(text).not.toContain('All 1 attempts');
   });
 });

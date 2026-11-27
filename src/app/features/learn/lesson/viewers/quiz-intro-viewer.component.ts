@@ -499,9 +499,11 @@ export class QuizIntroViewerComponent {
       case 'locked': {
         const best = this.bestScore();
         const max = q.max_attempts ?? q.attempts_used;
+        // OP154: "All 1 attempts used" read wrong.
+        const used = max === 1 ? 'Your only attempt is used.' : `All ${max} attempts used.`;
         return best != null
-          ? `All ${max} attempts used. Your best score of ${best}% did not meet the ${q.pass_mark_percent}% passing threshold.`
-          : `All ${max} attempts used. You did not meet the ${q.pass_mark_percent}% passing threshold.`;
+          ? `${used} Your best score of ${best}% did not meet the ${q.pass_mark_percent}% passing threshold.`
+          : `${used} You did not meet the ${q.pass_mark_percent}% passing threshold.`;
       }
       case 'passed': {
         const best = this.bestAttempt();

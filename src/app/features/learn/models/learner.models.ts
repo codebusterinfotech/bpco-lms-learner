@@ -440,6 +440,9 @@ export interface AttemptCore {
   pass_mark_percent: number;
   time_limit_minutes: number | null;
   time_limit_expires_at: string | null;
+  /** OP154: the retake dialog says whether the order changes. */
+  randomise_question_order?: boolean;
+  randomise_option_order?: boolean;
 }
 
 export interface AttemptStartResponse {

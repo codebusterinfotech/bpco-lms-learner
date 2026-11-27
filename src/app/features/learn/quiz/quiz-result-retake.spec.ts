@@ -93,4 +93,23 @@ describe('Quiz result after a pass (OP160 step 5)', () => {
     expect(toast).toHaveBeenCalledWith(expect.objectContaining({ summary: 'You have already passed this quiz.' }));
     expect(nav).toHaveBeenCalledWith(['/courses', 'e1', 'lessons', 'l1']);
   });
+
+  it('R-05 OP154 the retake dialog promises the same questions (no "shared bank"), names the real order and the missing time limit', async () => {
+    const begin = (shuffle: boolean) => async () => {
+      const r = await started();
+      return { ...r, attempt: { ...r.attempt, time_limit_minutes: null, randomise_question_order: shuffle, randomise_option_order: false } };
+    };
+    for (const [shuffle, order] of [[false, 'They come in the same order.'], [true, 'The questions come in a new order.']] as const) {
+      const { cmp, text } = await render(begin(shuffle), { can_retry: true, reason: 'eligible', attempts_remaining: 2 });
+      await cmp.submit();
+      (cmp as unknown as { openRetakeConfirm(): void }).openRetakeConfirm();
+      const t = await text();
+      expect(t).toContain('same questions as last time');
+      expect(t).toContain(order);
+      expect(t).toContain('no time limit');
+      expect(t).not.toContain('shared bank');
+      expect(t).not.toContain('timer resets');
+      TestBed.resetTestingModule();
+    }
+  });
 });

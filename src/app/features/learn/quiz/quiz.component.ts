@@ -91,6 +91,23 @@ export class QuizComponent {
   );
 
   protected readonly total = computed(() => this.questions().length);
+
+  // OP154: "1 question", "2 questions".
+  protected questionsLabel(n: number): string {
+    return `${n} question${n === 1 ? '' : 's'}`;
+  }
+
+  /** OP154: what a retake changes in the order, from the quiz's shuffle settings (there is no question bank). */
+  protected orderNote(): string {
+    const a = this.attempt();
+    if (!a) return 'They may come in a new order.';
+    const q = !!a.randomise_question_order;
+    const o = !!a.randomise_option_order;
+    if (q && o) return 'The questions and their answer choices come in a new order.';
+    if (q) return 'The questions come in a new order.';
+    if (o) return 'The answer choices come in a new order.';
+    return 'They come in the same order.';
+  }
   protected readonly current = computed(() => this.questions()[this.currentIndex()] ?? null);
   /** LF14: the quiz's "Questions per screen" is "All": every question on one page with one Submit. */
   protected readonly allOnOne = signal(false);
