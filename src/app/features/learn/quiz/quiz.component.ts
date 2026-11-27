@@ -475,6 +475,8 @@ export class QuizComponent {
         void this.api.getCourse(this.enrolmentId()).then((c) => this.course.set(c)).catch(() => {});
       }
     } catch {
+      // OP152: never fail quietly. Answers are saved as they are picked, so trying again is safe.
+      this.toast.add({ severity: 'error', summary: "We couldn't submit your quiz. Your answers are saved. Please try again.", life: 6000 });
       this.phase.set(timedOut ? 'result' : 'active');
     }
   }
