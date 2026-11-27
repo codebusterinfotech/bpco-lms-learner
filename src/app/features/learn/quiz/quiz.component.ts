@@ -308,6 +308,11 @@ export class QuizComponent {
         if (this.result()) this.phase.set('result');
         else void this.router.navigate(['/courses', this.enrolmentId(), 'lessons', this.lessonId()]);
         return;
+      case 'already_passed':
+        // OP160: the quiz does not offer retakes after a pass; the lesson intro shows the result.
+        this.toast.add({ severity: 'info', summary: 'You have already passed this quiz.', life: 5000 });
+        void this.router.navigate(['/courses', this.enrolmentId(), 'lessons', this.lessonId()]);
+        return;
       case 'enrolment_not_active':
         this.toast.add({ severity: 'error', summary: 'This course is no longer active. Contact your admin.', life: 5000 });
         void this.router.navigate(['/courses']);

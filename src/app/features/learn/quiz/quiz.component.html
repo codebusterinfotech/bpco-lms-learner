@@ -169,12 +169,19 @@
                   Retake quiz
                 </button>
               </div>
-            } @else {
-              <!-- L12b: passed, final -->
+            } @else if (r.retry_info.reason === 'max_attempts_reached') {
+              <!-- L12b: passed, every attempt used -->
               <div class="qr-side-card qr-side-card--final">
                 <span class="qr-side-eyebrow">All attempts used</span>
                 <p class="qr-side-strong">Final score locked</p>
                 <p class="qr-side-body">You've used every attempt. Your best score of {{ bestScorePercent() ?? r.attempt.score_percent }}% has been recorded on your course completion.</p>
+              </div>
+            } @else if (r.retry_info.reason === 'passed') {
+              <!-- OP160: passed, and the quiz does not offer retakes after a pass -->
+              <div class="qr-side-card qr-side-card--final">
+                <span class="qr-side-eyebrow">Quiz complete</span>
+                <p class="qr-side-strong">Best score {{ bestScorePercent() ?? r.attempt.score_percent }}%</p>
+                <p class="qr-side-body">You've passed this quiz. It can't be taken again.</p>
               </div>
             }
           } @else if (alreadyPassed()) {

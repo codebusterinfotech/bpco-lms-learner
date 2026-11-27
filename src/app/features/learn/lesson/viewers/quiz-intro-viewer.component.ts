@@ -402,6 +402,8 @@ export class QuizIntroViewerComponent {
    * that still has attempts, so a passed learner with attempts left must see the CTA.
    */
   protected readonly canRetake = computed<boolean>(() => {
+    // OP160 (user 1a): only when the quiz allows retakes after passing.
+    if (!this.content().allow_retake_after_pass) return false;
     const rem = this.attemptsRemaining();
     return rem == null || rem > 0;
   });
@@ -438,6 +440,10 @@ export class QuizIntroViewerComponent {
         return { label: 'Attempts', value: q.max_attempts == null ? '∞' : String(q.max_attempts), locked: false };
       case 'locked':
         return { label: 'Attempts left', value: '0', locked: true };
+      case 'passed':
+        // OP160: no retakes after a pass, so "attempts left" would mislead; show what was used.
+        if (!q.allow_retake_after_pass) return { label: 'Attempts used', value: String(q.attempts_used), locked: false };
+        return { label: 'Attempts left', value: this.attemptsRemaining() == null ? '∞' : String(this.attemptsRemaining()), locked: false };
       default: {
         const rem = this.attemptsRemaining();
         return { label: 'Attempts left', value: rem == null ? '∞' : String(rem), locked: false };
@@ -483,8 +489,10 @@ export class QuizIntroViewerComponent {
             : score != null
               ? `You passed with ${score}%.`
               : 'You passed this assessment.';
-        const tail =
-          rem == null
+        // OP160: with retakes after passing off, a pass completes the quiz; no retake count to show.
+        const tail = !q.allow_retake_after_pass
+          ? ''
+          : rem == null
             ? 'Unlimited retakes remaining if you want to improve your best score.'
             : rem > 0
               ? `${rem} retake${rem === 1 ? '' : 's'} remaining if you want to improve your best score.`
@@ -492,7 +500,7 @@ export class QuizIntroViewerComponent {
         // Passing auto-completes the lesson (completion_method 'quiz_pass'); confirm
         // it when the backend has recorded completion.
         const done = this.completed() ? ' This lesson is complete.' : '';
-        return `${head} ${tail}${done}`;
+        return `${head}${tail ? ' ' + tail : ''}${done}`;
       }
     }
   });

@@ -308,6 +308,8 @@ export interface QuizMeta {
   questions_per_screen: number | string;
   attempts_used: number;
   last_attempt_passed: boolean | null; // null until the first attempt
+  /** OP160: after a pass, the learner may retake to improve their score (quiz setting, off by default). */
+  allow_retake_after_pass?: boolean;
 }
 
 // Discriminated union on lesson.content_type (each key present ⇒ that type).
