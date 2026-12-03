@@ -345,17 +345,27 @@ export class QuizComponent {
         void this.router.navigate(['/courses', this.enrolmentId(), 'lessons', this.lessonId()]);
         return;
       case 'enrolment_not_active':
-        this.toast.add({ severity: 'error', summary: 'This course is no longer active. Contact your admin.', life: 5000 });
-        void this.router.navigate(['/courses']);
-        return;
       case 'lesson_locked':
-        this.toast.add({ severity: 'error', summary: 'This lesson is locked.', life: 5000 });
-        // The lesson route refetches and renders the locked viewer.
-        void this.router.navigate(['/courses', this.enrolmentId(), 'lessons', this.lessonId()]);
+        this.leaveClosedQuiz(code);
         return;
       default:
         this.phase.set('error');
     }
+  }
+
+  /**
+   * The course is no longer active, or the lesson is locked: say so and leave the quiz. Used when
+   * a quiz starts and (OP179, user 2026-12-03 a) when it is submitted, so both say the same.
+   */
+  private leaveClosedQuiz(code: 'enrolment_not_active' | 'lesson_locked'): void {
+    if (code === 'enrolment_not_active') {
+      this.toast.add({ severity: 'error', summary: 'This course is no longer active. Contact your admin.', life: 5000 });
+      void this.router.navigate(['/courses']);
+      return;
+    }
+    this.toast.add({ severity: 'error', summary: 'This lesson is locked.', life: 5000 });
+    // The lesson route refetches and renders the locked viewer.
+    void this.router.navigate(['/courses', this.enrolmentId(), 'lessons', this.lessonId()]);
   }
 
   /** Rehydrate the runtime from an existing in-progress attempt (spec §4 Resume). */
@@ -510,7 +520,13 @@ export class QuizComponent {
       if (res.quiz_completion?.lesson_completed) {
         void this.api.getCourse(this.enrolmentId()).then((c) => this.course.set(c)).catch(() => {});
       }
-    } catch {
+    } catch (err) {
+      // OP179: the lesson locked or the course ended while the quiz was open; trying again cannot work.
+      const code = (err as HttpErrorResponse)?.error?.code as string | undefined;
+      if (code === 'enrolment_not_active' || code === 'lesson_locked') {
+        this.leaveClosedQuiz(code);
+        return;
+      }
       // OP152: never fail quietly. Answers are saved as they are picked, so trying again is safe.
       this.toast.add({ severity: 'error', summary: "We couldn't submit your quiz. Your answers are saved. Please try again.", life: 6000 });
       this.phase.set(timedOut ? 'result' : 'active');
