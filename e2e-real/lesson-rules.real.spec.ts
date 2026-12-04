@@ -147,14 +147,31 @@ test.describe('Lesson completion rules (SEC40)', () => {
     await expect.poll(() => l.status()).toBe('completed');
   });
 
-  test('text: the end of a short article is reached, then Mark complete works', async ({ page }) => {
+  // OP182 (DEC-222 answer 1a): the server needs real time to read an article (at least 5 s). A short
+  // article reaches its end at once, so the lesson completes by itself when that time is up, with no
+  // warning; a press of Mark complete before then says about how long is left.
+  test('text: a short article completes by itself once it could be read, with no warning', async ({ page }) => {
     const lesson = await lessonFor('text', async (id) =>
       ok(await admin.patch(`/api/v1/admin/lessons/${id}/text`, { data: { content_html: '<p>A short article.</p>' } })),
     );
     const l = await openLesson(page, lesson);
     await expect(markButton(page)).toBeEnabled();
+    expect(await l.status()).not.toBe('completed');
+    await expect.poll(() => l.status(), { timeout: 15_000 }).toBe('completed');
+    await expect(page.locator('.p-toast-message')).toHaveCount(0);
+  });
+
+  test('text: Mark complete pressed too early says about how long is left', async ({ page }) => {
+    const lesson = await lessonFor('text', async (id) =>
+      ok(await admin.patch(`/api/v1/admin/lessons/${id}/text`, { data: { content_html: `<p>${'word '.repeat(1000)}</p>` } })),
+    );
+    const l = await openLesson(page, lesson);
+    await page.locator('app-text-viewer').first().hover();
+    for (let i = 0; i < 10; i++) await page.mouse.wheel(0, 3000); // read down to the end
+    await expect(markButton(page)).toBeEnabled();
     await markButton(page).click();
-    await expect.poll(() => l.status()).toBe('completed');
+    await expect(page.locator('.p-toast-summary')).toHaveText(/Please keep reading\. About (1|2) minutes more\./);
+    expect(await l.status()).not.toBe('completed');
   });
 
   // OP164 to OP166 (batch 2): the lesson's Completion switch Off = done as soon as the learner opens it.

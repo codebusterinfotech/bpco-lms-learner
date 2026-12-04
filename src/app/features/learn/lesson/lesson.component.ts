@@ -40,6 +40,9 @@ import { YoutubeViewerComponent } from './viewers/youtube-viewer.component';
 import { withMediaLength } from './lesson-length';
 import { MetaLinePipe } from '../shared/pipes/meta-line.pipe';
 
+/** OP182: an automatic completion refused as too early is tried again at most this often. */
+const MAX_AUTO_RETRIES = 3;
+
 /** OP206: the same count worked out twice (viewer and rule) can differ in the last binary digit. */
 const COUNT_TOLERANCE = 1e-9;
 
@@ -84,6 +87,9 @@ export class LessonComponent {
   /** Pending mid-course auto-advance to the next lesson (see markComplete). Held
    *  so it can be cancelled on destroy / manual advance / a superseding load. */
   private advanceTimer: ReturnType<typeof setTimeout> | null = null;
+  /** OP182: an automatic completion the server found too early, tried again when the time is up. */
+  private autoRetryTimer: ReturnType<typeof setTimeout> | null = null;
+  private autoRetries = 0;
 
   private readonly params = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
   protected readonly enrolmentId = computed(() => this.params().get('enrolmentId') ?? '');
@@ -397,11 +403,16 @@ export class LessonComponent {
       clearTimeout(this.advanceTimer);
       this.advanceTimer = null;
     }
+    if (this.autoRetryTimer) {
+      clearTimeout(this.autoRetryTimer);
+      this.autoRetryTimer = null;
+    }
   }
 
   private async load(eid: string, lid: string): Promise<void> {
     // A load supersedes any pending auto-advance from the lesson we're leaving.
     this.clearAdvance();
+    this.autoRetries = 0;
     this.loading.set(true);
     this.error.set(false);
     this.engagementExact.set(0);
@@ -482,7 +493,7 @@ export class LessonComponent {
   /** @param opts.advance when false (auto-complete on external-link open), stay on
    *  the just-completed lesson — don't whisk the learner away while they're reading
    *  the resource in the other tab. Defaults to true (normal button behaviour). */
-  protected async markComplete(opts?: { advance?: boolean }): Promise<void> {
+  protected async markComplete(opts?: { advance?: boolean; auto?: boolean }): Promise<void> {
     if (this.accessEnded() || this.markState() !== 'ready' || this.marking()) return;
     const advance = opts?.advance !== false;
     this.marking.set(true);
@@ -516,7 +527,17 @@ export class LessonComponent {
     } catch (e) {
       const body = (e as HttpErrorResponse)?.error;
       const code = (body?.code ?? body?.error?.code) as string | undefined;
-      if (code === 'completion_rule_not_met') {
+      const left = Number((body?.details ?? body?.error?.details)?.remaining_seconds);
+      if (code === 'completion_rule_not_met' && opts?.auto && left > 0 && this.autoRetries < MAX_AUTO_RETRIES) {
+        // OP182: "completes by itself" came too early for the server's time minimum (a short article
+        // reaches its end at once). No warning: wait the seconds left, then complete by itself.
+        this.autoRetries += 1;
+        const lid = this.lessonId();
+        this.autoRetryTimer = setTimeout(() => {
+          this.autoRetryTimer = null;
+          if (this.lessonId() === lid) this.onAutoComplete();
+        }, left * 1000 + 500);
+      } else if (code === 'completion_rule_not_met') {
         // Skipped ahead, or too quick: the server's own message says what is left.
         this.toast.add({ severity: 'warn', summary: (body?.message ?? body?.error?.message) as string, life: 6000 });
       } else if (code === 'enrolment_not_active') {
@@ -541,7 +562,7 @@ export class LessonComponent {
    *  while they read the link in the new tab. No-ops if already completed. */
   protected onAutoComplete(): void {
     if (this.completed() || this.markState() !== 'ready') return;
-    void this.markComplete({ advance: false });
+    void this.markComplete({ advance: false, auto: true });
   }
 
   /** Action-bar Mark Complete click. Pre-completion this marks the lesson
