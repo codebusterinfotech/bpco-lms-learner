@@ -1,7 +1,7 @@
 // src/app/features/learn/lesson/viewers/video-viewer.component.ts
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
-import type { PositionSaveBody, ProgressPayload } from '../../models/learner.models';
+import type { PositionSaveBody, PositionSaveReply, ProgressPayload } from '../../models/learner.models';
 
 interface VideoContent {
   bunny_video_id: string;
@@ -11,15 +11,18 @@ interface VideoContent {
   min_watch_percent?: number | null;
 }
 
+/** OP199 (user 2026-12-04): how long the player may stay silent before the learner is told. */
+export const PLAYER_SILENT_MS = 10_000;
+
 /**
  * Video viewer (L03 / M03). Live videos are Bunny Stream **iframe embeds**
  * (`playback_url`), so we embed the iframe for real playback and track watch
- * progress via the Player.js postMessage protocol Bunny supports (timeupdate →
- * max_seen / duration; ended → 100%). `duration_seconds` is often null on the
- * API, so duration comes from the player. When the embed can't be tracked
- * (no Player.js events — e.g. a non-Bunny sample), the shell is told so that Mark
- * Complete stays reachable, and the server decides: time on this page is saved as
- * watched time, which the server checks against real time. `immersive` = full-bleed mobile.
+ * progress via the Player.js postMessage protocol Bunny supports (timeupdate,
+ * ended). `duration_seconds` is often null on the API, so duration comes from the
+ * player. OP200: the percent shown is what the server counts: only seconds really
+ * played (a drag adds nothing), corrected by each save's reply (serverCount).
+ * OP199: a player that says nothing is not watching: after PLAYER_SILENT_MS the
+ * learner sees a message with Try again, and nothing counts. `immersive` = full-bleed mobile.
  */
 @Component({
   selector: 'app-video-viewer',
@@ -36,6 +39,13 @@ interface VideoContent {
           allowfullscreen
           (load)="onFrameLoad()"
         ></iframe>
+        @if (cantPlay()) {
+          <!-- OP199: the player said nothing; no time counts until it plays. -->
+          <div class="vid-cant" role="alert">
+            <p>This video can't play right now. Check your connection and press Try again.</p>
+            <button type="button" (click)="tryAgain()">Try again</button>
+          </div>
+        }
       </div>
       @if (resumeFrom() !== null) {
         <!-- LF9: a returning learner continues where they stopped, and can start over. -->
@@ -55,8 +65,6 @@ export class VideoViewerComponent {
   readonly immersive = input(false);
   readonly engagementChange = output<number>();
   readonly positionSave = output<PositionSaveBody>();
-  /** True when the player sends no progress at all, so the page cannot tell how far it got. */
-  readonly untrackable = output<boolean>();
 
   private readonly sanitizer = inject(DomSanitizer);
   private readonly destroyRef = inject(DestroyRef);
@@ -64,6 +72,10 @@ export class VideoViewerComponent {
 
   protected readonly duration = signal(0);
   protected readonly maxSeen = signal(0);
+  /** OP200: seconds the server will count: grows only by seconds really played, never past maxSeen. */
+  private readonly counted = signal(0);
+  /** What `counted` was when each save was sent, to compare with the server's reply. */
+  private readonly sentCounted = new WeakMap<object, number>();
   /** Where the learner is now (LF9); saved as the resume point. maxSeen stays the furthest point. */
   private readonly current = signal(0);
   /** Saved resume point, or null when the video starts from the beginning (LF9). */
@@ -72,9 +84,12 @@ export class VideoViewerComponent {
   protected readonly resumeFrom = signal<number | null>(null);
   private resumed = false;
   protected readonly trackable = signal(false);
+  /** OP199: the player said nothing for PLAYER_SILENT_MS. */
+  protected readonly cantPlay = signal(false);
+  /** OP199: Try again presses, added to the player link so the frame really reloads. */
+  private readonly retries = signal(0);
 
-  private fallbackTimer: ReturnType<typeof setTimeout> | null = null;
-  private clockTimer: ReturnType<typeof setInterval> | null = null;
+  private silentTimer: ReturnType<typeof setTimeout> | null = null;
   private saveThrottle = 0;
   /** Seconds played since the last save; drags add nothing (SEC64). */
   private played = 0;
@@ -92,12 +107,14 @@ export class VideoViewerComponent {
     // inside itself; blank it instead.
     if (!raw.trim()) return this.sanitizer.bypassSecurityTrustResourceUrl('about:blank');
     let src: string;
+    const retry = this.retries();
     try {
       const u = new URL(raw, window.location.origin);
       u.searchParams.set('autoplay', 'false');
+      if (retry) u.searchParams.set('retry', String(retry));
       src = u.toString();
     } catch {
-      src = raw + (raw.includes('?') ? '&' : '?') + 'autoplay=false';
+      src = raw + (raw.includes('?') ? '&' : '?') + 'autoplay=false' + (retry ? `&retry=${retry}` : '');
     }
     return this.sanitizer.bypassSecurityTrustResourceUrl(src);
   });
@@ -113,7 +130,7 @@ export class VideoViewerComponent {
     const msg = data as { context?: string; event?: string; value?: { seconds?: number; duration?: number } };
     if (!msg || msg.context !== 'player.js') return;
     if (msg.event === 'ready') {
-      this.markTrackable(); // the player answers, so a learner who has not pressed play yet is not "untrackable"
+      this.markTrackable(); // the player answers: no "can't play" message, even before the learner presses play
       this.subscribe();
       this.resume();
     } else if (msg.event === 'play') {
@@ -124,14 +141,21 @@ export class VideoViewerComponent {
       if (dur > 0) {
         this.markTrackable();
         this.duration.set(dur);
-        this.countPlayed(secs);
+        const step = this.countPlayed(secs);
         this.current.set(secs);
         if (secs > this.maxSeen()) this.maxSeen.set(secs);
+        if (step > 0) this.counted.set(Math.min(this.maxSeen(), this.counted() + step));
         this.emit();
         if (Date.now() - this.saveThrottle > 5000) { this.saveThrottle = Date.now(); this.flush(); }
       }
     } else if (msg.event === 'ended') {
-      if (this.duration() > 0) this.maxSeen.set(this.duration());
+      const dur = this.duration();
+      if (dur > 0) {
+        // The last moment before the end is played time too (the last timeupdate comes a little early).
+        const step = this.countPlayed(dur);
+        this.maxSeen.set(dur);
+        if (step > 0) this.counted.set(Math.min(dur, this.counted() + step));
+      }
       this.emit();
       this.flush();
     }
@@ -146,6 +170,7 @@ export class VideoViewerComponent {
       if (p && 'max_seen_seconds' in p && dur) {
         this.duration.set(dur);
         this.maxSeen.set(p.max_seen_seconds ?? 0);
+        untracked(() => this.counted.set(p.max_seen_seconds ?? 0)); // the server's own count
         // LF9 (user 2a): a finished video, or one stopped in its last 10 seconds, starts from the beginning.
         const pos = 'position_seconds' in p ? p.position_seconds ?? 0 : 0;
         this.savedPosition = !this.completed() && pos >= 1 && pos < dur - 10 ? pos : null;
@@ -156,55 +181,45 @@ export class VideoViewerComponent {
     });
     this.destroyRef.onDestroy(() => {
       window.removeEventListener('message', this.onMessage);
-      if (this.fallbackTimer) clearTimeout(this.fallbackTimer);
-      this.stopFallbackClock();
+      this.stopSilentTimer();
     });
+    // OP199: also when the frame never loads at all (no load event), the learner is told.
+    this.startSilentTimer();
   }
 
   protected onFrameLoad(): void {
     this.subscribe();
-    // If the player says nothing at all shortly, tell the shell so that Mark Complete
-    // isn't a dead-end for un-trackable embeds; the server still makes the decision.
-    if (this.fallbackTimer) clearTimeout(this.fallbackTimer);
-    this.fallbackTimer = setTimeout(() => {
-      if (!this.trackable()) {
-        this.untrackable.emit(true);
-        this.startFallbackClock();
-      }
-    }, 6000);
+    this.startSilentTimer();
+  }
+
+  /** OP199: a reloaded player starts over: it must answer again, and resumes at the saved point. */
+  protected tryAgain(): void {
+    this.cantPlay.set(false);
+    this.trackable.set(false);
+    this.resumed = false;
+    this.lastSecs = null;
+    this.retries.update((n) => n + 1);
+    this.startSilentTimer();
+  }
+
+  private startSilentTimer(): void {
+    this.stopSilentTimer();
+    if (this.trackable()) return;
+    this.silentTimer = setTimeout(() => {
+      this.silentTimer = null;
+      if (!this.trackable()) this.cantPlay.set(true);
+    }, PLAYER_SILENT_MS);
+  }
+
+  private stopSilentTimer(): void {
+    if (this.silentTimer) clearTimeout(this.silentTimer);
+    this.silentTimer = null;
   }
 
   private markTrackable(): void {
     this.trackable.set(true);
-    this.untrackable.emit(false);
-    this.stopFallbackClock();
-  }
-
-  /**
-   * Without player events, time on this page stands in for watching, at the fastest
-   * speed the server accepts (2x). It saves regularly, as a tracked player would, so
-   * the server's own clock counts it. Nothing on screen depends on this.
-   */
-  private startFallbackClock(): void {
-    if (this.clockTimer) return;
-    const length = this.content().duration_seconds ?? Number.MAX_SAFE_INTEGER;
-    const startedAt = Date.now();
-    const seed = this.maxSeen();
-    let lastSave = startedAt;
-    const tick = () => {
-      const before = this.maxSeen();
-      this.maxSeen.set(Math.min(length, seed + ((Date.now() - startedAt) / 1000) * 2));
-      this.played += Math.max(0, this.maxSeen() - before);
-      if (Date.now() - lastSave >= 15000) { lastSave = Date.now(); this.flush(); }
-      if (this.maxSeen() >= length) this.stopFallbackClock();
-    };
-    tick();
-    this.clockTimer = setInterval(tick, 1000);
-  }
-
-  private stopFallbackClock(): void {
-    if (this.clockTimer) clearInterval(this.clockTimer);
-    this.clockTimer = null;
+    this.cantPlay.set(false);
+    this.stopSilentTimer();
   }
 
   /**
@@ -254,26 +269,47 @@ export class VideoViewerComponent {
   /** Saves the latest position now, so Mark Complete does not wait for the next regular save. */
   flushPosition(): void { this.flush(); }
 
-  private emit(): void {
-    if (this.duration() > 0) this.engagementChange.emit((this.maxSeen() / this.duration()) * 100);
+  /**
+   * OP200 (user 2026-12-04 a): the server's reply to one of this viewer's saves. When it counted
+   * clearly less than was sent (the 2x limit, a lost save), the percent goes down to it.
+   * Returns the new percent, or null when nothing changes.
+   */
+  serverCount(reply: PositionSaveReply | null, sent: PositionSaveBody): number | null {
+    const before = this.sentCounted.get(sent);
+    const server = reply?.counted_seconds;
+    if (before == null || server == null || this.duration() <= 0) return null;
+    const short = before - server;
+    if (short <= 1) return null; // rounding on the server
+    this.counted.set(Math.max(0, this.counted() - short));
+    return (this.counted() / this.duration()) * 100;
   }
-  /** Small forward steps are playing; a bigger jump is a drag and adds nothing. */
-  private countPlayed(secs: number): void {
+
+  private emit(): void {
+    if (this.duration() > 0) this.engagementChange.emit((this.counted() / this.duration()) * 100);
+  }
+  /** Small forward steps are playing; a bigger jump is a drag and adds nothing. Returns the seconds played. */
+  private countPlayed(secs: number): number {
     const last = this.lastSecs;
     this.lastSecs = secs;
-    if (last == null) return;
+    if (last == null) return 0;
     const step = secs - last;
-    if (step > 0 && step <= 3) this.played += step;
+    if (step > 0 && step <= 3) {
+      this.played += step;
+      return step;
+    }
+    return 0;
   }
 
   private flush(): void {
     const played = Math.round(this.played * 10) / 10;
     this.played = 0;
-    this.positionSave.emit({
+    const body = {
       position_seconds: Math.round(this.trackable() && this.lastSecs != null ? this.current() : this.maxSeen()),
       max_seen_seconds: Math.round(this.maxSeen()),
       played_seconds: played,
       time_spent_delta_seconds: 5,
-    });
+    };
+    this.sentCounted.set(body, this.counted());
+    this.positionSave.emit(body);
   }
 }

@@ -15,6 +15,7 @@ import type {
   LessonResponse,
   ModuleNode,
   PositionSaveBody,
+  PositionSaveReply,
 } from '../models/learner.models';
 import { ContentPillComponent } from '../shared/components/content-pill.component';
 import { MarkCompleteButtonComponent } from '../shared/components/mark-complete-button.component';
@@ -36,6 +37,7 @@ import { QuizIntroViewerComponent } from './viewers/quiz-intro-viewer.component'
 import { TextViewerComponent } from './viewers/text-viewer.component';
 import { VideoViewerComponent } from './viewers/video-viewer.component';
 import { YoutubeViewerComponent } from './viewers/youtube-viewer.component';
+import { withMediaLength } from './lesson-length';
 import { MetaLinePipe } from '../shared/pipes/meta-line.pipe';
 
 /**
@@ -186,8 +188,7 @@ export class LessonComponent {
     if (!ct) return 'locked' as const;
     // No rule: the server already completed it on opening; if not (e.g. it failed), the button works at once.
     if (this.completeOnOpen() && !this.completed()) return 'ready' as const;
-    // The player sends nothing, so only the server can say whether enough time has passed.
-    if (this.videoUntrackable() && !this.completed()) return 'ready' as const;
+    // OP199: a video player that sends nothing earns nothing; the button follows the rule like any other.
     return markCompleteState(ct, this.engagementPercent(), this.completed(), this.configuredThreshold());
   });
   /** Position (0–100) of the dashed unlock-point marker on the engagement bar,
@@ -351,9 +352,12 @@ export class LessonComponent {
     }
   });
 
-  protected readonly videoUntrackable = signal(false);
-  /** The time-based viewer on screen, whose saves wait for a cadence (others save at once). */
-  private readonly viewer = viewChild<{ flushPosition(): void }>('viewer');
+  /** The time-based viewer on screen, whose saves wait for a cadence (others save at once). Video and
+   *  audio also take the server's reply to their saves (OP200). */
+  private readonly viewer = viewChild<{
+    flushPosition(): void;
+    serverCount?(reply: PositionSaveReply | null, sent: PositionSaveBody): number | null;
+  }>('viewer');
   /** Position saves still on their way. */
   private readonly pendingSaves = new Set<Promise<void>>();
 
@@ -387,7 +391,6 @@ export class LessonComponent {
     this.loading.set(true);
     this.error.set(false);
     this.engagementPercent.set(0);
-    this.videoUntrackable.set(false);
     this.completedLocal.set(false);
     this.openedCourseDone.set(false);
     this.celebrating.set(false);
@@ -399,7 +402,8 @@ export class LessonComponent {
         this.api.getCourse(eid),
         this.api.getLesson(eid, lid),
       ]);
-      this.course.set(course);
+      // OP205: the list was fetched alongside the lesson, before the server saved the clip length.
+      this.course.set(lesson.locked ? course : withMediaLength(course, lid, clipSeconds(lesson)));
       this.lessonData.set(lesson);
       if (!lesson.locked) {
         this.engagementPercent.set(initialEngagement(lesson));
@@ -423,7 +427,13 @@ export class LessonComponent {
     this.engagementPercent.update((cur) => Math.max(cur, Math.min(100, Math.round(pct))));
   }
   protected onPositionSave(body: PositionSaveBody): void {
-    const save: Promise<void> = this.api.savePosition(this.enrolmentId(), this.lessonId(), body).catch((e) => {
+    const lid = this.lessonId();
+    const save: Promise<void> = this.api.savePosition(this.enrolmentId(), lid, body).then((reply) => {
+      // OP200 (user 2026-12-04 a): when the server counted less, the bar goes down to its number.
+      if (this.lessonId() !== lid || this.completed()) return;
+      const pct = this.viewer()?.serverCount?.(reply, body);
+      if (pct != null) this.engagementPercent.set(Math.min(100, Math.round(pct)));
+    }, (e) => {
       // Position saves fire on a cadence for time-based viewers, so a blanket toast
       // would spam. Surface only the external-link open/confirm 422 (the learner
       // took a deliberate action that the server couldn't record/validate).
@@ -569,6 +579,15 @@ export class LessonComponent {
     const endY = e.changedTouches[0]?.clientY ?? 0;
     if (endY - this.infoTouchStartY > 60) this.closeInfo();
   }
+}
+
+/** OP205: the real clip length of an open video or audio lesson, if the server knows it. */
+function clipSeconds(l: LessonResponse): number | null {
+  if (l.locked) return null;
+  const c = l.content;
+  if (c && 'video' in c) return c.video?.duration_seconds ?? null;
+  if (c && 'audio' in c) return c.audio?.duration_seconds ?? null;
+  return null;
 }
 
 /** Seed the engagement bar from saved progress so a returning learner isn't at 0%. */

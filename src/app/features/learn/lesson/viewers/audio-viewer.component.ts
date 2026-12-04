@@ -1,6 +1,6 @@
 // src/app/features/learn/lesson/viewers/audio-viewer.component.ts
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, linkedSignal, output, signal, untracked, viewChild } from '@angular/core';
-import type { PositionSaveBody, ProgressPayload } from '../../models/learner.models';
+import type { PositionSaveBody, PositionSaveReply, ProgressPayload } from '../../models/learner.models';
 import { LinkRenewal, type RenewContent } from './link-renewal';
 
 interface AudioContent { storage_url: string; duration_seconds: number; waveform_peaks: number[]; thumbnail_url?: string | null }
@@ -17,7 +17,8 @@ const DEFAULT_AUDIO_COVER = '/audio-cover-default.svg';
  * cookie. A link that runs out mid-lesson is renewed quietly and playback carries on
  * from the same second (DEC-76). The whole UI is
  * driven off the element's events — play/pause, timeupdate, loadedmetadata,
- * ended, error — and engagement = max_seen / duration. The backend ships
+ * ended, error. OP200: engagement = seconds really listened / duration, the server's own
+ * count (a seek or skip adds nothing), corrected by each save's reply (serverCount). The backend ships
  * duration_seconds:null and waveform_peaks:[], so duration is taken from the
  * element (the source of truth) and the scrubber is a deterministic, full-width
  * synthetic waveform. The purple gradient is the fixed audio content-type
@@ -218,6 +219,10 @@ export class AudioViewerComponent {
 
   protected readonly current = signal(0);
   protected readonly maxSeen = signal(0);
+  /** OP200: seconds the server will count: grows only by seconds really listened, never past maxSeen. */
+  private readonly counted = signal(0);
+  /** What `counted` was when each save was sent, to compare with the server's reply. */
+  private readonly sentCounted = new WeakMap<object, number>();
   protected readonly playing = signal(false);
   protected readonly isFullscreen = signal(false);
   protected readonly error = signal(false);
@@ -289,6 +294,7 @@ export class AudioViewerComponent {
       if (!p || !('max_seen_seconds' in p)) return;
       untracked(() => {
         this.maxSeen.set(Math.max(this.maxSeen(), p.max_seen_seconds ?? 0));
+        this.counted.set(Math.max(this.counted(), p.max_seen_seconds ?? 0)); // the server's own count
         if (ready && !this.seeded) {
           this.seeded = true;
           const pos = p.position_seconds ?? 0;
@@ -351,8 +357,10 @@ export class AudioViewerComponent {
     // Small forward steps are listening; a bigger jump is a seek or skip and adds nothing (SEC64).
     const last = this.lastTime;
     this.lastTime = t;
-    if (last != null && t - last > 0 && t - last <= 3) this.played += t - last;
+    const step = last != null && t - last > 0 && t - last <= 3 ? t - last : 0;
+    this.played += step;
     if (t > this.maxSeen()) this.maxSeen.set(t);
+    if (step > 0) this.counted.set(Math.min(this.maxSeen(), this.counted() + step));
     this.emit();
     // Regular saves while playing: the server checks listened time against real time.
     if (Date.now() - this.saveThrottle > 5000) { this.saveThrottle = Date.now(); this.savePosition(5); }
@@ -371,8 +379,14 @@ export class AudioViewerComponent {
   protected onEnded(): void {
     this.playing.set(false);
     const d = this.duration();
+    // The last moment before the end is listened time too (the last timeupdate comes a little early).
+    const last = this.lastTime;
+    const step = last != null && d - last > 0 && d - last <= 3 ? d - last : 0;
+    this.played += step;
+    this.lastTime = d;
     this.current.set(d);
     this.maxSeen.set(d);
+    if (step > 0) this.counted.set(Math.min(d, this.counted() + step));
     this.emit();
     this.savePosition(1);
   }
@@ -400,6 +414,7 @@ export class AudioViewerComponent {
     const t = Math.max(0, Math.min(this.duration(), el.currentTime + delta));
     el.currentTime = t;
     this.current.set(t);
+    this.lastTime = t; // OP200: listening carries on from here; the jump itself counts nothing
     if (t > this.maxSeen()) this.maxSeen.set(t);
     this.emit();
     this.savePosition(1);
@@ -454,12 +469,28 @@ export class AudioViewerComponent {
     const t = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * this.duration();
     el.currentTime = t;
     this.current.set(t);
+    this.lastTime = t; // OP200: listening carries on from here; the jump itself counts nothing
     if (t > this.maxSeen()) this.maxSeen.set(t);
     this.emit();
     this.savePosition(3);
   }
 
-  private emit(): void { this.engagementChange.emit((this.maxSeen() / this.duration()) * 100); }
+  private emit(): void { this.engagementChange.emit((this.counted() / this.duration()) * 100); }
+
+  /**
+   * OP200 (user 2026-12-04 a): the server's reply to one of this viewer's saves. When it counted
+   * clearly less than was sent (the 2x limit, a lost save), the percent goes down to it.
+   * Returns the new percent, or null when nothing changes.
+   */
+  serverCount(reply: PositionSaveReply | null, sent: PositionSaveBody): number | null {
+    const before = this.sentCounted.get(sent);
+    const server = reply?.counted_seconds;
+    if (before == null || server == null) return null;
+    const short = before - server;
+    if (short <= 1) return null; // rounding on the server
+    this.counted.set(Math.max(0, this.counted() - short));
+    return (this.counted() / this.duration()) * 100;
+  }
 
   private saveThrottle = 0;
   /** Seconds listened since the last save; seeks and skips add nothing (SEC64). */
@@ -469,12 +500,14 @@ export class AudioViewerComponent {
   private savePosition(delta: number): void {
     const played = Math.round(this.played * 10) / 10;
     this.played = 0;
-    this.positionSave.emit({
+    const body = {
       position_seconds: Math.round(this.current()),
       max_seen_seconds: Math.round(this.maxSeen()),
       played_seconds: played,
       time_spent_delta_seconds: delta,
-    });
+    };
+    this.sentCounted.set(body, this.counted());
+    this.positionSave.emit(body);
   }
 
   protected clock(s: number): string {

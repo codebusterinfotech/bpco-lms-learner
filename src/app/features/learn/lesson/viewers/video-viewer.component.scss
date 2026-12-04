@@ -14,3 +14,10 @@
 .vid-resume { margin-top: 0.5rem; font-size: 0.8125rem; color: #475569; }
 .vid-resume button { border: none; background: none; padding: 0; color: #2563EB; font-weight: 600; cursor: pointer; font-size: inherit; }
 .vid-resume button:hover { text-decoration: underline; }
+
+/* OP199: the player said nothing; shown over the player, desktop and phone. */
+.vid-cant { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.875rem; padding: 1.25rem; text-align: center; background: rgba(11, 18, 32, 0.92); color: #fff; }
+.vid-cant p { margin: 0; max-width: 26rem; font-size: 0.9375rem; font-weight: 600; line-height: 1.45; }
+.vid-cant button { border: none; border-radius: 8px; padding: 0.625rem 1.25rem; background: #fff; color: #0b1220; font-size: 0.875rem; font-weight: 700; cursor: pointer; min-height: 44px; }
+.vid-cant button:hover { background: #e2e8f0; }
+.vid-cant button:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }

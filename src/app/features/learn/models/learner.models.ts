@@ -419,6 +419,15 @@ export type PositionSaveBody =
   | { scrolled_to_bottom: boolean; time_spent_delta_seconds: number } // text
   | { link_opened_at: string; link_confirmed: true; time_spent_delta_seconds: number }; // external link
 
+/** OP200: a video or audio save answers with what the server counted; other types answer {}. */
+export interface PositionSaveReply {
+  counted_seconds?: number;
+  length_seconds?: number | null;
+  percent?: number | null;
+  required_percent?: number;
+  ready?: boolean;
+}
+
 // ---- §4 Quiz runtime --------------------------------------------------------
 export interface QuestionOption {
   id: string;

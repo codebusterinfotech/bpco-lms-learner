@@ -1719,7 +1719,7 @@ export function savePosition(enrolmentId: string, lessonId: string, body: unknow
   if (!entry) return err(404, 'not_found', 'This lesson isn’t available.');
   // Store loosely; position tracking does not drive lesson status in the mock.
   POSITIONS[`${enrolmentId}:${lessonId}`] = body;
-  return noContent();
+  return ok({}); // OP200: the live API answers {} (or what it counted, for video and audio)
 }
 
 // =============================================================================

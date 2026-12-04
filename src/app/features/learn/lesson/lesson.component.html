@@ -27,7 +27,7 @@
       @switch (contentType()) {
         @case ('video') {
           @if (videoContent(); as x) {
-            <app-video-viewer #viewer [content]="x" [progress]="unlocked()!.progress" [completed]="completed()" [immersive]="isMobile()" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" (untrackable)="videoUntrackable.set($event)" />
+            <app-video-viewer #viewer [content]="x" [progress]="unlocked()!.progress" [completed]="completed()" [immersive]="isMobile()" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
           } @else { <ng-container [ngTemplateOutlet]="unavailable" /> }
         }
         @case ('audio') {

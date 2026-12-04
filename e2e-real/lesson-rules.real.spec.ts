@@ -35,7 +35,7 @@ test.describe('Lesson completion rules (SEC40)', () => {
   /** Signs the browser in as the learner and opens the lesson. */
   async function openLesson(page: Page, lesson: { lessonId: string; title: string }) {
     await ok(await page.request.post(`${origin()}/api/v1/auth/login`, { data: { email: fx.users.plain.email, password: fx.users.plain.password } }));
-    const mine = await ok<{ data?: { enrolment_id: string; course: { title: string } }[] }>(await page.request.get(`${origin()}/api/v1/learner/my-courses?page_size=50`));
+    const mine = await ok<{ data?: { enrolment_id: string; course: { title: string } }[] }>(await page.request.get(`${origin()}/api/v1/learner/my-courses?page_size=50&search=${encodeURIComponent(lesson.title)}`));
     const enrolment = mine.data!.find((e) => e.course.title === lesson.title)!;
     const url = `${origin()}/api/v1/learner/courses/${enrolment.enrolment_id}/lessons/${lesson.lessonId}`;
     await page.goto(`${origin()}/courses/${enrolment.enrolment_id}/lessons/${lesson.lessonId}`);
@@ -59,7 +59,9 @@ test.describe('Lesson completion rules (SEC40)', () => {
     await admin.dispose();
   });
 
-  test('audio: skipping to the end is refused with a clear message, waiting does not help; listening through works', async ({ page }) => {
+  // OP200 (user 2026-12-04): the percent is what the server counts, so a skip shows no progress and
+  // Mark complete stays off; it turns on only when the server will accept.
+  test('audio: skipping to the end counts nothing and Mark complete stays off, waiting does not help; listening through works', async ({ page }) => {
     // 1,000 MPEG-1 Layer III frames, about 26 seconds, so 85% at 2x needs about 11 seconds.
     const frame = Buffer.alloc(417);
     frame.set([0xff, 0xfb, 0x90, 0x00]);
@@ -75,16 +77,15 @@ test.describe('Lesson completion rules (SEC40)', () => {
     const wave = page.getByRole('slider', { name: 'Seek' });
     const box = (await wave.boundingBox())!;
     await wave.click({ position: { x: box.width - 2, y: box.height / 2 } });
-    await expect(markButton(page)).toBeEnabled();
-
-    await markButton(page).click();
-    await expect(page.getByText('Please keep listening.', { exact: false })).toBeVisible();
+    await page.waitForTimeout(1_500);
+    await expect(page.getByText('Listened to 0% of this lesson')).toBeVisible();
+    await expect(markButton(page)).toBeDisabled();
     expect(await l.status()).not.toBe('completed');
 
     // SEC64: time with the page open is not listening.
     await page.waitForTimeout(13_000);
-    await markButton(page).click();
-    await expect(page.getByText('Please keep listening.', { exact: false })).toBeVisible();
+    await expect(page.getByText('Listened to 0% of this lesson')).toBeVisible();
+    await expect(markButton(page)).toBeDisabled();
     expect(await l.status()).not.toBe('completed');
 
     // Back to the start, 2x, listen to the end: the same button works.
@@ -104,16 +105,25 @@ test.describe('Lesson completion rules (SEC40)', () => {
       ok(await admin.post(`/api/v1/admin/lessons/${id}/video`, { multipart: { file: { name: 'clip.mp4', mimeType: 'video/mp4', buffer: mp4 } } })),
     );
 
-  test('a player that sends nothing: no tick box, Mark complete opens and the server decides', async ({ page }) => {
+  // OP199 + OP204 (DEC-218 Q8, user 2026-12-04: 10 s): page time is not watching.
+  const CANT = "This video can't play right now. Check your connection and press Try again.";
+  test('a player that sends nothing: after 10 s a message with Try again, "Watched 0%", Mark complete stays off, nothing counts', async ({ page }) => {
     const l = await openLesson(page, await videoLesson());
-    await expect(markButton(page)).toBeEnabled({ timeout: 20_000 });
-    await expect(page.getByRole('checkbox')).toHaveCount(0);
-    await markButton(page).click(); // the same instant it opens: no time recorded yet
-    await expect(page.getByText('Please keep watching.', { exact: false })).toBeVisible();
+    await markButton(page).waitFor();
+    await expect(page.getByText(CANT)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(page.getByText('Watched 0% of this lesson')).toBeVisible();
+    await expect(page.getByText('Ready to mark complete')).toHaveCount(0);
+    await expect(markButton(page)).toBeDisabled();
+    await page.waitForTimeout(5_000);
+    await expect(markButton(page)).toBeDisabled();
     expect(await l.status()).not.toBe('completed');
-    await page.waitForTimeout(3_000);
-    await markButton(page).click();
-    await expect.poll(() => l.status()).toBe('completed');
+
+    // Try again: the message goes, and comes back while the player is still silent.
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByText(CANT)).toHaveCount(0);
+    await expect(page.getByText(CANT)).toBeVisible({ timeout: 15_000 });
+    await expect(markButton(page)).toBeDisabled();
   });
 
   test('a working player not played yet: Mark complete stays locked, as before', async ({ page }) => {
@@ -122,8 +132,9 @@ test.describe('Lesson completion rules (SEC40)', () => {
     // From inside the player frame, as the real player does (SEC75: other windows are ignored).
     const player = await (await page.locator('iframe.vid-iframe').elementHandle())!.contentFrame();
     await player!.evaluate(() => window.parent.postMessage(JSON.stringify({ context: 'player.js', event: 'ready' }), '*'));
-    await page.waitForTimeout(8_000);
+    await page.waitForTimeout(11_000);
     await expect(markButton(page)).toBeDisabled();
+    await expect(page.getByText(CANT)).toHaveCount(0); // OP199: a player that answers gets no message
   });
 
   test('external link: opening it completes the lesson on the server', async ({ page, context }) => {
