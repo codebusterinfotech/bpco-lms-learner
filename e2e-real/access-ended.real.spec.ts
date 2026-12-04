@@ -32,7 +32,7 @@ test.describe('Access ended (SEC69)', () => {
     await ok(await admin.post('/api/v1/admin/enrolments', { data: { course_id: course['id'], targets: { user_ids: [plainId] } } }));
 
     await ok(await page.request.post(`${origin()}/api/v1/auth/login`, { data: { email: fx.users.plain.email, password: fx.users.plain.password } }));
-    const mine = await ok<{ data?: Array<{ enrolment_id: string; course: { title: string } }> }>(await page.request.get(`${origin()}/api/v1/learner/my-courses?page_size=50`));
+    const mine = await ok<{ data?: Array<{ enrolment_id: string; course: { title: string } }> }>(await page.request.get(`${origin()}/api/v1/learner/my-courses?page_size=50&search=${encodeURIComponent(title)}`));
     const enrolmentId = mine.data!.find((e) => e.course.title === title)!.enrolment_id;
     await ok(await admin.post(`/api/v1/admin/enrolments/${enrolmentId}/cancel`, { data: { reason: 'SEC69 check' } }));
     return { enrolmentId, lessonId: lesson['id'] };

@@ -46,7 +46,7 @@ test('LF44 unlock and due dates read "5 Oct 2027" style in a US-English browser'
   await ok(await admin.post('/api/v1/admin/enrolments', { data: { course_id: course['id'], targets: { user_ids: [plainId] }, due_date_mode: 'course_default' } }));
 
   const mine = await ok<{ data?: Array<{ enrolment_id: string; due_date: string | null; course: { title: string } }> }>(
-    await plain.get('/api/v1/learner/my-courses?page_size=50'),
+    await plain.get(`/api/v1/learner/my-courses?page_size=50&search=${encodeURIComponent(title)}`), // OP216: by title, not the first 50
   );
   const enrolment = mine.data!.find((e) => e.course.title === title)!;
   expect(enrolment.due_date).toBeTruthy();
