@@ -36,7 +36,7 @@ test.describe('Certificate card on Course complete (LF6)', () => {
     const enrolmentId = mine.data!.find((e) => e.course.title === title)!.enrolment_id;
     const base = `${origin()}/api/v1/learner/courses/${enrolmentId}/lessons/${lesson['id']}`;
     await ok(await page.request.get(base));
-    expect((await page.request.patch(`${base}/position`, { data: { scrolled_to_bottom: true } })).status()).toBe(204);
+    expect((await page.request.patch(`${base}/position`, { data: { scrolled_to_bottom: true } })).status()).toBe(200); // OP200: every save answers 200 with a body
     await ok(await page.request.post(`${base}/complete`, { data: {} }));
     return enrolmentId;
   }
