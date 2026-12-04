@@ -215,7 +215,7 @@ test.describe('M4 · Auto-complete at the end (LF29)', () => {
 
   test('LF29 a text lesson completes by itself at the end of the article, and stays on the lesson', async ({ page }) => {
     await loginTenant(page);
-    await page.goto(lessonUrl('les-12')); // not started; auto_complete_on_scroll on (admin default)
+    await page.goto(lessonUrl('les-12')); // not started; Completion switch on (the default): completes at the end
     const mark = page.locator('.ls-mark-wrap');
     await expect(mark).not.toContainText('Completed');
     await page.locator('app-text-viewer .prose').evaluate((el) => el.scrollTo({ top: el.scrollHeight }));

@@ -35,7 +35,7 @@ test.describe('Lesson completion rules (SEC40)', () => {
   /** Signs the browser in as the learner and opens the lesson. */
   async function openLesson(page: Page, lesson: { lessonId: string; title: string }) {
     await ok(await page.request.post(`${origin()}/api/v1/auth/login`, { data: { email: fx.users.plain.email, password: fx.users.plain.password } }));
-    const mine = await ok<{ data?: Array<{ enrolment_id: string; course: { title: string } }> }>(await page.request.get(`${origin()}/api/v1/learner/my-courses?page_size=50`));
+    const mine = await ok<{ data?: { enrolment_id: string; course: { title: string } }[] }>(await page.request.get(`${origin()}/api/v1/learner/my-courses?page_size=50`));
     const enrolment = mine.data!.find((e) => e.course.title === lesson.title)!;
     const url = `${origin()}/api/v1/learner/courses/${enrolment.enrolment_id}/lessons/${lesson.lessonId}`;
     await page.goto(`${origin()}/courses/${enrolment.enrolment_id}/lessons/${lesson.lessonId}`);
@@ -144,5 +144,43 @@ test.describe('Lesson completion rules (SEC40)', () => {
     await expect(markButton(page)).toBeEnabled();
     await markButton(page).click();
     await expect.poll(() => l.status()).toBe('completed');
+  });
+
+  // OP164 to OP166 (batch 2): the lesson's Completion switch Off = done as soon as the learner opens it.
+  test('Completion switch off: the lesson is done as soon as it opens, ticked in the list, no "more to unlock"', async ({ page, context }) => {
+    await context.route('https://www.youtube.com/**', (route) => route.fulfill({ status: 200, body: '' }));
+    let secondId = '';
+    const lesson = await lessonFor('youtube', async (id) => {
+      await ok(await admin.put(`/api/v1/admin/lessons/${id}/youtube`, { data: { youtube_url: 'https://youtu.be/abcdefghijk' } }));
+      await ok(await admin.patch(`/api/v1/admin/lessons/${id}`, { data: { complete_on_open: true } }));
+      // A second lesson, so opening the first does not finish the course.
+      const first = await ok(await admin.get(`/api/v1/admin/lessons/${id}`));
+      const second = await ok(await admin.post(`/api/v1/admin/modules/${first['module_id']}/lessons`, { data: { title: 'Second lesson', content_type: 'text' } }));
+      secondId = second['id'];
+      await ok(await admin.patch(`/api/v1/admin/lessons/${secondId}/text`, { data: { content_html: '<p>Next.</p>' } }));
+    });
+    const l = await openLesson(page, lesson);
+    expect(await l.status()).toBe('completed');
+    await expect(markButton(page)).toContainText('Completed');
+    await expect(page.getByText(/more to unlock complete/)).toHaveCount(0);
+    await expect(page.getByText('Done when opened').first()).toBeVisible(); // not "Watched 100%"
+    await expect(page.locator('.ls-eng-thresh')).toHaveCount(0); // no 90% unlock marker
+    await expect(page.getByTestId('course-done-note')).toHaveCount(0); // the course is not finished
+    // The sidebar list (desktop pane) ticks it at once.
+    await expect(page.locator('.ls-pane .lrow--done', { hasText: 'youtube lesson' })).toBeVisible();
+  });
+
+  test('Completion switch off on the last required lesson: opening it finishes the course; the learner stays, a note links to the course-complete page', async ({ page }) => {
+    const lesson = await lessonFor('text', async (id) => {
+      await ok(await admin.patch(`/api/v1/admin/lessons/${id}/text`, { data: { content_html: '<p>Only lesson.</p>' } }));
+      await ok(await admin.patch(`/api/v1/admin/lessons/${id}`, { data: { complete_on_open: true } }));
+    });
+    const l = await openLesson(page, lesson);
+    expect(await l.status()).toBe('completed');
+    await expect(page.getByText('Only lesson.')).toBeVisible(); // still on the lesson (user 2026-12-04, a)
+    const note = page.getByTestId('course-done-note').first();
+    await expect(note).toContainText('Course complete.');
+    await note.click();
+    await expect(page).toHaveURL(/\/courses\/[^/]+\/complete$/);
   });
 });

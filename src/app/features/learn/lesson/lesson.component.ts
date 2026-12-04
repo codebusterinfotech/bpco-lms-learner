@@ -176,9 +176,16 @@ export class LessonComponent {
     const s = this.course()?.enrolment.status;
     return s === 'cancelled' || s === 'expired';
   });
+  /** OP164 to OP166: the lesson's Completion switch is Off: opening it completes it, no rule. */
+  protected readonly completeOnOpen = computed(() => !!this.unlocked()?.complete_on_open);
+  /** OP164 (user 2026-12-04, a): opening this last required lesson finished the course; the learner
+   *  stays on the lesson and a note links to the course-complete page. */
+  protected readonly openedCourseDone = signal(false);
   protected readonly markState = computed(() => {
     const ct = this.contentType();
     if (!ct) return 'locked' as const;
+    // No rule: the server already completed it on opening; if not (e.g. it failed), the button works at once.
+    if (this.completeOnOpen() && !this.completed()) return 'ready' as const;
     // The player sends nothing, so only the server can say whether enough time has passed.
     if (this.videoUntrackable() && !this.completed()) return 'ready' as const;
     return markCompleteState(ct, this.engagementPercent(), this.completed(), this.configuredThreshold());
@@ -189,7 +196,7 @@ export class LessonComponent {
    *  marker sits at the far right; null for quiz (no engagement bar rendered). */
   protected readonly engagementThreshold = computed<number | null>(() => {
     const ct = this.contentType();
-    if (!ct) return null;
+    if (!ct || this.completeOnOpen()) return null; // OP164: no unlock point when there is no rule
     const t = ENGAGEMENT_THRESHOLDS[ct];
     if (!t) return null;
     if (t.threshold === true) return 100;
@@ -267,6 +274,7 @@ export class LessonComponent {
   protected readonly engLead = computed(() => {
     const ct = this.contentType();
     if (!ct) return '';
+    if (this.completeOnOpen()) return 'Done when opened'; // OP164: nothing to watch, read or view
     const verb =
       ct === 'audio' ? 'Listened to'
       : ct === 'text' ? 'Read'
@@ -381,6 +389,7 @@ export class LessonComponent {
     this.engagementPercent.set(0);
     this.videoUntrackable.set(false);
     this.completedLocal.set(false);
+    this.openedCourseDone.set(false);
     this.celebrating.set(false);
     this.drawerOpen.set(false);
     try {
@@ -394,6 +403,12 @@ export class LessonComponent {
       this.lessonData.set(lesson);
       if (!lesson.locked) {
         this.engagementPercent.set(initialEngagement(lesson));
+        if (lesson.complete_on_open) {
+          // OP164: the server completed it while sending it, so the list fetched alongside is one step
+          // behind: fetch it again for the tick and the progress count.
+          this.openedCourseDone.set(!!lesson.course_completed);
+          void this.api.getCourse(eid).then((fresh) => { if (this.lessonId() === lid) this.course.set(fresh); }).catch(() => {});
+        }
       }
     } catch {
       this.error.set(true);
@@ -433,7 +448,8 @@ export class LessonComponent {
    */
   private maybeAutoComplete(body: PositionSaveBody): void {
     const c = this.content();
-    const textEnd = !!c && 'text' in c && c.text.auto_complete_on_scroll !== false && 'scrolled_to_bottom' in body && body.scrolled_to_bottom;
+    // OP166: Text with the switch On completes at the end (Off is already done on opening).
+    const textEnd = !!c && 'text' in c && 'scrolled_to_bottom' in body && body.scrolled_to_bottom;
     const pdfPage = !!c && 'pdf' in c && !!c.pdf?.auto_complete_on_last_page && 'max_page_reached' in body;
     if (textEnd || pdfPage) setTimeout(() => this.onAutoComplete()); // after this turn's engagement update
   }

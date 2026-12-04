@@ -168,3 +168,17 @@
 .ov-sheet-h { font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted, #64748b); margin-bottom: 8px; }
 .ls-meta-grid--sheet { grid-template-columns: 1fr 1fr; }
 .ov-close { width: 34px; height: 34px; display: grid; place-items: center; border: none; background: var(--surface-alt, #f1f5f9); border-radius: 999px; color: var(--text-muted); cursor: pointer; svg { width: 18px; height: 18px; } }
+
+/* OP164 (user 2026-12-04, a): "Course complete" note when opening the last lesson finished the course. */
+.course-done-note {
+  display: flex; align-items: center; gap: 10px; margin: 12px 0 0; padding: 12px 14px;
+  background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 12px; color: #047857;
+  font-size: 0.9rem; text-decoration: none; cursor: pointer;
+  svg { width: 18px; height: 18px; flex-shrink: 0; }
+  span { flex: 1; }
+  strong { font-weight: 700; }
+  &:hover { background: #d1fae5; }
+  &:focus-visible { outline: 2px solid #047857; outline-offset: 2px; }
+}
+.course-done-note__go { opacity: 0.8; }
+.lm-info .course-done-note { margin: 10px 0 10px; } /* phone: room above the type tag */

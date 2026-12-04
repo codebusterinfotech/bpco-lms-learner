@@ -326,7 +326,7 @@ export interface QuizMeta {
 export type ContentPayload =
   | { video: { bunny_video_id: string; playback_url: string; duration_seconds: number | null; thumbnail_url: string | null; min_watch_percent?: number | null } }
   | { pdf: { storage_url: string; page_count: number; thumbnail_url: string; min_pages_read?: number | null; auto_complete_on_last_page?: boolean } } // LF29
-  | { text: { content_html: string; auto_complete_on_scroll?: boolean } } // LF29
+  | { text: { content_html: string } }
   | { audio: { storage_url: string; duration_seconds: number; waveform_peaks: number[]; min_listen_percent?: number | null; thumbnail_url?: string | null } }
   | { gallery: { images: GalleryImage[]; image_count?: number; min_images_viewed?: number | null } }
   | { youtube: { video_id: string; min_watch_percent?: number | null } }
@@ -354,6 +354,10 @@ export interface LessonResponse {
   content: ContentPayload;
   progress: ProgressPayload;
   navigation: { previous_lesson_id: string | null; next_lesson_id: string | null };
+  /** OP164: the lesson's Completion switch is Off, so opening it completed it (no rule). */
+  complete_on_open?: boolean;
+  /** OP164: this open completed the last required lesson, so the course is now complete. */
+  course_completed?: boolean;
   locked: false;
 }
 

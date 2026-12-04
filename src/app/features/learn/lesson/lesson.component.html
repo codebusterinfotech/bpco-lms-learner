@@ -103,6 +103,14 @@
                  style="position: absolute; top: -2px; height: 10px; width: 2px; background: repeating-linear-gradient(to bottom, var(--text-soft, #94a3b8) 0, var(--text-soft, #94a3b8) 2px, transparent 2px, transparent 4px);"></i>
             }
           </div>
+          @if (openedCourseDone()) {
+            <!-- OP164 (user 2026-12-04, a): opening this last lesson finished the course -->
+            <a class="course-done-note" data-testid="course-done-note" [routerLink]="['/courses', enrolmentId(), 'complete']">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+              <span><strong>Course complete.</strong> See your completion</span>
+              <svg class="course-done-note__go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
+            </a>
+          }
           <div class="lm-meta">
             <app-content-pill [type]="contentType()!" />
             <span>Module {{ modulePos() }} · Lesson {{ lessonPlace().index }}</span>
@@ -187,6 +195,14 @@
               }
             </div>
           </div>
+          @if (openedCourseDone()) {
+            <!-- OP164 (user 2026-12-04, a): opening this last lesson finished the course -->
+            <a class="course-done-note" data-testid="course-done-note" [routerLink]="['/courses', enrolmentId(), 'complete']">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+              <span><strong>Course complete.</strong> See your completion</span>
+              <svg class="course-done-note__go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
+            </a>
+          }
           }
 
           <nav class="ls-tabs" aria-label="Lesson tabs">

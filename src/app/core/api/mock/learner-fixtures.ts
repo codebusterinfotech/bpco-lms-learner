@@ -207,7 +207,7 @@ const pdfContent = (name: string, _pageCount: number, autoCompleteOnLastPage = f
     thumbnail_url: `https://picsum.photos/seed/${name}/480/640`,
   },
 });
-const textContent = (html: string): ContentPayload => ({ text: { content_html: html, auto_complete_on_scroll: true } }); // LF29: admin default
+const textContent = (html: string): ContentPayload => ({ text: { content_html: html } });
 const audioContent = (name: string, durationSeconds: number): ContentPayload => ({
   audio: {
     storage_url: `/assets/samples/${name}.mp3`,
