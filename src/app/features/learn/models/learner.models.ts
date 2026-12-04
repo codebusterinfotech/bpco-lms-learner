@@ -330,7 +330,7 @@ export type ContentPayload =
   | { audio: { storage_url: string; duration_seconds: number; waveform_peaks: number[]; min_listen_percent?: number | null; thumbnail_url?: string | null } }
   | { gallery: { images: GalleryImage[]; image_count?: number; min_images_viewed?: number | null } }
   | { youtube: { video_id: string; min_watch_percent?: number | null; duration_seconds?: number | null } } // OP182: length the admin's editor read
-  | { external_link: { url: string; link_title: string; short_description?: string | null } }
+  | { external_link: { url: string; link_title: string; short_description?: string | null; open_url?: string } } // OP182: signed address through our server
   | { quiz: QuizMeta };
 
 export type ProgressPayload =
@@ -415,8 +415,7 @@ export type PositionSaveBody =
   | { position_seconds: number; max_seen_seconds: number; played_seconds: number; time_spent_delta_seconds: number } // video, audio
   | { last_page: number; max_page_reached: number; time_spent_delta_seconds: number } // pdf
   | { position: number; time_spent_delta_seconds: number } // gallery (OP180: the image opened; the server keeps the list)
-  | { scrolled_to_bottom: boolean; time_spent_delta_seconds: number } // text
-  | { link_opened_at: string; link_confirmed: true; time_spent_delta_seconds: number }; // external link
+  | { scrolled_to_bottom: boolean; time_spent_delta_seconds: number }; // text (OP182: an External link click is recorded by our server, not saved by the app)
 
 /** OP200: a video or audio save answers with what the server counted; other types answer {}. */
 export interface PositionSaveReply {

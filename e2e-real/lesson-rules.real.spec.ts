@@ -137,14 +137,22 @@ test.describe('Lesson completion rules (SEC40)', () => {
     await expect(page.getByText(CANT)).toHaveCount(0); // OP199: a player that answers gets no message
   });
 
-  test('external link: opening it completes the lesson on the server', async ({ page, context }) => {
+  // OP182 (DEC-222 answer 3a): the click goes through our server, which records it and sends the new
+  // tab on to the site; the app shows the lesson done with no warning.
+  test('external link: the click goes through our server, which completes the lesson, then the site opens', async ({ page, context }) => {
     const lesson = await lessonFor('external_link', async (id) =>
       ok(await admin.put(`/api/v1/admin/lessons/${id}/external-link`, { data: { external_url: 'https://example.com/guide', button_label: 'Open guide' } })),
     );
     const l = await openLesson(page, lesson);
     await context.route('https://example.com/**', (route) => route.fulfill({ status: 200, body: 'guide' }));
-    await page.getByRole('link', { name: 'Open guide' }).first().click();
+    const button = page.getByRole('link', { name: 'Open guide' }).first();
+    await expect(button).toHaveAttribute('href', /^\/api\/v1\/learner\/link\/[\w-]+\.[\w-]+$/);
+    const [site] = await Promise.all([context.waitForEvent('page'), button.click()]);
+    await site.waitForURL('https://example.com/guide');
+    await site.close();
     await expect.poll(() => l.status()).toBe('completed');
+    await expect(page.locator('app-mark-complete-button button:visible').first()).toHaveAttribute('aria-label', /completed/i);
+    await expect(page.locator('.p-toast-message')).toHaveCount(0);
   });
 
   // OP182 (DEC-222 answer 1a): the server needs real time to read an article (at least 5 s). A short
@@ -166,10 +174,13 @@ test.describe('Lesson completion rules (SEC40)', () => {
       ok(await admin.patch(`/api/v1/admin/lessons/${id}/text`, { data: { content_html: `<p>${'word '.repeat(1000)}</p>` } })),
     );
     const l = await openLesson(page, lesson);
+    // Reaching the end starts the automatic completion, which the server finds too early (quietly).
+    const auto = page.waitForResponse((r) => r.url().endsWith('/complete') && r.request().method() === 'POST');
     await page.locator('app-text-viewer').first().hover();
     for (let i = 0; i < 10; i++) await page.mouse.wheel(0, 3000); // read down to the end
+    expect((await auto).status()).toBe(422);
     await expect(markButton(page)).toBeEnabled();
-    await markButton(page).click();
+    await markButton(page).click(); // the learner presses anyway
     await expect(page.locator('.p-toast-summary')).toHaveText(/Please keep reading\. About (1|2) minutes more\./);
     expect(await l.status()).not.toBe('completed');
   });

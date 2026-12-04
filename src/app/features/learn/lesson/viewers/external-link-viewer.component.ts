@@ -3,7 +3,8 @@ import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, comp
 import type { PositionSaveBody, ProgressPayload } from '../../models/learner.models';
 import * as dates from '../../../../shared/format/dates';
 
-interface ExternalLinkContent { url: string; link_title: string; short_description?: string | null }
+/** OP182: open_url is the signed address through our server that records the click (DEC-222 answer 3a). */
+interface ExternalLinkContent { url: string; link_title: string; short_description?: string | null; open_url?: string }
 
 /**
  * External link viewer (L09 desktop / M09 mobile). Desktop is a slate "resource
@@ -43,12 +44,12 @@ interface ExternalLinkContent { url: string; link_title: string; short_descripti
             }
             <div class="link-card__url">{{ content().url }}</div>
             <!-- Original open button (with link_title) always shown; it also re-opens the link. -->
-            <a class="link-card__open" [href]="content().url" target="_blank" rel="noopener noreferrer" (click)="onOpen()">
+            <a class="link-card__open" [href]="openHref()" target="_blank" rel="noopener noreferrer" (click)="onOpen()">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
               {{ content().link_title }}
             </a>
             <!-- "Open link again" removed per request — the button above always shows and re-opens.
-            <a class="link-card__reopen" [href]="content().url" target="_blank" rel="noopener noreferrer" (click)="onOpen()">
+            <a class="link-card__reopen" [href]="openHref()" target="_blank" rel="noopener noreferrer" (click)="onOpen()">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
               Open link again
             </a>
@@ -95,7 +96,7 @@ interface ExternalLinkContent { url: string; link_title: string; short_descripti
             <p class="ext-card__url">{{ content().url }}</p>
 
             <!-- Original open button (with link_title) always shown; it also re-opens the link. -->
-            <a class="ext-open" [href]="content().url" target="_blank" rel="noopener noreferrer" (click)="onOpen()">
+            <a class="ext-open" [href]="openHref()" target="_blank" rel="noopener noreferrer" (click)="onOpen()">
               {{ content().link_title }}
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
             </a>
@@ -108,7 +109,7 @@ interface ExternalLinkContent { url: string; link_title: string; short_descripti
                 </span>
                 <span class="ext-opened__text">Opened at {{ openedTime() }} in a new tab</span>
                 <!-- "Open again" removed per request — the button above always shows and re-opens.
-                <a class="ext-reopen" [href]="content().url" target="_blank" rel="noopener noreferrer" (click)="onOpen()">
+                <a class="ext-reopen" [href]="openHref()" target="_blank" rel="noopener noreferrer" (click)="onOpen()">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
                   Open again
                 </a>
@@ -246,22 +247,23 @@ export class ExternalLinkViewerComponent {
     });
   }
 
+  /** OP182: the button goes through our server (it records the click, then sends the browser on). */
+  protected readonly openHref = computed(() => this.content().open_url || this.content().url);
+
   protected hostname(): string {
     try { return new URL(this.content().url).hostname; } catch { return this.content().url; }
   }
 
-  /** Opening the link is the single engagement step now: it records the open,
-   *  auto-confirms the review (→ 100%), and asks the shell to auto-complete. */
+  /** Opening the link is the single engagement step: the screen shows it opened (100%) and asks the
+   *  shell to complete the lesson. OP182: the click itself is recorded by our server on the way to
+   *  the site (openHref); the app no longer sends "opened" or "confirmed". */
   protected onOpen(): void {
-    const now = new Date().toISOString();
     this.opened.set(true);
-    this.openedAt.set(now);
+    this.openedAt.set(new Date().toISOString());
     this.confirmed.set(true);
     this.emitEngagement(); // opened + confirmed → 100
-    // One save: as two requests, "confirmed" could reach the server before "opened".
-    this.positionSave.emit({ link_opened_at: now, link_confirmed: true, time_spent_delta_seconds: 1 });
-    // Auto-mark complete on any open of an incomplete lesson (the shell guards
-    // against a redundant call once it's actually complete).
+    // The shell waits for the server to have the click (it retries quietly) and ignores a lesson
+    // that is already complete.
     if (!this.completed()) this.autoComplete.emit();
   }
 

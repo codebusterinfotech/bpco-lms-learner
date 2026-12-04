@@ -42,6 +42,8 @@ import { MetaLinePipe } from '../shared/pipes/meta-line.pipe';
 
 /** OP182: an automatic completion refused as too early is tried again at most this often. */
 const MAX_AUTO_RETRIES = 3;
+/** OP182: the wait before asking again whether a link click has reached the server. */
+const LINK_RETRY_MS = 1500;
 
 /** OP206: the same count worked out twice (viewer and rule) can differ in the last binary digit. */
 const COUNT_TOLERANCE = 1e-9;
@@ -459,18 +461,9 @@ export class LessonComponent {
       if (this.lessonId() !== lid || this.completed()) return;
       const pct = this.viewer()?.serverCount?.(reply, body);
       if (pct != null) this.engagementExact.set(Math.min(100, pct));
-    }, (e) => {
-      // Position saves fire on a cadence for time-based viewers, so a blanket toast
-      // would spam. Surface only the external-link open/confirm 422 (the learner
-      // took a deliberate action that the server couldn't record/validate).
-      const isLinkSave = 'link_opened_at' in body;
-      if (isLinkSave && e instanceof HttpErrorResponse && e.status === 422) {
-        this.toast.add({
-          severity: 'warn',
-          summary: "We couldn't record your progress for this link. Please try again.",
-          life: 5000,
-        });
-      }
+    }, () => {
+      // Position saves fire on a cadence for time-based viewers, so a toast would spam; the next
+      // save or Mark complete tells. (OP182: the External link no longer saves here.)
     }).finally(() => this.pendingSaves.delete(save));
     this.pendingSaves.add(save);
     this.maybeAutoComplete(body);
@@ -528,15 +521,18 @@ export class LessonComponent {
       const body = (e as HttpErrorResponse)?.error;
       const code = (body?.code ?? body?.error?.code) as string | undefined;
       const left = Number((body?.details ?? body?.error?.details)?.remaining_seconds);
-      if (code === 'completion_rule_not_met' && opts?.auto && left > 0 && this.autoRetries < MAX_AUTO_RETRIES) {
+      // OP182: an External link's click reaches our server in the new tab, a moment after this call.
+      const linkClickOnItsWay = this.contentType() === 'external_link';
+      if (code === 'completion_rule_not_met' && opts?.auto && (left > 0 || linkClickOnItsWay) && this.autoRetries < MAX_AUTO_RETRIES) {
         // OP182: "completes by itself" came too early for the server's time minimum (a short article
-        // reaches its end at once). No warning: wait the seconds left, then complete by itself.
+        // reaches its end at once), or before the link click was recorded. No warning: wait, then
+        // complete by itself.
         this.autoRetries += 1;
         const lid = this.lessonId();
         this.autoRetryTimer = setTimeout(() => {
           this.autoRetryTimer = null;
           if (this.lessonId() === lid) this.onAutoComplete();
-        }, left * 1000 + 500);
+        }, left > 0 ? left * 1000 + 500 : LINK_RETRY_MS);
       } else if (code === 'completion_rule_not_met') {
         // Skipped ahead, or too quick: the server's own message says what is left.
         this.toast.add({ severity: 'warn', summary: (body?.message ?? body?.error?.message) as string, life: 6000 });
