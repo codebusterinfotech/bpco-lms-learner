@@ -619,7 +619,7 @@ function initialEngagement(l: LessonResponse): number {
   }
   if ('scrolled_to_bottom' in p) return p.scrolled_to_bottom ? 100 : 0;
   if ('max_seen' in p && 'gallery' in l.content) {
-    return share(p.max_seen + 1, l.content.gallery.images.length); // OP206: exact
+    return share(p.seen?.length ?? 1, l.content.gallery.images.length); // OP206: exact; OP180: images opened
   }
   if ('max_percent' in p) return Math.round(p.max_percent);
   if ('link_confirmed' in p) return p.link_confirmed ? 100 : 0;

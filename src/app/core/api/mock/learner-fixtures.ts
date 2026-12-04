@@ -1542,7 +1542,8 @@ function buildProgress(lesson: FxLesson): ProgressPayload {
       const total = imageCountOf(lesson.content);
       const seen =
         lesson.status === 'completed' ? total : lesson.status === 'in_progress' ? Math.round(total * 0.5) : 0;
-      return { ...base, position: seen > 0 ? seen - 1 : 0, max_seen: seen };
+      // OP180: the server sends the images opened (places, the first always included).
+      return { ...base, position: seen > 0 ? seen - 1 : 0, max_seen: seen, seen: Array.from({ length: Math.max(1, seen) }, (_, i) => i) };
     }
     case 'youtube': {
       const pct = lesson.status === 'completed' ? 100 : lesson.status === 'in_progress' ? 45 : 0;

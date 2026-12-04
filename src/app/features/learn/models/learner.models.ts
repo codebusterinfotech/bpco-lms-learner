@@ -337,7 +337,7 @@ export type ProgressPayload =
   | (ProgressBase & { position_seconds: number; max_seen_seconds: number }) // video, audio
   | (ProgressBase & { last_page: number; max_page_reached: number }) // pdf
   | (ProgressBase & { scrolled_to_bottom: boolean }) // text
-  | (ProgressBase & { position: number; max_seen: number }) // gallery
+  | (ProgressBase & { position: number; max_seen: number; seen?: number[] }) // gallery; OP180: seen = images opened (places, 0-based)
   | (ProgressBase & { max_percent: number }) // youtube
   | (ProgressBase & { external_link_visited: boolean; link_opened_at: string | null; link_confirmed: boolean }) // external_link
   | ProgressBase; // quiz (separate flow)
@@ -414,7 +414,7 @@ export interface CompleteResponse {
 export type PositionSaveBody =
   | { position_seconds: number; max_seen_seconds: number; played_seconds: number; time_spent_delta_seconds: number } // video, audio
   | { last_page: number; max_page_reached: number; time_spent_delta_seconds: number } // pdf
-  | { position: number; max_seen: number; time_spent_delta_seconds: number } // gallery
+  | { position: number; time_spent_delta_seconds: number } // gallery (OP180: the image opened; the server keeps the list)
   | { max_percent: number; time_spent_delta_seconds: number } // youtube
   | { scrolled_to_bottom: boolean; time_spent_delta_seconds: number } // text
   | { link_opened_at: string; link_confirmed: true; time_spent_delta_seconds: number }; // external link
