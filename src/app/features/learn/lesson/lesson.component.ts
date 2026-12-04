@@ -40,7 +40,7 @@ import { YoutubeViewerComponent } from './viewers/youtube-viewer.component';
 import { withMediaLength } from './lesson-length';
 import { MetaLinePipe } from '../shared/pipes/meta-line.pipe';
 
-/** OP182: an automatic completion refused as too early is tried again at most this often. */
+/** OP182: an External link completion sent before the click was recorded is tried again at most this often. */
 const MAX_AUTO_RETRIES = 3;
 /** OP182: the wait before asking again whether a link click has reached the server. */
 const LINK_RETRY_MS = 1500;
@@ -89,7 +89,7 @@ export class LessonComponent {
   /** Pending mid-course auto-advance to the next lesson (see markComplete). Held
    *  so it can be cancelled on destroy / manual advance / a superseding load. */
   private advanceTimer: ReturnType<typeof setTimeout> | null = null;
-  /** OP182: an automatic completion the server found too early, tried again when the time is up. */
+  /** OP182: an External link completion sent before the click reached the server, tried again. */
   private autoRetryTimer: ReturnType<typeof setTimeout> | null = null;
   private autoRetries = 0;
 
@@ -520,19 +520,16 @@ export class LessonComponent {
     } catch (e) {
       const body = (e as HttpErrorResponse)?.error;
       const code = (body?.code ?? body?.error?.code) as string | undefined;
-      const left = Number((body?.details ?? body?.error?.details)?.remaining_seconds);
       // OP182: an External link's click reaches our server in the new tab, a moment after this call.
       const linkClickOnItsWay = this.contentType() === 'external_link';
-      if (code === 'completion_rule_not_met' && opts?.auto && (left > 0 || linkClickOnItsWay) && this.autoRetries < MAX_AUTO_RETRIES) {
-        // OP182: "completes by itself" came too early for the server's time minimum (a short article
-        // reaches its end at once), or before the link click was recorded. No warning: wait, then
-        // complete by itself.
+      if (code === 'completion_rule_not_met' && opts?.auto && linkClickOnItsWay && this.autoRetries < MAX_AUTO_RETRIES) {
+        // No warning: wait for the click to be recorded, then complete by itself.
         this.autoRetries += 1;
         const lid = this.lessonId();
         this.autoRetryTimer = setTimeout(() => {
           this.autoRetryTimer = null;
           if (this.lessonId() === lid) this.onAutoComplete();
-        }, left > 0 ? left * 1000 + 500 : LINK_RETRY_MS);
+        }, LINK_RETRY_MS);
       } else if (code === 'completion_rule_not_met') {
         // Skipped ahead, or too quick: the server's own message says what is left.
         this.toast.add({ severity: 'warn', summary: (body?.message ?? body?.error?.message) as string, life: 6000 });

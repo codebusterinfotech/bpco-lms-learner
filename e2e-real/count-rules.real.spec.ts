@@ -98,7 +98,6 @@ test.describe('Count rules: PDF pages and gallery images (OP206)', () => {
     await expect(markButton(page)).toBeDisabled();
     await nextPage(page, 2);
     await expect(markButton(page)).toBeEnabled();
-    await page.waitForTimeout(3500); // OP182: the server needs about 3 s for the page after the first
     await markButton(page).click();
     await expect.poll(l.status).toBe('completed');
   });
@@ -132,7 +131,6 @@ test.describe('Count rules: PDF pages and gallery images (OP206)', () => {
     // Opening image 2 really: every image seen, Mark complete turns on and the server accepts.
     await page.getByRole('button', { name: 'Image 2', exact: true }).click();
     await expect(markButton(page)).toBeEnabled();
-    await page.waitForTimeout(4500); // OP182: the server needs about 2 s for each image after the first
     await markButton(page).click();
     await expect.poll(l.status).toBe('completed');
   });
