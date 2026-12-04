@@ -211,4 +211,22 @@ test.describe('Lesson completion rules (SEC40)', () => {
     await note.click();
     await expect(page).toHaveURL(/\/courses\/[^/]+\/complete$/);
   });
+
+  // OP181 (DEC-222 answer 4): with YouTube tracking blocked there is no blind timer any more: after
+  // 10 s a message says what to fix, with Try again; nothing counts and Mark complete stays off.
+  test('YouTube with tracking blocked: a message with Try again, nothing counts, Mark complete stays off', async ({ page }) => {
+    const lesson = await lessonFor('youtube', async (id) =>
+      ok(await admin.put(`/api/v1/admin/lessons/${id}/youtube`, { data: { youtube_url: 'https://youtu.be/abcdefghijk', duration_seconds: 142 } })),
+    );
+    await page.route(/youtube(-nocookie)?\.com|ytimg\.com/, (route) => route.abort());
+    const l = await openLesson(page, lesson);
+    await page.locator('.yt-poster').click();
+    const message = page.getByRole('alert').filter({ hasText: "We can't track your watching on this video." });
+    await expect(message).toBeVisible({ timeout: 20_000 });
+    await expect(message.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await page.waitForTimeout(20_000); // the old timer added 2% every 2.4 s
+    await expect(markButton(page)).toBeDisabled();
+    await expect(page.locator('.lm-eng:visible, .ls-eng:visible').first()).toContainText(/(^|\D)0%/);
+    expect(await l.status()).not.toBe('completed');
+  });
 });

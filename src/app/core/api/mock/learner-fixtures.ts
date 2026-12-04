@@ -1547,7 +1547,7 @@ function buildProgress(lesson: FxLesson): ProgressPayload {
     }
     case 'youtube': {
       const pct = lesson.status === 'completed' ? 100 : lesson.status === 'in_progress' ? 45 : 0;
-      return { ...base, max_percent: pct };
+      return { ...base, max_percent: pct, max_seen_seconds: 0 }; // OP182: mock lessons have no admin length
     }
     case 'external_link': {
       const done = lesson.status === 'completed';

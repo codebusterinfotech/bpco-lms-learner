@@ -329,7 +329,7 @@ export type ContentPayload =
   | { text: { content_html: string } }
   | { audio: { storage_url: string; duration_seconds: number; waveform_peaks: number[]; min_listen_percent?: number | null; thumbnail_url?: string | null } }
   | { gallery: { images: GalleryImage[]; image_count?: number; min_images_viewed?: number | null } }
-  | { youtube: { video_id: string; min_watch_percent?: number | null } }
+  | { youtube: { video_id: string; min_watch_percent?: number | null; duration_seconds?: number | null } } // OP182: length the admin's editor read
   | { external_link: { url: string; link_title: string; short_description?: string | null } }
   | { quiz: QuizMeta };
 
@@ -338,7 +338,7 @@ export type ProgressPayload =
   | (ProgressBase & { last_page: number; max_page_reached: number }) // pdf
   | (ProgressBase & { scrolled_to_bottom: boolean }) // text
   | (ProgressBase & { position: number; max_seen: number; seen?: number[] }) // gallery; OP180: seen = images opened (places, 0-based)
-  | (ProgressBase & { max_percent: number }) // youtube
+  | (ProgressBase & { max_percent: number }) // youtube (OP182: also max_seen_seconds, read by the YouTube viewer only)
   | (ProgressBase & { external_link_visited: boolean; link_opened_at: string | null; link_confirmed: boolean }) // external_link
   | ProgressBase; // quiz (separate flow)
 
@@ -415,7 +415,6 @@ export type PositionSaveBody =
   | { position_seconds: number; max_seen_seconds: number; played_seconds: number; time_spent_delta_seconds: number } // video, audio
   | { last_page: number; max_page_reached: number; time_spent_delta_seconds: number } // pdf
   | { position: number; time_spent_delta_seconds: number } // gallery (OP180: the image opened; the server keeps the list)
-  | { max_percent: number; time_spent_delta_seconds: number } // youtube
   | { scrolled_to_bottom: boolean; time_spent_delta_seconds: number } // text
   | { link_opened_at: string; link_confirmed: true; time_spent_delta_seconds: number }; // external link
 
