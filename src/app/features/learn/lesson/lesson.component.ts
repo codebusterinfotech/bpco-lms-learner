@@ -40,6 +40,9 @@ import { YoutubeViewerComponent } from './viewers/youtube-viewer.component';
 import { withMediaLength } from './lesson-length';
 import { MetaLinePipe } from '../shared/pipes/meta-line.pipe';
 
+/** OP206: the same count worked out twice (viewer and rule) can differ in the last binary digit. */
+const COUNT_TOLERANCE = 1e-9;
+
 /**
  * Lesson runtime shell + content dispatcher (L03–L09 desktop, M03–M09 mobile,
  * L13 locked). Desktop keeps the app-shell sidebar and renders a persistent
@@ -91,7 +94,17 @@ export class LessonComponent {
   protected readonly loading = signal(true);
   protected readonly error = signal(false);
 
-  protected readonly engagementPercent = signal(0);
+  /** OP206: what the viewer reported, not rounded (2 of 6 pages is 33.33...). */
+  private readonly engagementExact = signal(0);
+  /** The whole percent the bar and the text show. */
+  protected readonly engagementPercent = computed(() => Math.round(this.engagementExact()));
+  /** OP206: the value the rule is checked against. PDF and gallery rules are counts (pages,
+   *  images), so the exact share decides; a whole number never reaches 33.33 and needed one page
+   *  more than the admin set. Time-based types keep the whole percent, as before. */
+  private readonly ruleEngagement = computed(() => {
+    const ct = this.contentType();
+    return ct === 'pdf' || ct === 'gallery' ? this.engagementExact() + COUNT_TOLERANCE : this.engagementPercent();
+  });
   protected readonly completedLocal = signal(false);
   protected readonly celebrating = signal(false);
   protected readonly drawerOpen = signal(false);
@@ -189,7 +202,7 @@ export class LessonComponent {
     // No rule: the server already completed it on opening; if not (e.g. it failed), the button works at once.
     if (this.completeOnOpen() && !this.completed()) return 'ready' as const;
     // OP199: a video player that sends nothing earns nothing; the button follows the rule like any other.
-    return markCompleteState(ct, this.engagementPercent(), this.completed(), this.configuredThreshold());
+    return markCompleteState(ct, this.ruleEngagement(), this.completed(), this.configuredThreshold());
   });
   /** Position (0–100) of the dashed unlock-point marker on the engagement bar,
    *  reusing the same ENGAGEMENT_THRESHOLDS source of truth that gates Mark
@@ -293,7 +306,8 @@ export class LessonComponent {
     const t = ENGAGEMENT_THRESHOLDS[ct];
     if (!t || t.threshold === true) return 'Finish to unlock complete';
     const eff = effectiveThreshold(t.threshold, this.configuredThreshold());
-    const remain = Math.max(0, eff - this.engagementPercent());
+    // OP206: a PDF or gallery minimum is a fraction of 100 (2 of 6 pages = 33.33), so round up to a whole percent.
+    const remain = Math.max(0, Math.ceil(eff - this.ruleEngagement()));
     return `${remain}% more to unlock complete`;
   });
 
@@ -390,7 +404,7 @@ export class LessonComponent {
     this.clearAdvance();
     this.loading.set(true);
     this.error.set(false);
-    this.engagementPercent.set(0);
+    this.engagementExact.set(0);
     this.completedLocal.set(false);
     this.openedCourseDone.set(false);
     this.celebrating.set(false);
@@ -406,7 +420,7 @@ export class LessonComponent {
       this.course.set(lesson.locked ? course : withMediaLength(course, lid, clipSeconds(lesson)));
       this.lessonData.set(lesson);
       if (!lesson.locked) {
-        this.engagementPercent.set(initialEngagement(lesson));
+        this.engagementExact.set(initialEngagement(lesson));
         if (lesson.complete_on_open) {
           // OP164: the server completed it while sending it, so the list fetched alongside is one step
           // behind: fetch it again for the tick and the progress count.
@@ -424,7 +438,8 @@ export class LessonComponent {
   // ---- viewer callbacks -----------------------------------------------------
   protected onEngagement(pct: number): void {
     // Monotonic — engagement never decreases within a session.
-    this.engagementPercent.update((cur) => Math.max(cur, Math.min(100, Math.round(pct))));
+    // OP206: kept exact; the bar rounds it, and PDF and gallery rules compare the exact count.
+    this.engagementExact.update((cur) => Math.max(cur, Math.min(100, pct)));
   }
   protected onPositionSave(body: PositionSaveBody): void {
     const lid = this.lessonId();
@@ -432,7 +447,7 @@ export class LessonComponent {
       // OP200 (user 2026-12-04 a): when the server counted less, the bar goes down to its number.
       if (this.lessonId() !== lid || this.completed()) return;
       const pct = this.viewer()?.serverCount?.(reply, body);
-      if (pct != null) this.engagementPercent.set(Math.min(100, Math.round(pct)));
+      if (pct != null) this.engagementExact.set(Math.min(100, pct));
     }, (e) => {
       // Position saves fire on a cadence for time-based viewers, so a blanket toast
       // would spam. Surface only the external-link open/confirm 422 (the learner
@@ -600,15 +615,19 @@ function initialEngagement(l: LessonResponse): number {
     return pct(p.max_seen_seconds, l.content.audio.duration_seconds);
   }
   if ('max_page_reached' in p && 'pdf' in l.content) {
-    return pct(p.max_page_reached, l.content.pdf.page_count);
+    return share(p.max_page_reached, l.content.pdf.page_count); // OP206: exact
   }
   if ('scrolled_to_bottom' in p) return p.scrolled_to_bottom ? 100 : 0;
   if ('max_seen' in p && 'gallery' in l.content) {
-    return pct(p.max_seen + 1, l.content.gallery.images.length);
+    return share(p.max_seen + 1, l.content.gallery.images.length); // OP206: exact
   }
   if ('max_percent' in p) return Math.round(p.max_percent);
   if ('link_confirmed' in p) return p.link_confirmed ? 100 : 0;
   return 0;
+}
+/** OP206: n of d as an exact percent (at most 100), for count rules. */
+function share(n: number, d: number | null): number {
+  return d && d > 0 ? Math.min(100, (n / d) * 100) : 0;
 }
 function pct(n: number, d: number | null): number {
   return d && d > 0 ? Math.min(100, Math.round((n / d) * 100)) : 0;

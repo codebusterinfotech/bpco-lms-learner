@@ -391,11 +391,12 @@ test.describe('M4 · Lesson files: quiet link renewal, no download (SEC61, LF31)
     // The refused link is replaced by a fresh one from a new lesson fetch...
     await expect.poll(() => asked.length, { timeout: 15_000 }).toBeGreaterThan(1);
     expect(new URL(asked[1]).searchParams.get('sig')).not.toBe(new URL(asked[0]).searchParams.get('sig'));
-    // ...and page 1 really paints from it (a painted canvas gets its CSS size from the render;
-    // a blank one has none).
+    // ...and the pages on screen really paint from it (a painted canvas gets its CSS size from the
+    // render; a blank one has none). OP206: this completed lesson reopens at its saved last page,
+    // so the painted page is not always page 1.
     await expect
-      .poll(() => page.locator('.pdf-doc--cont canvas').first().evaluate((c) => (c as HTMLCanvasElement).style.width), { timeout: 15_000 })
-      .not.toBe('');
+      .poll(() => page.locator('.pdf-doc--cont canvas').evaluateAll((cs) => cs.some((c) => (c as HTMLCanvasElement).style.width !== '')), { timeout: 15_000 })
+      .toBe(true);
     await expect(page.locator('.pdf-error')).toHaveCount(0);
   });
 
