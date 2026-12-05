@@ -39,6 +39,7 @@ import { VideoViewerComponent } from './viewers/video-viewer.component';
 import { YoutubeViewerComponent } from './viewers/youtube-viewer.component';
 import { withMediaLength } from './lesson-length';
 import { MetaLinePipe } from '../shared/pipes/meta-line.pipe';
+import { lessonLockText } from '../shared/lock-text';
 
 /** OP182: an External link completion sent before the click was recorded is tried again at most this often. */
 const MAX_AUTO_RETRIES = 3;
@@ -165,12 +166,13 @@ export class LessonComponent {
   /** Next lesson resolved against the curriculum tree, for the Overview "Up next"
    *  card + mobile info sheet. Null when there's no next lesson (end of course) or
    *  it isn't in the loaded tree; `locked` drives the disabled/greyed variant. */
-  protected readonly upNext = computed<{ id: string; title: string; contentType: ContentType; locked: boolean } | null>(() => {
+  protected readonly upNext = computed<{ id: string; title: string; contentType: ContentType; locked: boolean; lockText: string } | null>(() => {
     const id = this.nextId();
     if (!id) return null;
     for (const m of this.modules()) {
       const l = m.lessons.find((x) => x.id === id);
-      if (l) return { id: l.id, title: l.title, contentType: l.content_type, locked: l.locked };
+      // OP207: the lock line follows the real reason (desktop Overview and the phone info sheet).
+      if (l) return { id: l.id, title: l.title, contentType: l.content_type, locked: l.locked, lockText: lessonLockText(l, this.accessEnded()) };
     }
     return null;
   });

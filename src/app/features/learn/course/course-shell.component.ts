@@ -10,6 +10,7 @@ import { SkeletonComponent } from '../shared/components/skeleton.component';
 import { DurationPipe } from '../shared/pipes/duration.pipe';
 import { CurriculumTreeComponent } from './curriculum-tree.component';
 import { MetaLinePipe } from '../shared/pipes/meta-line.pipe';
+import { moduleLockText } from '../shared/lock-text';
 
 interface CurrentLessonRef {
   lessonId: string;
@@ -285,6 +286,10 @@ export class CourseShellComponent {
     if (d < 0) return `${Math.abs(d)} day${Math.abs(d) === 1 ? '' : 's'} overdue`;
     if (d === 0) return 'Due today';
     return `${d} day${d === 1 ? '' : 's'} left`;
+  }
+  /** OP207: a locked module card's line from the real reason (wording agreed 2026-12-06). */
+  protected moduleLockLine(m: ModuleNode): string {
+    return moduleLockText(m, this.accessEnded());
   }
   protected moduleLocked(m: ModuleNode): boolean {
     return m.lessons.length > 0 && m.lessons.every((l) => l.locked);
