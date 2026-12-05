@@ -41,7 +41,6 @@ export type DripMode =
   | 'scheduled'
   | 'scheduled_and_sequential';
 export type CompletionRule = 'all_required' | 'percent_of_required';
-export type CertificateTrigger = 'on_completion' | 'on_quiz_pass' | 'manual' | 'none';
 export type QuestionType = 'single_choice' | 'multiple_choice' | 'true_false';
 
 /** Standard error envelope: `{ error, message, details }`; UI switches on `error`. */
@@ -232,7 +231,6 @@ export interface CourseDetailResponse {
     duration_estimate_minutes: number | null; // LF34: null when the course has no time estimate
     drip_mode: DripMode;
     completion_rule: CompletionRule;
-    certificate_trigger: CertificateTrigger;
     validity_period_days: number | null;
     /** SEC69: what this course keeps open after access ends (absent on old answers = completed_only). */
     closed_access?: ClosedAccess;
