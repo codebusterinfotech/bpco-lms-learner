@@ -23,7 +23,6 @@ import { SkeletonComponent } from '../shared/components/skeleton.component';
 import { CONTENT_TYPE_META, formatClipLength, formatDurationMinutes } from '../tokens/content-types';
 import {
   ENGAGEMENT_THRESHOLDS,
-  ENGAGEMENT_TOOLTIP,
   effectiveThreshold,
   markCompleteState,
 } from '../tokens/engagement';
@@ -279,18 +278,6 @@ export class LessonComponent {
     if (ct === 'gallery' && !this.galleryContent()) return true;
     if (ct === 'youtube' && !this.youtubeContent()) return true;
     return false;
-  });
-  protected readonly engagementTooltip = computed(() => {
-    const ct = this.contentType();
-    if (!ct) return '';
-    const cfg = this.configuredThreshold();
-    // Reflect the admin-configured threshold in the tooltip for numeric media
-    // (the static map wording assumes the frozen default).
-    if (cfg != null) {
-      if (ct === 'video' || ct === 'youtube') return `Watch at least ${cfg}% to mark complete`;
-      if (ct === 'audio') return `Listen to at least ${cfg}% to mark complete`;
-    }
-    return ENGAGEMENT_TOOLTIP[ct];
   });
   protected readonly typeLabel = computed(() => {
     const ct = this.contentType();
