@@ -126,6 +126,8 @@ export interface LearnerHomeResponse {
   /** LF49: replaces recently_enrolled on Home (missing from an API older than LF49). */
   not_started?: NotStartedItem[];
   completed: CompletedItem[];
+  /** OP210: every completed enrolment, earlier ones hidden from the lists after a re-enrol included (the Completed tile). */
+  completed_total?: number;
   /** LF21: real tracked lesson time across the learner's courses (not cancelled), in seconds. */
   time_spent_seconds: number;
   // LF49 review (user 2026-11-14): charts and quiz results. Optional: missing from an older API.
