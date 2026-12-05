@@ -1,6 +1,7 @@
 // src/app/features/learn/course/course-shell.component.ts
 import { lessonProgressText, requiredProgress } from '../shared/lesson-progress-text';
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { CertCardComponent } from '../certificates/cert-card.component';
@@ -30,7 +31,7 @@ interface CurrentLessonRef {
 @Component({
   selector: 'app-course-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MetaLinePipe, DatePipe, RouterLink, SkeletonComponent, DurationPipe, CurriculumTreeComponent, CertCardComponent],
+  imports: [MetaLinePipe, DatePipe, NgTemplateOutlet, RouterLink, SkeletonComponent, DurationPipe, CurriculumTreeComponent, CertCardComponent],
   templateUrl: './course-shell.component.html',
   styleUrl: './course-shell.component.scss',
 })
@@ -42,6 +43,8 @@ export class CourseShellComponent {
   protected readonly data = signal<CourseDetailResponse | null>(null);
   protected readonly loading = signal(true);
   protected readonly error = signal(false);
+  /** OP209: the course reply was 404 (course deleted, or a wrong link): no Try again. */
+  protected readonly gone = signal(false);
   protected readonly aboutExpanded = signal(false);
   /** Whether the (clamped) About text actually overflows 5 lines — gates the toggle. */
   protected readonly aboutOverflow = signal(false);
@@ -153,6 +156,30 @@ export class CourseShellComponent {
     }
   });
 
+  /** OP208 (wording agreed 2026-12-06): the phone bar's top line follows the "After access ends" setting. */
+  protected readonly endedBarLine = computed(() => {
+    switch (this.course()?.closed_access ?? 'completed_only') {
+      case 'all':
+        return 'All lessons open, read-only';
+      case 'none':
+        return 'Lessons closed';
+      default:
+        return 'Completed lessons open';
+    }
+  });
+
+  /**
+   * The phone due tile (wording agreed 2026-12-06). OP208: an ended course shows "—" with "Due date"
+   * (no countdown). OP211: overdue shows the days with "Overdue", never a minus sign.
+   */
+  protected readonly dueTile = computed<{ value: string; label: string; tone: 'amber' | 'overdue' | 'plain' }>(() => {
+    if (this.accessEnded()) return { value: '—', label: 'Due date', tone: 'plain' };
+    const d = this.dueDays();
+    if (d == null) return { value: '—', label: 'Due in', tone: 'amber' };
+    if (d < 0) return { value: `${Math.abs(d)}d`, label: 'Overdue', tone: 'overdue' };
+    return { value: `${d}d`, label: 'Due in', tone: 'amber' };
+  });
+
   /** ITEM #8: review CTA target — the first non-locked lesson (fallback: overview). */
   protected readonly reviewLink = computed<string[]>(() => {
     for (const m of this.modules()) {
@@ -191,12 +218,15 @@ export class CourseShellComponent {
   protected async load(): Promise<void> {
     this.loading.set(true);
     this.error.set(false);
+    this.gone.set(false);
     try {
       const res = await this.api.getCourse(this.enrolmentId());
       this.data.set(res);
       void this.loadCertificate(res.course.id);
-    } catch {
-      this.error.set(true);
+    } catch (e) {
+      // OP209: 404 = the course is gone for good; anything else may pass, so it keeps Try again.
+      if ((e as HttpErrorResponse)?.status === 404) this.gone.set(true);
+      else this.error.set(true);
     } finally {
       this.loading.set(false);
     }
@@ -280,6 +310,8 @@ export class CourseShellComponent {
     }
   }
   protected dueLabel(): string {
+    // OP208: an ended course never counts down its due date.
+    if (this.accessEnded()) return 'Access ended';
     const d = this.dueDays();
     if (d == null) return 'No due date';
     // Plain words on its own line under the date (was "60d left" squeezed after it).

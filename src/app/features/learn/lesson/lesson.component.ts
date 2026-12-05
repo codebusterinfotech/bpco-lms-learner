@@ -102,6 +102,8 @@ export class LessonComponent {
   protected readonly lessonData = signal<LessonFetchResponse | null>(null);
   protected readonly loading = signal(true);
   protected readonly error = signal(false);
+  /** OP209: 404 for the course (deleted, or a wrong link) or only for this lesson (deleted): no Try again. */
+  protected readonly gone = signal<'course' | 'lesson' | null>(null);
 
   /** OP206: what the viewer reported, not rounded (2 of 6 pages is 33.33...). */
   private readonly engagementExact = signal(0);
@@ -424,13 +426,24 @@ export class LessonComponent {
     this.openedCourseDone.set(false);
     this.celebrating.set(false);
     this.drawerOpen.set(false);
+    this.gone.set(null);
     try {
-      const [course, lesson] = await Promise.all([
+      const [courseRes, lessonRes] = await Promise.allSettled([
         // Course is cached-ish per enrolment; a re-fetch is cheap and keeps the
         // curriculum tree progress fresh after completing a lesson.
         this.api.getCourse(eid),
         this.api.getLesson(eid, lid),
       ]);
+      // OP209: tell a course that is gone from a lesson that is gone from any other failure.
+      const is404 = (r: PromiseSettledResult<unknown>) => r.status === 'rejected' && (r.reason as HttpErrorResponse)?.status === 404;
+      if (courseRes.status === 'rejected' || lessonRes.status === 'rejected') {
+        if (is404(courseRes)) this.gone.set('course');
+        else if (courseRes.status === 'fulfilled' && is404(lessonRes)) this.gone.set('lesson');
+        else this.error.set(true);
+        return;
+      }
+      const course = courseRes.value;
+      const lesson = lessonRes.value;
       // OP205: the list was fetched alongside the lesson, before the server saved the clip length.
       this.course.set(lesson.locked ? course : withMediaLength(course, lid, clipSeconds(lesson)));
       this.lessonData.set(lesson);

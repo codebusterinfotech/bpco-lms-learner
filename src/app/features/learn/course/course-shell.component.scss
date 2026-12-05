@@ -124,6 +124,8 @@
 .mt-ico { width: 22px; height: 22px; margin-bottom: 2px; border-radius: 6px; display: grid; place-items: center; background: var(--brand-bg, #fff1da); color: var(--brand-dark, #c2410c); svg { width: 12px; height: 12px; } }
 .mt-val { font-size: 0.9rem; font-weight: 800; color: var(--text); }
 .m-tilebox--amber .mt-val { color: #b45309; }
+/* OP211: overdue in the same red as Home and My Courses. */
+.m-tilebox--overdue .mt-val, .m-tilebox--overdue .mt-label { color: #dc2626; }
 .mt-label { font-size: 0.6rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-soft, #94a3b8); }
 
 .m-sec-head { display: block; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-soft, #94a3b8); margin-bottom: 10px; }

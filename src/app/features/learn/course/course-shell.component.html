@@ -6,6 +6,12 @@
       <app-skeleton height="480px" radius="14px" />
     </div>
   </div>
+} @else if (gone()) {
+  <!-- OP209: the course was deleted (or the link is wrong): no Try again, it would never help. -->
+  <div class="state-box" data-testid="course-gone">
+    <p>This course is no longer available</p>
+    <a class="back-link" routerLink="/courses">Back to My Courses</a>
+  </div>
 } @else if (error()) {
   <div class="state-box">
     <p>We couldn't load this course.</p>
@@ -13,6 +19,19 @@
     <a class="back-link" routerLink="/courses">Back to My Courses</a>
   </div>
 } @else if (course(); as c) {
+  <!-- ITEM #8 / OP208: the "Access ended" banner, the same on desktop and phone (phone has the
+       My Courses link in its back row, so it leaves the button out). -->
+  <ng-template #endedBanner let-showBack="showBack">
+    <div class="status-banner status-banner--ended" role="status">
+      <span class="sb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg></span>
+      <div class="sb-txt">
+        <span class="sb-title">Access ended</span>
+        <span class="sb-sub">Your access to this course has {{ status() === 'expired' ? 'expired' : 'been cancelled' }}. {{ endedNote() }}</span>
+      </div>
+      @if (showBack) { <a class="sb-back" routerLink="/courses">My Courses ›</a> }
+    </div>
+  </ng-template>
+
   <!-- ============ DESKTOP (two-pane) ============ -->
   <div class="cs-desktop">
     <nav class="crumbs" aria-label="Breadcrumb">
@@ -52,14 +71,7 @@
         <!-- ITEM #8: read-only "Access ended" banner replaces the resume CTA when the
              enrolment is cancelled/expired; "Review" banner when completed. -->
         @if (accessEnded()) {
-          <div class="status-banner status-banner--ended" role="status">
-            <span class="sb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg></span>
-            <div class="sb-txt">
-              <span class="sb-title">Access ended</span>
-              <span class="sb-sub">Your access to this course has {{ status() === 'expired' ? 'expired' : 'been cancelled' }}. {{ endedNote() }}</span>
-            </div>
-            <a class="sb-back" routerLink="/courses">My Courses ›</a>
-          </div>
+          <ng-container [ngTemplateOutlet]="endedBanner" [ngTemplateOutletContext]="{ showBack: true }" />
         } @else if (status() === 'completed') {
           <div class="status-banner status-banner--review" role="status">
             <span class="sb-ico sb-ico--done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg></span>
@@ -99,7 +111,7 @@
           </div>
           <div class="ms-item">
             <span class="ms-ico ms-ico--amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg></span>
-            <div><span class="ms-label">Due date</span>@if (enrolment()?.due_date; as due) {<span class="ms-val ms-val--amber ms-val--nowrap">{{ due | date: 'd MMM' }}</span><span class="ms-sub ms-sub--amber" data-testid="due-left">{{ dueLabel() }}</span>} @else {<span class="ms-val">—</span>}</div>
+            <div><span class="ms-label">Due date</span>@if (enrolment()?.due_date; as due) {<span class="ms-val ms-val--nowrap" [class.ms-val--amber]="!accessEnded()">{{ due | date: 'd MMM' }}</span><span class="ms-sub" [class.ms-sub--amber]="!accessEnded()" data-testid="due-left">{{ dueLabel() }}</span>} @else {<span class="ms-val">—</span>}</div>
           </div>
           <div class="ms-item">
             <span class="ms-ico ms-ico--purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2" /><polyline points="2 17 12 22 22 17" /><polyline points="2 12 12 17 22 12" /></svg></span>
@@ -180,6 +192,11 @@
         <app-cert-card class="cs-cert-card" [cert]="cert" />
       }
 
+      <!-- OP208: phone gets the same reason banner as desktop. -->
+      @if (accessEnded()) {
+        <ng-container [ngTemplateOutlet]="endedBanner" [ngTemplateOutletContext]="{ showBack: false }" />
+      }
+
       <div class="m-tiles">
         <div class="m-tilebox">
           <span class="mt-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg></span>
@@ -193,9 +210,10 @@
           <span class="mt-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg></span>
           <span class="mt-val">{{ modules().length }}</span><span class="mt-label">Modules</span>
         </div>
-        <div class="m-tilebox m-tilebox--amber">
+        <!-- OP208: no countdown once access ended. OP211: overdue says so, never "-1d". -->
+        <div class="m-tilebox m-tilebox--due" [class.m-tilebox--amber]="dueTile().tone === 'amber'" [class.m-tilebox--overdue]="dueTile().tone === 'overdue'">
           <span class="mt-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg></span>
-          <span class="mt-val">@if (dueDays() != null) { {{ dueDays() }}d } @else { — }</span><span class="mt-label">Due in</span>
+          <span class="mt-val">{{ dueTile().value }}</span><span class="mt-label">{{ dueTile().label }}</span>
         </div>
       </div>
 
@@ -218,7 +236,7 @@
       <div class="m-resume m-resume--ended" role="status">
         <span class="m-resume-play m-resume-play--ended"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg></span>
         <span class="m-resume-txt">
-          <span class="m-resume-eyebrow">Read-only</span>
+          <span class="m-resume-eyebrow">{{ endedBarLine() }}</span>
           <span class="m-resume-title">Access ended</span>
         </span>
       </div>

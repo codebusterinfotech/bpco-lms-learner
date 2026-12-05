@@ -6,6 +6,7 @@ import type { LessonNode, LockReason, ModuleNode } from '../models/learner.model
 import { ContentPillComponent } from '../shared/components/content-pill.component';
 import { CONTENT_TYPE_META, formatClipLength, formatDurationMinutes } from '../tokens/content-types';
 import * as dates from '../../../shared/format/dates';
+import { moduleCountText } from '../shared/lesson-progress-text';
 
 /**
  * Reusable module→lesson accordion (L02 desktop left pane, M02 mobile curriculum,
@@ -51,7 +52,7 @@ import * as dates from '../../../shared/format/dates';
                 </span>
               }
             } @else {
-              <span class="mod-count">{{ m.lessons_completed }} / {{ m.total_required_lessons }}</span>
+              <span class="mod-count">{{ countText(m) }}</span>
             }
             <svg class="mod-chev" [class.mod-chev--open]="isOpen(m)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
           </button>
@@ -81,6 +82,8 @@ import * as dates from '../../../shared/format/dates';
                   <app-content-pill [type]="l.content_type" [showLabel]="false" />
                   <span class="linfo">
                     <span class="ltitle">{{ l.title }}</span>
+                    <!-- OP201 (DEC-218 Q10): optional lessons are marked; they never count towards progress. -->
+                    @if (!l.is_required) { <span class="opt-tag">Optional</span> }
                     <span class="lmeta">
                       @if (l.locked) {
                         <span class="lock-copy">{{ lockCopy(l) }}</span>
@@ -137,6 +140,7 @@ import * as dates from '../../../shared/format/dates';
       .lrow--locked .ltitle { color: var(--text-soft, #94a3b8); }
       .lrow--done .ltitle { color: var(--text-muted, #64748b); }
       .lmeta { font-size: 0.7rem; color: var(--text-muted, #64748b); }
+      .opt-tag { align-self: flex-start; font-size: 0.625rem; font-weight: 700; line-height: 1; padding: 3px 6px; margin: 1px 0 2px; border-radius: 5px; background: var(--surface-alt, #f1f5f9); color: var(--text-muted, #64748b); letter-spacing: 0.02em; }
       .lock-copy { color: #b45309; font-weight: 600; }
       .lrow-lock { width: 14px; height: 14px; color: var(--text-soft, #94a3b8); flex: 0 0 auto; }
       .tree--drawer .mod-head { padding: 16px 4px; }
@@ -227,6 +231,10 @@ export class CurriculumTreeComponent {
   protected matchLabel(m: ModuleNode): string {
     const n = this.moduleMatchCount(m);
     return `${n} ${n === 1 ? 'match' : 'matches'}`;
+  }
+  /** OP201: "1 / 3 required" when the module also has optional lessons. */
+  protected countText(m: ModuleNode): string {
+    return moduleCountText(m.lessons_completed, m.total_required_lessons, m.lessons.some((l) => !l.is_required));
   }
   protected typeLabel(l: LessonNode): string {
     return CONTENT_TYPE_META[l.content_type].label;

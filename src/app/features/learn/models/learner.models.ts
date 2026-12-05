@@ -234,8 +234,8 @@ export interface CourseDetailResponse {
     validity_period_days: number | null;
     /** SEC69: what this course keeps open after access ends (absent on old answers = completed_only). */
     closed_access?: ClosedAccess;
-    /** Optional — present on the live backend / my-courses; drives the category eyebrow. */
-    category?: { id: string; name: string };
+    /** OP191: the course's category for the course page's eyebrow line (null: the course has none). */
+    category?: { id: string; name: string } | null;
   };
   modules: ModuleNode[];
 }

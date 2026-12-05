@@ -41,6 +41,8 @@
 .ls-pill { display: inline-flex; }
 .ls-title { font-size: 1.7rem; font-weight: 800; color: var(--text); line-height: 1.2; margin: 10px 0 8px; letter-spacing: -0.01em; }
 .ls-submeta { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--text-muted, #64748b); svg { width: 15px; height: 15px; } }
+/* OP201: small grey "Optional" tag (desktop line under the title, phone meta line). */
+.opt-tag { flex: 0 0 auto; font-size: 0.66rem; font-weight: 700; line-height: 1; padding: 3px 7px; border-radius: 5px; background: var(--surface-alt, #f1f5f9); color: var(--text-muted, #64748b); letter-spacing: 0.02em; }
 
 .ls-stage { border-radius: 14px; }
 

@@ -12,6 +12,7 @@ import type { CertificateListItem, CompletionSummaryResponse, CourseDetailRespon
 import { SkeletonComponent } from '../shared/components/skeleton.component';
 import { formatDurationMinutes } from '../tokens/content-types';
 import { MetaLinePipe } from '../shared/pipes/meta-line.pipe';
+import { completionTimeText } from '../shared/completion-time';
 
 /**
  * Course completion celebration (L14 desktop / M14 mobile). Fetches the
@@ -66,6 +67,12 @@ export class CompletionComponent {
   protected readonly firstName = computed(() => this.auth.currentUser()?.name?.trim().split(/\s+/)[0] ?? 'there');
   protected readonly fullName = computed(() => this.auth.currentUser()?.name ?? '');
   protected readonly issuer = computed(() => this.auth.me()?.tenant?.name ?? this.auth.currentUser()?.subdomain ?? 'your organisation');
+
+  /** OP202: "Under 1 min", "45 min", "2 h 15 min", or whole days (never "1d" for a same-day course). */
+  protected readonly timeText = computed(() => {
+    const e = this.summary()?.enrolment;
+    return e?.completed_at ? completionTimeText(e.enrolled_at, e.completed_at) : '';
+  });
 
   protected readonly courseTitle = computed(() => this.summary()?.enrolment.course_title ?? this.course()?.course.title ?? '');
   protected readonly finalScore = computed(() => this.summary()?.stats.final_quiz?.best_score_percent ?? null);

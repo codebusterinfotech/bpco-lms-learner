@@ -32,7 +32,7 @@ test.describe('Access ended (SEC69)', () => {
     await ok(await admin.post('/api/v1/admin/enrolments', { data: { course_id: course['id'], targets: { user_ids: [plainId] } } }));
 
     await ok(await page.request.post(`${origin()}/api/v1/auth/login`, { data: { email: fx.users.plain.email, password: fx.users.plain.password } }));
-    const mine = await ok<{ data?: Array<{ enrolment_id: string; course: { title: string } }> }>(await page.request.get(`${origin()}/api/v1/learner/my-courses?page_size=50&search=${encodeURIComponent(title)}`));
+    const mine = await ok<{ data?: { enrolment_id: string; course: { title: string } }[] }>(await page.request.get(`${origin()}/api/v1/learner/my-courses?page_size=50&search=${encodeURIComponent(title)}`));
     const enrolmentId = mine.data!.find((e) => e.course.title === title)!.enrolment_id;
     await ok(await admin.post(`/api/v1/admin/enrolments/${enrolmentId}/cancel`, { data: { reason: 'SEC69 check' } }));
     return { enrolmentId, lessonId: lesson['id'] };
@@ -70,7 +70,8 @@ test.describe('Access ended (SEC69)', () => {
     await page.setViewportSize({ width: 1280, height: 844 });
     const { enrolmentId, lessonId } = await cancelledCourse(page, 'none');
     await page.goto(`${origin()}/courses/${enrolmentId}`);
-    await expect(page.getByText('Your access to this course has been cancelled. Its lessons can no longer be opened.')).toBeVisible();
+    // OP208: the phone layout carries the same banner (hidden on desktop), so look in the desktop layout.
+    await expect(page.locator('.cs-desktop').getByText('Your access to this course has been cancelled. Its lessons can no longer be opened.')).toBeVisible();
     await expect(page.getByText('Access ended', { exact: true }).first()).toBeVisible();
     await expect(page.getByText(/Unlocks after Module/)).toHaveCount(0);
     await page.goto(`${origin()}/courses/${enrolmentId}/lessons/${lessonId}`);

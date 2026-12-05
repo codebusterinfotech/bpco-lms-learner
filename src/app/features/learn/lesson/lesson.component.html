@@ -3,6 +3,17 @@
     <app-skeleton width="100%" height="64px" />
     <app-skeleton width="100%" height="420px" radius="14px" />
   </div>
+} @else if (gone(); as g) {
+  <!-- OP209 (wording agreed 2026-12-06): a deleted course or lesson; no Try again, it would never help. -->
+  <div class="ls-errbox" data-testid="lesson-gone">
+    @if (g === 'course') {
+      <p>This course is no longer available</p>
+      <a class="ls-back-link" routerLink="/courses">Back to My Courses</a>
+    } @else {
+      <p>This lesson is no longer available.</p>
+      <a class="ls-back-link" [routerLink]="['/courses', enrolmentId()]">Back to course</a>
+    }
+  </div>
 } @else if (error()) {
   <div class="ls-errbox">
     <p>We couldn't load this lesson.</p>
@@ -114,6 +125,7 @@
           <div class="lm-meta">
             <app-content-pill [type]="contentType()!" />
             <span>Module {{ modulePos() }} · Lesson {{ lessonPlace().index }}</span>
+            @if (!m.is_required) { <span class="opt-tag" data-testid="lesson-optional-tag">Optional</span> }
           </div>
         </div>
         }
@@ -173,6 +185,8 @@
               {{ durationLabel() }} ·
             }
             Module {{ modulePos() }}, Lesson {{ lessonPlace().index }}@if (lessonPlace().count) { of {{ lessonPlace().count }} }
+            <!-- OP201 (DEC-218 Q10): an optional lesson says so; it never counts towards progress. -->
+            @if (!m.is_required) { <span class="opt-tag" data-testid="lesson-optional-tag">Optional</span> }
           </div>
         </div>
 
