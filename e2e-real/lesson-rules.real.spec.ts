@@ -38,7 +38,12 @@ test.describe('Lesson completion rules (SEC40)', () => {
     const mine = await ok<{ data?: { enrolment_id: string; course: { title: string } }[] }>(await page.request.get(`${origin()}/api/v1/learner/my-courses?page_size=50&search=${encodeURIComponent(lesson.title)}`));
     const enrolment = mine.data!.find((e) => e.course.title === lesson.title)!;
     const url = `${origin()}/api/v1/learner/courses/${enrolment.enrolment_id}/lessons/${lesson.lessonId}`;
+    // OP232, OP233: wait for the app's own lesson request. A status call sent before it could complete a
+    // "complete on open" lesson ahead of the app (no "Course complete." note), or carry the session the
+    // app's start-up refresh is replacing (401 "Your session is no longer valid").
+    const appLoaded = page.waitForResponse((r) => r.request().method() === 'GET' && r.url() === url);
     await page.goto(`${origin()}/courses/${enrolment.enrolment_id}/lessons/${lesson.lessonId}`);
+    await appLoaded;
     return {
       status: async () => (await ok<{ progress: { status: string } }>(await page.request.get(url))).progress.status,
     };
