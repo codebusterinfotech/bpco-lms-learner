@@ -74,7 +74,11 @@ test.describe('Lock texts and prerequisites (OP207, OP171)', () => {
 
   const signIn = async (page: Page) =>
     ok(await page.request.post(`${origin()}/api/v1/auth/login`, { data: { email: fx.users.plain.email, password: fx.users.plain.password } }));
-  /** "Unlocks 13 Dec" / "Unlocks 13 Dec 2026", as the page formats it in the browser's zone. */
+  /**
+   * "Unlocks 13 Dec" / "Unlocks 13 Dec 2026", as the page formats it in the browser's zone.
+   * OP237: called before page.goto. A call made while the app starts could carry the session that the
+   * app's start-up refresh is replacing (401 "Your session is no longer valid", seen in CI; as OP233).
+   */
   const dateText = async (page: Page, enrolmentId: string, lessonKey: string, withYear: boolean) => {
     const detail = await ok<{ modules: { lessons: { id: string; unlock_at: string | null }[] }[] }>(await page.request.get(`${origin()}/api/v1/learner/courses/${enrolmentId}`));
     const at = detail.modules.flatMap((m) => m.lessons).find((l) => l.id === ids[lessonKey])!.unlock_at!;
@@ -84,9 +88,10 @@ test.describe('Lock texts and prerequisites (OP207, OP171)', () => {
   test('OP207-01 desktop module cards: a date lock shows the date, an order lock says to complete the earlier lessons', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await signIn(page);
+    const unlocks = await dateText(page, scheduled, 's3', false);
     await page.goto(`${origin()}/courses/${scheduled}`);
     const week2 = page.locator('.ov-card', { hasText: 'Week two' });
-    await expect(week2.locator('.ov-locked')).toHaveText(await dateText(page, scheduled, 's3', false));
+    await expect(week2.locator('.ov-locked')).toHaveText(unlocks);
     await expect(page.getByText(/Unlocks after Module/)).toHaveCount(0);
 
     await page.goto(`${origin()}/courses/${sequential}`);
@@ -96,8 +101,9 @@ test.describe('Lock texts and prerequisites (OP207, OP171)', () => {
   test('OP207-02 desktop Up next: date lock shows the date, order lock says to complete the earlier lessons', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await signIn(page);
+    const unlocks = await dateText(page, scheduled, 's3', true);
     await page.goto(`${origin()}/courses/${scheduled}/lessons/${ids['s2']}`);
-    await expect(page.locator('.ls-up--locked')).toContainText(await dateText(page, scheduled, 's3', true));
+    await expect(page.locator('.ls-up--locked')).toContainText(unlocks);
     await page.goto(`${origin()}/courses/${sequential}/lessons/${ids['key']}`);
     await expect(page.locator('.ls-up--locked')).toContainText(ORDER);
     await expect(page.getByText('Unlocks after you complete this lesson')).toHaveCount(0);
@@ -106,10 +112,11 @@ test.describe('Lock texts and prerequisites (OP207, OP171)', () => {
   test('OP207-03 phone info sheet Up next says the same', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page);
+    const unlocks = await dateText(page, scheduled, 's3', true);
     await page.goto(`${origin()}/courses/${scheduled}/lessons/${ids['s2']}`);
     await page.getByRole('button', { name: 'Lesson info' }).click();
     const sheet = page.getByRole('dialog', { name: 'Lesson details' });
-    await expect(sheet.locator('.ls-up--locked')).toContainText(await dateText(page, scheduled, 's3', true));
+    await expect(sheet.locator('.ls-up--locked')).toContainText(unlocks);
     await page.goto(`${origin()}/courses/${sequential}/lessons/${ids['key']}`);
     await page.getByRole('button', { name: 'Lesson info' }).click();
     await expect(page.getByRole('dialog', { name: 'Lesson details' }).locator('.ls-up--locked')).toContainText(ORDER);
