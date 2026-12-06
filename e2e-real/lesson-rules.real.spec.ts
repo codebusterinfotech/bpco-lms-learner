@@ -103,6 +103,35 @@ test.describe('Lesson completion rules (SEC40)', () => {
     await expect.poll(() => l.status()).toBe('completed');
   });
 
+  // OP238 (user 2026-12-06): a save that reaches the server late must not cost listening time; the
+  // time it did not use carries forward to the next save (seen in CI: 77% after listening to the end).
+  test('audio at 2x: a save that reaches the server 3 s late still counts in full, and Mark complete works (OP238)', async ({ page }) => {
+    const frame = Buffer.alloc(417);
+    frame.set([0xff, 0xfb, 0x90, 0x00]);
+    const mp3 = Buffer.concat(Array.from({ length: 1000 }, () => frame));
+    const lesson = await lessonFor('audio', async (id) =>
+      ok(await admin.post(`/api/v1/admin/lessons/${id}/audio`, { multipart: { file: { name: 'talk.mp3', mimeType: 'audio/mpeg', buffer: mp3 } } })),
+    );
+    await page.route('**/uploads/**', (route) => route.fulfill({ status: 200, contentType: 'audio/mpeg', body: mp3 }));
+    let listening = false;
+    let savesWhileListening = 0;
+    await page.route('**/position', async (route) => {
+      // The second save made while listening is held back 3 s, as on a patchy connection.
+      if (listening && ++savesWhileListening === 2) await new Promise((done) => setTimeout(done, 3_000));
+      await route.fallback();
+    });
+    const l = await openLesson(page, lesson);
+    await page.waitForFunction(() => (document.querySelector('audio')?.duration ?? 0) > 0);
+    for (let i = 0; i < 3; i++) await page.getByRole('button', { name: /^Playback speed/ }).click();
+    await expect(page.getByRole('button', { name: 'Playback speed 2x' })).toBeVisible();
+    listening = true;
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await page.waitForFunction(() => document.querySelector('audio')?.ended === true, null, { timeout: 30_000 });
+    expect(savesWhileListening).toBeGreaterThanOrEqual(2);
+    await markButton(page).click();
+    await expect.poll(() => l.status()).toBe('completed');
+  });
+
   // An MP4 header (the API checks the bytes, SEC52), then padding.
   const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypmp42'), Buffer.alloc(2036)]);
   const videoLesson = () =>
