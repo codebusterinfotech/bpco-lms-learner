@@ -210,8 +210,9 @@ export class GalleryViewerComponent {
     effect(() => {
       const p = this.progress();
       const start = p && 'max_seen' in p ? p.position : 0;
-      const seen = new Set<number>();
-      for (let i = 0; i <= (p && 'max_seen' in p ? p.max_seen : 0); i++) seen.add(i);
+      // OP180: exactly the images the server says were opened (it used to tick every image up to
+      // the furthest one, so a jump to the last image ticked the ones in between).
+      const seen = new Set<number>(p && 'max_seen' in p ? (p.seen ?? [0]) : [0]);
       seen.add(start);
       this.index.set(start);
       this.seen.set(seen);
@@ -243,7 +244,7 @@ export class GalleryViewerComponent {
     this.index.set(n);
     this.seen.update((s) => { const next = new Set(s); next.add(n); return next; });
     this.emit();
-    this.positionSave.emit({ position: n, max_seen: Math.max(...this.seen()), time_spent_delta_seconds: 3 });
+    this.positionSave.emit({ position: n, time_spent_delta_seconds: 3 }); // OP180: the image opened
   }
   private emit(): void {
     const total = this.images().length || 1;

@@ -113,6 +113,8 @@ export class LibraryComponent {
   protected readonly completedCount = computed(
     () => this.myCourses().filter((c) => c.status === 'completed').length,
   );
+  /** OP210 (user 2026-12-05): the Completed tile also counts an earlier completion hidden after a re-enrol. */
+  protected readonly completedTileCount = computed(() => hv.completedTileCount(this.home(), this.completedCount()));
   protected readonly dueThisWeekCount = computed(
     () => this.dueSoon().filter((d) => d.days_until_due <= 7).length,
   );

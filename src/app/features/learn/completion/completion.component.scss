@@ -12,6 +12,9 @@
 .star--2 { top: 24%; right: 14%; animation-delay: 0.4s; }
 .star--3 { top: 44%; left: 8%; font-size: 0.9rem; animation-delay: 0.8s; }
 .star--4 { top: 52%; right: 10%; animation-delay: 1.2s; }
+/* OP202: on phone the third star sits inside the hero card, just left of the trophy (84px wide,
+   centred), so it never lands on a tile whatever the page height. */
+.cm-hero .star--3 { top: 46px; left: calc(50% - 76px); }
 @keyframes twinkle { 0%, 100% { opacity: 0.4; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1.1); } }
 
 /* ============ certificate: READY state (M6) — celebratory card + Download PDF ============ */

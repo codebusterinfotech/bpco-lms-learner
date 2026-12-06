@@ -86,3 +86,14 @@ describe('Home charts helpers (LF49 review)', () => {
     expect(hv.overallPercent(undefined)).toBe(0);
   });
 });
+
+describe('Completed tile (OP210)', () => {
+  it('uses the API total, which still counts an earlier completion hidden after a re-enrol', () => {
+    expect(hv.completedTileCount(home({ completed_total: 3 }), 2)).toBe(3);
+    expect(hv.completedTileCount(home({ completed_total: 0 }), 0)).toBe(0);
+  });
+  it('falls back to the completed courses in the list with an older API, or before Home has loaded', () => {
+    expect(hv.completedTileCount(home(), 2)).toBe(2);
+    expect(hv.completedTileCount(null, 1)).toBe(1);
+  });
+});

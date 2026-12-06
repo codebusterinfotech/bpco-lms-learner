@@ -6,6 +6,7 @@
  *
  *   formatDate              "5 Oct 2026"
  *   formatDateTime          "5 Oct 2026, 3:04 PM"
+ *   formatDayMonth          "5 Dec"
  *   formatDayMonthLong      "5 October"
  *   formatDayMonthLongTime  "5 October, 3:04 PM"
  *   formatDayMonthTime      "5 Oct, 3:04 PM"
@@ -35,6 +36,8 @@ function make(fmt: (d: Date) => string) {
 
 export const formatDate = make((d) => DATE.format(d));
 export const formatDateTime = make((d) => `${DATE.format(d)}, ${TIME.format(d)}`);
+/** "5 Dec" (OP207: module card lock line, same as the phone list chip). */
+export const formatDayMonth = make((d) => DAY_MONTH.format(d));
 export const formatDayMonthLong = make((d) => DAY_MONTH_LONG.format(d));
 export const formatDayMonthLongTime = make((d) => `${DAY_MONTH_LONG.format(d)}, ${TIME.format(d)}`);
 export const formatDayMonthTime = make((d) => `${DAY_MONTH.format(d)}, ${TIME.format(d)}`);

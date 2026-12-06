@@ -29,6 +29,7 @@ import type {
   MyCoursesResponse,
   NotificationsResponse,
   PositionSaveBody,
+  PositionSaveReply,
   SaveAnswersBody,
   SubmitResponse,
 } from '../models/learner.models';
@@ -208,9 +209,10 @@ export class LearnerApiClient {
     );
   }
 
-  savePosition(enrolmentId: string, lessonId: string, body: PositionSaveBody): Promise<void> {
+  /** OP200: video and audio answer with what the server counted (PositionSaveReply). */
+  savePosition(enrolmentId: string, lessonId: string, body: PositionSaveBody): Promise<PositionSaveReply | null> {
     return firstValueFrom(
-      this.http.patch<void>(this.positionUrl(enrolmentId, lessonId), body),
+      this.http.patch<PositionSaveReply | null>(this.positionUrl(enrolmentId, lessonId), body),
     );
   }
 

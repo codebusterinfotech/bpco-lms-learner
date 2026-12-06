@@ -207,7 +207,7 @@ const pdfContent = (name: string, _pageCount: number, autoCompleteOnLastPage = f
     thumbnail_url: `https://picsum.photos/seed/${name}/480/640`,
   },
 });
-const textContent = (html: string): ContentPayload => ({ text: { content_html: html, auto_complete_on_scroll: true } }); // LF29: admin default
+const textContent = (html: string): ContentPayload => ({ text: { content_html: html } });
 const audioContent = (name: string, durationSeconds: number): ContentPayload => ({
   audio: {
     storage_url: `/assets/samples/${name}.mp3`,
@@ -271,7 +271,7 @@ interface FxCourse {
   duration_estimate_minutes: number | null;
   drip_mode: DripMode;
   completion_rule: 'all_required' | 'percent_of_required';
-  certificate_trigger: 'on_completion' | 'on_quiz_pass' | 'manual' | 'none';
+  issues_certificate: boolean; // OP175: the course's certificate switch
   validity_period_days: number | null;
   category: { id: string; name: string };
 }
@@ -342,7 +342,7 @@ export const ENROLMENTS: FxEnrolment[] = [
       duration_estimate_minutes: 118,
       drip_mode: 'sequential_lesson',
       completion_rule: 'all_required',
-      certificate_trigger: 'on_completion',
+      issues_certificate: true,
       validity_period_days: 365,
       category: { id: 'cat-compliance', name: 'Compliance' },
     },
@@ -584,7 +584,7 @@ export const ENROLMENTS: FxEnrolment[] = [
       duration_estimate_minutes: 34,
       drip_mode: 'free',
       completion_rule: 'all_required',
-      certificate_trigger: 'on_completion',
+      issues_certificate: true,
       validity_period_days: 365,
       category: { id: 'cat-security', name: 'Security' },
     },
@@ -671,7 +671,7 @@ export const ENROLMENTS: FxEnrolment[] = [
       duration_estimate_minutes: null, // LF34: a course with no time estimate
       drip_mode: 'free',
       completion_rule: 'all_required',
-      certificate_trigger: 'on_completion',
+      issues_certificate: true,
       validity_period_days: null,
       category: { id: 'cat-compliance', name: 'Compliance' },
     },
@@ -751,7 +751,7 @@ export const ENROLMENTS: FxEnrolment[] = [
       duration_estimate_minutes: 28,
       drip_mode: 'free',
       completion_rule: 'all_required',
-      certificate_trigger: 'on_quiz_pass',
+      issues_certificate: true,
       validity_period_days: 365,
       category: { id: 'cat-security', name: 'Security' },
     },
@@ -1492,7 +1492,6 @@ export function buildCourseDetail(enrolmentId: string): LearnerResult {
       duration_estimate_minutes: enr.course.duration_estimate_minutes,
       drip_mode: enr.course.drip_mode,
       completion_rule: enr.course.completion_rule,
-      certificate_trigger: enr.course.certificate_trigger,
       validity_period_days: enr.course.validity_period_days,
       category: enr.course.category,
     },
@@ -1542,11 +1541,12 @@ function buildProgress(lesson: FxLesson): ProgressPayload {
       const total = imageCountOf(lesson.content);
       const seen =
         lesson.status === 'completed' ? total : lesson.status === 'in_progress' ? Math.round(total * 0.5) : 0;
-      return { ...base, position: seen > 0 ? seen - 1 : 0, max_seen: seen };
+      // OP180: the server sends the images opened (places, the first always included).
+      return { ...base, position: seen > 0 ? seen - 1 : 0, max_seen: seen, seen: Array.from({ length: Math.max(1, seen) }, (_, i) => i) };
     }
     case 'youtube': {
       const pct = lesson.status === 'completed' ? 100 : lesson.status === 'in_progress' ? 45 : 0;
-      return { ...base, max_percent: pct };
+      return { ...base, max_percent: pct, max_seen_seconds: 0 }; // OP182: mock lessons have no admin length
     }
     case 'external_link': {
       const done = lesson.status === 'completed';
@@ -1707,7 +1707,7 @@ export function markLessonComplete(
   };
   if (courseCompleted) {
     response.completed_at = enr.completed_at ?? completedAt;
-    response.certificate_will_be_available = enr.course.certificate_trigger !== 'none';
+    response.certificate_will_be_available = enr.course.issues_certificate;
   }
   return ok(response);
 }
@@ -1719,7 +1719,7 @@ export function savePosition(enrolmentId: string, lessonId: string, body: unknow
   if (!entry) return err(404, 'not_found', 'This lesson isn’t available.');
   // Store loosely; position tracking does not drive lesson status in the mock.
   POSITIONS[`${enrolmentId}:${lessonId}`] = body;
-  return noContent();
+  return ok({}); // OP200: the live API answers {} (or what it counted, for video and audio)
 }
 
 // =============================================================================

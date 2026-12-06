@@ -27,7 +27,7 @@ export const ENGAGEMENT_THRESHOLDS: Readonly<
   Record<ContentType, EngagementThreshold | null>
 > = Object.freeze({
   video: { metric: 'max_seen_percent', threshold: 90 },
-  audio: { metric: 'max_seen_percent', threshold: 85 },
+  audio: { metric: 'max_seen_percent', threshold: 90 }, // OP184: same as the server (90)
   pdf: { metric: 'max_page_percent', threshold: 100 },
   text: { metric: 'scrolled_to_bottom', threshold: true },
   gallery: { metric: 'images_viewed_percent', threshold: 100 },
@@ -65,15 +65,3 @@ export function effectiveThreshold(fallback: number, override?: number | null): 
   if (override == null || !Number.isFinite(override)) return fallback;
   return Math.max(1, Math.min(100, override));
 }
-
-/** Tooltip shown on a LOCKED Mark Complete button (flows.md §1). */
-export const ENGAGEMENT_TOOLTIP: Readonly<Record<ContentType, string>> = Object.freeze({
-  video: 'Watch at least 90% to mark complete',
-  pdf: 'Scroll to the last page to mark complete',
-  text: 'Scroll to the end to mark complete',
-  audio: 'Listen to at least 85% to mark complete',
-  gallery: 'View every image to mark complete',
-  youtube: 'Watch at least 90% to mark complete',
-  external_link: 'Open the resource, then confirm to mark complete',
-  quiz: '',
-});

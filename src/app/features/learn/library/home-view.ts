@@ -30,6 +30,15 @@ export function notStartedOf(home: LearnerHomeResponse | null): NotStartedItem[]
 }
 
 /**
+ * OP210 (user 2026-12-05): the Completed tile. After a re-enrol the earlier completed enrolment is
+ * hidden from the lists, but it still counts here; the API's completed_total says so. An older API
+ * without it falls back to the completed courses in the list.
+ */
+export function completedTileCount(home: LearnerHomeResponse | null, listCompleted: number): number {
+  return home?.completed_total ?? listCompleted;
+}
+
+/**
  * The single most useful course to open: the most overdue one, else the nearest due one,
  * else the one opened last, else the newest not started. Null when there is nothing to do.
  */

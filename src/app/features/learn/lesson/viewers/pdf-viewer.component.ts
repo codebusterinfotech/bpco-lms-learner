@@ -315,6 +315,10 @@ export class PdfViewerComponent {
   private rafPending = false;
   /** One-shot guard: jump to the saved page after continuous pages first mount. */
   private seededScroll = false;
+  /** OP206: the saved page to reopen at, kept apart from page(): the page tracker sets page() to 1
+   *  (the most visible page) before the one-time scroll runs, so reading page() there always
+   *  reopened the PDF at page 1. */
+  private seedTarget = 1;
 
   private readonly onFsChange = (): void => {
     const active = document.fullscreenElement === this.viewer().nativeElement;
@@ -366,6 +370,7 @@ export class PdfViewerComponent {
       const p = this.progress();
       if (p && 'max_page_reached' in p) {
         this.page.set(p.last_page || 1);
+        this.seedTarget = p.last_page || 1; // OP206
         this.maxPage.set(p.max_page_reached || 1);
         untracked(() => this.emit());
       }
@@ -411,6 +416,7 @@ export class PdfViewerComponent {
   }
 
   protected go(d: number): void {
+    this.seededScroll = true; // OP206: the learner moved first, so no jump to the saved page later
     const target = Math.max(1, Math.min(this.pages(), this.page() + d));
     if (this.viewMode() === 'continuous') {
       // Paint it now, then scroll to it — the IO + scroll tracking then update
@@ -611,16 +617,21 @@ export class PdfViewerComponent {
   private maybeSeedScroll(): void {
     if (this.seededScroll || !this.isBrowser || this.viewMode() !== 'continuous') return;
     this.seededScroll = true;
-    const target = this.page();
+    const target = this.seedTarget;
     if (target <= 1) return;
     // Double rAF so the placeholder min-heights from the aspect update are laid
     // out before we measure the scroll target.
     requestAnimationFrame(() => requestAnimationFrame(() => this.scrollToPage(target, 'auto')));
   }
 
+  /** OP206: scrolls only the PDF's own box. scrollIntoView also scrolled the whole lesson page on
+   *  desktop, so the title and the page toolbar went off screen on "Next page" and on reopening. */
   private scrollToPage(n: number, behavior: ScrollBehavior): void {
-    const ref = this.pageCanvases().find((r) => Number(r.nativeElement.dataset['page']) === n);
-    ref?.nativeElement.parentElement?.scrollIntoView({ behavior, block: 'start' });
+    const scrollEl = this.scroll()?.nativeElement;
+    const wrap = this.pageCanvases().find((r) => Number(r.nativeElement.dataset['page']) === n)?.nativeElement.parentElement;
+    if (!scrollEl || !wrap) return;
+    const top = wrap.getBoundingClientRect().top - scrollEl.getBoundingClientRect().top + scrollEl.scrollTop;
+    scrollEl.scrollTo({ top, behavior });
   }
 
   // ---- pdf.js rendering ------------------------------------------------------

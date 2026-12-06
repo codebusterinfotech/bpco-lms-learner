@@ -32,11 +32,11 @@ test.describe('Certificate card on Course complete (LF6)', () => {
     await ok(await admin.post('/api/v1/admin/enrolments', { data: { course_id: course['id'], targets: { user_ids: [plainId] } } }));
 
     await ok(await page.request.post(`${origin()}/api/v1/auth/login`, { data: { email: fx.users.plain.email, password: fx.users.plain.password } }));
-    const mine = await ok<{ data?: Array<{ enrolment_id: string; course: { title: string } }> }>(await page.request.get(`${origin()}/api/v1/learner/my-courses?page_size=50`));
+    const mine = await ok<{ data?: Array<{ enrolment_id: string; course: { title: string } }> }>(await page.request.get(`${origin()}/api/v1/learner/my-courses?page_size=50&search=${encodeURIComponent(title)}`));
     const enrolmentId = mine.data!.find((e) => e.course.title === title)!.enrolment_id;
     const base = `${origin()}/api/v1/learner/courses/${enrolmentId}/lessons/${lesson['id']}`;
     await ok(await page.request.get(base));
-    expect((await page.request.patch(`${base}/position`, { data: { scrolled_to_bottom: true } })).status()).toBe(204);
+    expect((await page.request.patch(`${base}/position`, { data: { scrolled_to_bottom: true } })).status()).toBe(200); // OP200: every save answers 200 with a body
     await ok(await page.request.post(`${base}/complete`, { data: {} }));
     return enrolmentId;
   }

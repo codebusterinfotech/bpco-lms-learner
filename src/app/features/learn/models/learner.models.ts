@@ -41,7 +41,6 @@ export type DripMode =
   | 'scheduled'
   | 'scheduled_and_sequential';
 export type CompletionRule = 'all_required' | 'percent_of_required';
-export type CertificateTrigger = 'on_completion' | 'on_quiz_pass' | 'manual' | 'none';
 export type QuestionType = 'single_choice' | 'multiple_choice' | 'true_false';
 
 /** Standard error envelope: `{ error, message, details }`; UI switches on `error`. */
@@ -126,6 +125,8 @@ export interface LearnerHomeResponse {
   /** LF49: replaces recently_enrolled on Home (missing from an API older than LF49). */
   not_started?: NotStartedItem[];
   completed: CompletedItem[];
+  /** OP210: every completed enrolment, earlier ones hidden from the lists after a re-enrol included (the Completed tile). */
+  completed_total?: number;
   /** LF21: real tracked lesson time across the learner's courses (not cancelled), in seconds. */
   time_spent_seconds: number;
   // LF49 review (user 2026-11-14): charts and quiz results. Optional: missing from an older API.
@@ -230,12 +231,11 @@ export interface CourseDetailResponse {
     duration_estimate_minutes: number | null; // LF34: null when the course has no time estimate
     drip_mode: DripMode;
     completion_rule: CompletionRule;
-    certificate_trigger: CertificateTrigger;
     validity_period_days: number | null;
     /** SEC69: what this course keeps open after access ends (absent on old answers = completed_only). */
     closed_access?: ClosedAccess;
-    /** Optional — present on the live backend / my-courses; drives the category eyebrow. */
-    category?: { id: string; name: string };
+    /** OP191: the course's category for the course page's eyebrow line (null: the course has none). */
+    category?: { id: string; name: string } | null;
   };
   modules: ModuleNode[];
 }
@@ -326,19 +326,19 @@ export interface QuizMeta {
 export type ContentPayload =
   | { video: { bunny_video_id: string; playback_url: string; duration_seconds: number | null; thumbnail_url: string | null; min_watch_percent?: number | null } }
   | { pdf: { storage_url: string; page_count: number; thumbnail_url: string; min_pages_read?: number | null; auto_complete_on_last_page?: boolean } } // LF29
-  | { text: { content_html: string; auto_complete_on_scroll?: boolean } } // LF29
+  | { text: { content_html: string } }
   | { audio: { storage_url: string; duration_seconds: number; waveform_peaks: number[]; min_listen_percent?: number | null; thumbnail_url?: string | null } }
   | { gallery: { images: GalleryImage[]; image_count?: number; min_images_viewed?: number | null } }
-  | { youtube: { video_id: string; min_watch_percent?: number | null } }
-  | { external_link: { url: string; link_title: string; short_description?: string | null } }
+  | { youtube: { video_id: string; min_watch_percent?: number | null; duration_seconds?: number | null } } // OP182: length the admin's editor read
+  | { external_link: { url: string; link_title: string; short_description?: string | null; open_url?: string } } // OP182: signed address through our server
   | { quiz: QuizMeta };
 
 export type ProgressPayload =
   | (ProgressBase & { position_seconds: number; max_seen_seconds: number }) // video, audio
   | (ProgressBase & { last_page: number; max_page_reached: number }) // pdf
   | (ProgressBase & { scrolled_to_bottom: boolean }) // text
-  | (ProgressBase & { position: number; max_seen: number }) // gallery
-  | (ProgressBase & { max_percent: number }) // youtube
+  | (ProgressBase & { position: number; max_seen: number; seen?: number[] }) // gallery; OP180: seen = images opened (places, 0-based)
+  | (ProgressBase & { max_percent: number }) // youtube (OP182: also max_seen_seconds, read by the YouTube viewer only)
   | (ProgressBase & { external_link_visited: boolean; link_opened_at: string | null; link_confirmed: boolean }) // external_link
   | ProgressBase; // quiz (separate flow)
 
@@ -354,6 +354,10 @@ export interface LessonResponse {
   content: ContentPayload;
   progress: ProgressPayload;
   navigation: { previous_lesson_id: string | null; next_lesson_id: string | null };
+  /** OP164: the lesson's Completion switch is Off, so opening it completed it (no rule). */
+  complete_on_open?: boolean;
+  /** OP164: this open completed the last required lesson, so the course is now complete. */
+  course_completed?: boolean;
   locked: false;
 }
 
@@ -410,10 +414,17 @@ export interface CompleteResponse {
 export type PositionSaveBody =
   | { position_seconds: number; max_seen_seconds: number; played_seconds: number; time_spent_delta_seconds: number } // video, audio
   | { last_page: number; max_page_reached: number; time_spent_delta_seconds: number } // pdf
-  | { position: number; max_seen: number; time_spent_delta_seconds: number } // gallery
-  | { max_percent: number; time_spent_delta_seconds: number } // youtube
-  | { scrolled_to_bottom: boolean; time_spent_delta_seconds: number } // text
-  | { link_opened_at: string; link_confirmed: true; time_spent_delta_seconds: number }; // external link
+  | { position: number; time_spent_delta_seconds: number } // gallery (OP180: the image opened; the server keeps the list)
+  | { scrolled_to_bottom: boolean; time_spent_delta_seconds: number }; // text (OP182: an External link click is recorded by our server, not saved by the app)
+
+/** OP200: a video or audio save answers with what the server counted; other types answer {}. */
+export interface PositionSaveReply {
+  counted_seconds?: number;
+  length_seconds?: number | null;
+  percent?: number | null;
+  required_percent?: number;
+  ready?: boolean;
+}
 
 // ---- §4 Quiz runtime --------------------------------------------------------
 export interface QuestionOption {

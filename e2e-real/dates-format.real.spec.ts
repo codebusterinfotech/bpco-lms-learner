@@ -6,7 +6,7 @@ import { apiClient, fx, origin, testCategoryId } from './fixtures';
 
 test.use({ locale: 'en-US', timezoneId: 'Asia/Kolkata' });
 
-const UNLOCK = '2027-10-05T09:34:00Z'; // 3:04 PM IST, 5 Oct 2027
+const UNLOCK = '2027-10-05'; // OP227: a fixed unlock day (OP174), opens at 12:00 AM in the workspace time zone
 
 test('LF44 unlock and due dates read "5 Oct 2027" style in a US-English browser', async ({ page }) => {
   const ok = async <T = Record<string, string>>(res: { ok(): boolean; status(): number; text(): Promise<string>; json(): Promise<T> }): Promise<T> => {
@@ -15,10 +15,16 @@ test('LF44 unlock and due dates read "5 Oct 2027" style in a US-English browser'
   };
   const admin: APIRequestContext = await apiClient();
   await ok(await admin.post('/api/v1/auth/login', { data: { email: fx.users.admin.email, password: fx.users.admin.password } }));
-  const plain = await apiClient();
-  await ok(await plain.post('/api/v1/auth/login', { data: { email: fx.users.plain.email, password: fx.users.plain.password } }));
-  const me = await ok<{ id?: string; user?: { id: string } }>(await plain.get('/api/v1/me'));
-  const plainId = (me.user?.id ?? me.id)!;
+  // OP230: a learner of its own, whose only course is this one, so Home always shows it as
+  // "Your next step" whatever courses other specs leave with the seeded learner.
+  const learnerEmail = `lf44.${Date.now()}@e2eco.test`;
+  const learnerPassword = 'Learner@12345';
+  const created = await ok(await admin.post('/api/v1/users', {
+    data: { email: learnerEmail, name: 'LF44 Learner', roles: ['learner'], password: learnerPassword, mustChangePassword: false },
+  }));
+  const learnerId = created['id'];
+  const learner = await apiClient();
+  await ok(await learner.post('/api/v1/auth/login', { data: { email: learnerEmail, password: learnerPassword } }));
 
   // Scheduled + sequential: lesson 2 needs lesson 1 done AND 5 Oct 2027 ("prev_lesson_and_date", the reason
   // the learner app shows a date for; date-only lessons show none, see LF53). Due 30 days after enrolment.
@@ -26,10 +32,10 @@ test('LF44 unlock and due dates read "5 Oct 2027" style in a US-English browser'
   const course = await ok(await admin.post('/api/v1/admin/courses', { data: { category_id: await testCategoryId(admin), title, short_description: 'Short' } }));
   const mod = await ok(await admin.post(`/api/v1/admin/courses/${course['id']}/modules`, { data: { title: 'M' } }));
   const lessons: string[] = [];
-  for (const [name, at] of [['Open lesson', '2026-01-01T00:00:00Z'], ['Later lesson', UNLOCK]]) {
+  for (const [name, at] of [['Open lesson', '2026-01-01'], ['Later lesson', UNLOCK]]) {
     const l = await ok(await admin.post(`/api/v1/admin/modules/${mod['id']}/lessons`, { data: { title: name, content_type: 'text' } }));
     await ok(await admin.patch(`/api/v1/admin/lessons/${l['id']}/text`, { data: { content_html: '<p>Text.</p>' } }));
-    await ok(await admin.patch(`/api/v1/admin/lessons/${l['id']}`, { data: { unlock_absolute_at: at } }));
+    await ok(await admin.patch(`/api/v1/admin/lessons/${l['id']}`, { data: { unlock_date: at } }));
     lessons.push(l['id']);
   }
   await ok(await admin.patch(`/api/v1/admin/courses/${course['id']}`, {
@@ -43,19 +49,19 @@ test('LF44 unlock and due dates read "5 Oct 2027" style in a US-English browser'
     },
   }));
   await ok(await admin.post(`/api/v1/admin/courses/${course['id']}/publish`));
-  await ok(await admin.post('/api/v1/admin/enrolments', { data: { course_id: course['id'], targets: { user_ids: [plainId] }, due_date_mode: 'course_default' } }));
+  await ok(await admin.post('/api/v1/admin/enrolments', { data: { course_id: course['id'], targets: { user_ids: [learnerId] }, due_date_mode: 'course_default' } }));
 
   const mine = await ok<{ data?: Array<{ enrolment_id: string; due_date: string | null; course: { title: string } }> }>(
-    await plain.get('/api/v1/learner/my-courses?page_size=50'),
+    await learner.get(`/api/v1/learner/my-courses?page_size=50&search=${encodeURIComponent(title)}`), // OP216: by title, not the first 50
   );
   const enrolment = mine.data!.find((e) => e.course.title === title)!;
   expect(enrolment.due_date).toBeTruthy();
   const due = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })
     .format(new Date(enrolment.due_date!));
-  await plain.dispose();
+  await learner.dispose();
   await admin.dispose();
 
-  await ok(await page.request.post(`${origin()}/api/v1/auth/login`, { data: { email: fx.users.plain.email, password: fx.users.plain.password } }));
+  await ok(await page.request.post(`${origin()}/api/v1/auth/login`, { data: { email: learnerEmail, password: learnerPassword } }));
 
   // Course outline.
   await page.goto(`${origin()}/courses/${enrolment.enrolment_id}`);

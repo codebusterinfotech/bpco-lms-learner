@@ -3,6 +3,17 @@
     <app-skeleton width="100%" height="64px" />
     <app-skeleton width="100%" height="420px" radius="14px" />
   </div>
+} @else if (gone(); as g) {
+  <!-- OP209 (wording agreed 2026-12-06): a deleted course or lesson; no Try again, it would never help. -->
+  <div class="ls-errbox" data-testid="lesson-gone">
+    @if (g === 'course') {
+      <p>This course is no longer available</p>
+      <a class="ls-back-link" routerLink="/courses">Back to My Courses</a>
+    } @else {
+      <p>This lesson is no longer available.</p>
+      <a class="ls-back-link" [routerLink]="['/courses', enrolmentId()]">Back to course</a>
+    }
+  </div>
 } @else if (error()) {
   <div class="ls-errbox">
     <p>We couldn't load this lesson.</p>
@@ -27,7 +38,7 @@
       @switch (contentType()) {
         @case ('video') {
           @if (videoContent(); as x) {
-            <app-video-viewer #viewer [content]="x" [progress]="unlocked()!.progress" [completed]="completed()" [immersive]="isMobile()" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" (untrackable)="videoUntrackable.set($event)" />
+            <app-video-viewer #viewer [content]="x" [progress]="unlocked()!.progress" [completed]="completed()" [immersive]="isMobile()" (engagementChange)="onEngagement($event)" (positionSave)="onPositionSave($event)" />
           } @else { <ng-container [ngTemplateOutlet]="unavailable" /> }
         }
         @case ('audio') {
@@ -103,9 +114,18 @@
                  style="position: absolute; top: -2px; height: 10px; width: 2px; background: repeating-linear-gradient(to bottom, var(--text-soft, #94a3b8) 0, var(--text-soft, #94a3b8) 2px, transparent 2px, transparent 4px);"></i>
             }
           </div>
+          @if (openedCourseDone()) {
+            <!-- OP164 (user 2026-12-04, a): opening this last lesson finished the course -->
+            <a class="course-done-note" data-testid="course-done-note" [routerLink]="['/courses', enrolmentId(), 'complete']">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+              <span><strong>Course complete.</strong> See your completion</span>
+              <svg class="course-done-note__go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
+            </a>
+          }
           <div class="lm-meta">
             <app-content-pill [type]="contentType()!" />
             <span>Module {{ modulePos() }} · Lesson {{ lessonPlace().index }}</span>
+            @if (!m.is_required) { <span class="opt-tag" data-testid="lesson-optional-tag">Optional</span> }
           </div>
         </div>
         }
@@ -165,6 +185,8 @@
               {{ durationLabel() }} ·
             }
             Module {{ modulePos() }}, Lesson {{ lessonPlace().index }}@if (lessonPlace().count) { of {{ lessonPlace().count }} }
+            <!-- OP201 (DEC-218 Q10): an optional lesson says so; it never counts towards progress. -->
+            @if (!m.is_required) { <span class="opt-tag" data-testid="lesson-optional-tag">Optional</span> }
           </div>
         </div>
 
@@ -187,6 +209,14 @@
               }
             </div>
           </div>
+          @if (openedCourseDone()) {
+            <!-- OP164 (user 2026-12-04, a): opening this last lesson finished the course -->
+            <a class="course-done-note" data-testid="course-done-note" [routerLink]="['/courses', enrolmentId(), 'complete']">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+              <span><strong>Course complete.</strong> See your completion</span>
+              <svg class="course-done-note__go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
+            </a>
+          }
           }
 
           <nav class="ls-tabs" aria-label="Lesson tabs">
@@ -237,7 +267,7 @@
                       <span class="ls-up-hint">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
                         <!-- SEC69: closed because access ended, not because this lesson is unfinished. -->
-                        {{ accessEnded() ? 'Access ended' : 'Unlocks after you complete this lesson' }}
+                        {{ u.lockText }}
                       </span>
                     }
                   </span>
@@ -366,7 +396,7 @@
                 <span class="ls-up-hint">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
                   <!-- SEC69: same as the desktop Up next card. -->
-                  {{ accessEnded() ? 'Access ended' : 'Unlocks after this lesson' }}
+                  {{ u.lockText }}
                 </span>
               }
             </span>

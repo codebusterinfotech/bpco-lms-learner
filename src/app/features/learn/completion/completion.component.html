@@ -76,8 +76,10 @@
       </header>
 
       <div class="cm-scroll">
-        <span class="star star--1">★</span><span class="star star--2">★</span><span class="star star--3">★</span><span class="star star--4">★</span>
+        <span class="star star--1">★</span><span class="star star--2">★</span><span class="star star--4">★</span>
         <div class="cm-hero">
+          <!-- OP202 (user 2026-12-06 a): the third star sits beside the trophy, inside the card, never on a tile. -->
+          <span class="star star--3">★</span>
           <span class="trophy" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0z" /><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" /></svg></span>
           <span class="cm-eyebrow">Course complete</span>
           <h1 class="cm-course">{{ courseTitle() }}</h1>
@@ -86,9 +88,9 @@
 
         <div class="cm-tiles">
           <div class="cm-tile"><span class="ct-val">{{ s.enrolment.completed_at | date: 'd MMM yyyy' }}</span><span class="ct-label">Completed on</span></div>
-          <div class="cm-tile"><span class="ct-val">{{ s.enrolment.duration_days }} day{{ s.enrolment.duration_days === 1 ? '' : 's' }}</span><span class="ct-label">Duration</span></div>
+          <div class="cm-tile"><span class="ct-val">{{ timeText() }}</span><span class="ct-label">Duration</span></div>
           @if (finalScore() != null) { <div class="cm-tile"><span class="ct-val">{{ finalScore() }}%</span><span class="ct-label">Final score</span></div> }
-          <div class="cm-tile"><span class="ct-val">{{ s.stats.lessons_completed }} of {{ s.stats.total_lessons }}</span><span class="ct-label">Lessons complete</span></div>
+          <div class="cm-tile"><span class="ct-val">{{ s.stats.lessons_completed }} of {{ s.stats.total_lessons }}</span><span class="ct-label">Required lessons complete</span></div>
         </div>
 
         <ng-container [ngTemplateOutlet]="certCard" />
@@ -137,11 +139,11 @@
         <ng-container [ngTemplateOutlet]="certCard" />
 
         <div class="c-stats">
-          <div class="c-stat"><span class="c-stat-ico c-stat-ico--lessons"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12" /></svg></span><span class="c-stat-val">{{ s.stats.lessons_completed }}</span><span class="c-stat-label">Lessons completed</span></div>
+          <div class="c-stat"><span class="c-stat-ico c-stat-ico--lessons"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12" /></svg></span><span class="c-stat-val">{{ s.stats.lessons_completed }}</span><span class="c-stat-label">Required lessons completed</span></div>
           @if (finalScore() != null) {
             <div class="c-stat"><span class="c-stat-ico c-stat-ico--score"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15 9 22 9 16.5 13.5 18.5 21 12 16.5 5.5 21 7.5 13.5 2 9 9 9" /></svg></span><span class="c-stat-val">{{ finalScore() }}%</span><span class="c-stat-label">Final score</span></div>
           }
-          <div class="c-stat"><span class="c-stat-ico c-stat-ico--time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" /></svg></span><span class="c-stat-val">{{ s.enrolment.duration_days }}d</span><span class="c-stat-label">Time to complete</span></div>
+          <div class="c-stat"><span class="c-stat-ico c-stat-ico--time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" /></svg></span><span class="c-stat-val">{{ timeText() }}</span><span class="c-stat-label">Time to complete</span></div>
         </div>
 
         <div class="c-verify">
