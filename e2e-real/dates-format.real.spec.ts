@@ -6,7 +6,7 @@ import { apiClient, fx, origin, testCategoryId } from './fixtures';
 
 test.use({ locale: 'en-US', timezoneId: 'Asia/Kolkata' });
 
-const UNLOCK = '2027-10-05T09:34:00Z'; // 3:04 PM IST, 5 Oct 2027
+const UNLOCK = '2027-10-05'; // OP227: a fixed unlock day (OP174), opens at 12:00 AM in the workspace time zone
 
 test('LF44 unlock and due dates read "5 Oct 2027" style in a US-English browser', async ({ page }) => {
   const ok = async <T = Record<string, string>>(res: { ok(): boolean; status(): number; text(): Promise<string>; json(): Promise<T> }): Promise<T> => {
@@ -26,10 +26,10 @@ test('LF44 unlock and due dates read "5 Oct 2027" style in a US-English browser'
   const course = await ok(await admin.post('/api/v1/admin/courses', { data: { category_id: await testCategoryId(admin), title, short_description: 'Short' } }));
   const mod = await ok(await admin.post(`/api/v1/admin/courses/${course['id']}/modules`, { data: { title: 'M' } }));
   const lessons: string[] = [];
-  for (const [name, at] of [['Open lesson', '2026-01-01T00:00:00Z'], ['Later lesson', UNLOCK]]) {
+  for (const [name, at] of [['Open lesson', '2026-01-01'], ['Later lesson', UNLOCK]]) {
     const l = await ok(await admin.post(`/api/v1/admin/modules/${mod['id']}/lessons`, { data: { title: name, content_type: 'text' } }));
     await ok(await admin.patch(`/api/v1/admin/lessons/${l['id']}/text`, { data: { content_html: '<p>Text.</p>' } }));
-    await ok(await admin.patch(`/api/v1/admin/lessons/${l['id']}`, { data: { unlock_absolute_at: at } }));
+    await ok(await admin.patch(`/api/v1/admin/lessons/${l['id']}`, { data: { unlock_date: at } }));
     lessons.push(l['id']);
   }
   await ok(await admin.patch(`/api/v1/admin/courses/${course['id']}`, {

@@ -30,6 +30,9 @@ test.describe('Optional lessons are marked (OP201)', () => {
     const modules = [
       { title: 'Basics', lessons: [{ key: 'welcome', title: 'Welcome' }, { key: 'extra', title: 'Extra reading', optional: true }, { key: 'rules', title: 'Key rules' }] },
       { title: 'Practice', lessons: [{ key: 'case1', title: 'Case one' }, { key: 'case2', title: 'Case two' }] },
+      // OP228: OT-02 opens this required lesson. A short text lesson completes itself once its end
+      // is on screen, so OT-02 must not open a lesson in the modules OT-03 counts.
+      { title: 'Wrap-up', lessons: [{ key: 'summary', title: 'Summary' }] },
     ];
     for (const m of modules) {
       const mod = await ok(await admin.post(`/api/v1/admin/courses/${c['id']}/modules`, { data: { title: m.title } }));
@@ -73,8 +76,8 @@ test.describe('Optional lessons are marked (OP201)', () => {
       await signIn(page);
       await page.goto(`${origin()}/courses/${enrolmentId}/lessons/${ids['extra']}`);
       await expect(page.locator('[data-testid="lesson-optional-tag"]:visible')).toHaveText('Optional');
-      await page.goto(`${origin()}/courses/${enrolmentId}/lessons/${ids['welcome']}`);
-      await expect(page.getByText('Welcome text.')).toBeVisible();
+      await page.goto(`${origin()}/courses/${enrolmentId}/lessons/${ids['summary']}`);
+      await expect(page.getByText('Summary text.')).toBeVisible();
       await expect(page.locator('[data-testid="lesson-optional-tag"]:visible')).toHaveCount(0);
     });
 
