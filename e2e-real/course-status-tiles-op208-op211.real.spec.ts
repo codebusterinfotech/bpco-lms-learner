@@ -4,7 +4,8 @@
 // reason banner as desktop; the bottom bar keeps "Access ended" and its top line follows the
 // "After access ends" setting ("Completed lessons open" / "All lessons open, read-only" /
 // "Lessons closed"); an ended course never counts down its due date (desktop: the date with
-// "Access ended"; phone: "—" with "Due date"; admin Enrolments row: the date with "Access ended").
+// "Access ended"; phone: "—" with "Due date"). The admin Enrolments row check (was CS-06) is in the
+// admin suite, enrolments-ended-op208 (OP235: learner CI runs only the learner app).
 // OP211: an overdue course's phone tile says "1d" with "Overdue", never "-1d DUE IN".
 import { APIRequestContext, Page, expect, test } from '@playwright/test';
 import { apiClient, fx, origin, testCategoryId } from './fixtures';
@@ -126,17 +127,5 @@ test.describe('Ended and overdue course page (OP208, OP211)', () => {
     await expect(tile.locator('.mt-val')).toHaveText('1d');
     await expect(tile.locator('.mt-label')).toHaveText('Overdue');
     await expect(tile).toHaveClass(/m-tilebox--overdue/);
-  });
-
-  test('CS-06 admin Enrolments row: a cancelled learner shows the date with "Access ended", no countdown', async ({ page }) => {
-    const { courseId } = await cancelled();
-    await page.setViewportSize({ width: 1440, height: 900 });
-    // Session cookies are per host, not per port: an admin sign-in here also serves the admin app on 4200.
-    await ok(await page.request.post(`${origin()}/api/v1/auth/login`, { data: { email: fx.users.admin.email, password: fx.users.admin.password } }));
-    await page.goto(`${origin().replace(/:\d+$/, ':4200')}/admin/courses/${courseId}`);
-    await page.locator('.tab', { hasText: 'Enrolments' }).click();
-    const cell = page.locator('.due-cell').first();
-    await expect(cell.locator('.due-rel')).toHaveText('Access ended');
-    await expect(cell).not.toContainText(/in \d+ days?/);
   });
 });
