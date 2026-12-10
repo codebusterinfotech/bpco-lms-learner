@@ -141,3 +141,21 @@ export function overallPercent(p: { lessons_done: number; lessons_total: number 
   if (!p || p.lessons_total <= 0) return 0;
   return Math.min(100, Math.round((p.lessons_done / p.lessons_total) * 100));
 }
+
+/** Home "Due and overdue" row label. OP231 (user 2026-12-10, a): opened at 0% is "Started". */
+export function dueRowLabel(d: { progress_percent: number; started_at?: string | null }): string {
+  if (d.progress_percent > 0) return `${d.progress_percent}%`;
+  return d.started_at ? 'Started' : 'Not started';
+}
+
+/** My Courses status of an active course. OP231: opened at 0% is "Started". */
+export function activeStatusLabel(c: { progress_percent: number; started_at?: string | null }): string {
+  if (c.progress_percent > 0) return 'In progress';
+  return c.started_at ? 'Started' : 'Not started';
+}
+
+/** OP248 (user 2026-12-10, a): the phone Home line with every completion (the desktop tile's count). */
+export function completedLine(n: number): string {
+  if (n <= 0) return '';
+  return `${n} ${n === 1 ? 'course' : 'courses'} completed`;
+}

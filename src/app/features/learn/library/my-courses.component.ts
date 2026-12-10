@@ -1,5 +1,6 @@
 // src/app/features/learn/library/my-courses.component.ts
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { activeStatusLabel } from './home-view';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { LearnerApiClient } from '../data/learner-api.client';
@@ -243,7 +244,7 @@ export class MyCoursesComponent {
   protected statusLabel(c: MyCoursesItem): string {
     if (c.is_overdue) return 'Overdue';
     if (c.status === 'completed') return 'Completed';
-    if (c.status === 'active') return c.progress_percent > 0 ? 'In progress' : 'Not started';
+    if (c.status === 'active') return activeStatusLabel(c); // OP231: "Started" for an opened course at 0%
     return c.status.charAt(0).toUpperCase() + c.status.slice(1);
   }
 }

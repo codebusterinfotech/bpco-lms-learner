@@ -680,6 +680,10 @@
   b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1rem; font-weight: 800; color: var(--text); } }
 .prog-title { font-size: 1rem; font-weight: 700; color: var(--text); margin: 0; }
 .prog-sub { font-size: 0.8rem; color: var(--text-muted); margin: 2px 0 0; }
+/* OP248: phone only; the desktop shows the Completed tile instead. */
+.prog-done { display: none; align-items: center; gap: 5px; margin: 4px 0 0; font-size: 0.8rem; font-weight: 600; color: #047857;
+  svg { width: 14px; height: 14px; flex: 0 0 auto; } }
+@media (max-width: 768px) { .prog-done { display: flex; } }
 .top .prog-cells, .prog-cells { padding: 14px 0 0; border: 0; border-top: 1px solid var(--border, #ece5d8); border-radius: 0; background: none; box-shadow: none; gap: 14px; margin: 0; }
 .top--solo .prog-card { flex-direction: row; align-items: center; .prog-cells { flex: 1; border-top: 0; padding: 0; } }
 

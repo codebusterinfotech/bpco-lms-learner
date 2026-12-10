@@ -97,3 +97,27 @@ describe('Completed tile (OP210)', () => {
     expect(hv.completedTileCount(null, 1)).toBe(1);
   });
 });
+
+// Learner screen items batch (user 2026-12-10).
+describe('OP231 "Started" for an opened course with no lesson done', () => {
+  it('Home due row: never opened "Not started", opened at 0% "Started", with progress the percent', () => {
+    expect(hv.dueRowLabel({ progress_percent: 0, started_at: null })).toBe('Not started');
+    expect(hv.dueRowLabel({ progress_percent: 0, started_at: '2026-12-09T10:00:00Z' })).toBe('Started');
+    expect(hv.dueRowLabel({ progress_percent: 40, started_at: '2026-12-09T10:00:00Z' })).toBe('40%');
+    expect(hv.dueRowLabel({ progress_percent: 0 })).toBe('Not started'); // older API without the field
+  });
+
+  it('My Courses status of an active course: "Not started", "Started", "In progress"', () => {
+    expect(hv.activeStatusLabel({ progress_percent: 0, started_at: null })).toBe('Not started');
+    expect(hv.activeStatusLabel({ progress_percent: 0, started_at: '2026-12-09T10:00:00Z' })).toBe('Started');
+    expect(hv.activeStatusLabel({ progress_percent: 25, started_at: '2026-12-09T10:00:00Z' })).toBe('In progress');
+  });
+});
+
+describe('OP248 phone Home line with every completion', () => {
+  it('"N courses completed", "1 course completed", nothing at 0', () => {
+    expect(hv.completedLine(3)).toBe('3 courses completed');
+    expect(hv.completedLine(1)).toBe('1 course completed');
+    expect(hv.completedLine(0)).toBe('');
+  });
+});

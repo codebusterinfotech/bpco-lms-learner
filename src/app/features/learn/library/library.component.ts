@@ -115,6 +115,10 @@ export class LibraryComponent {
   );
   /** OP210 (user 2026-12-05): the Completed tile also counts an earlier completion hidden after a re-enrol. */
   protected readonly completedTileCount = computed(() => hv.completedTileCount(this.home(), this.completedCount()));
+  /** OP248: the phone line with the same count as the desktop Completed tile. */
+  protected readonly completedLine = computed(() => hv.completedLine(this.completedTileCount()));
+  /** OP231: "Started" for an opened course at 0%. */
+  protected readonly dueRowLabel = hv.dueRowLabel;
   protected readonly dueThisWeekCount = computed(
     () => this.dueSoon().filter((d) => d.days_until_due <= 7).length,
   );

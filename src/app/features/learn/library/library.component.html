@@ -83,7 +83,10 @@
             <svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="36" class="pr-bg" /><circle cx="42" cy="42" r="36" class="pr-fg" [attr.stroke-dashoffset]="ringOffset(overallPct())" transform="rotate(-90 42 42)" /></svg>
             <b>{{ overallPct() }}%</b>
           </span>
-          <div><h2 class="prog-title">My progress</h2><p class="prog-sub">{{ lessonsLine() }}</p></div>
+          <div><h2 class="prog-title">My progress</h2><p class="prog-sub">{{ lessonsLine() }}</p>
+            <!-- OP248: on the phone the counts row is hidden, so the full completed count is shown here. -->
+            @if (completedLine()) {<p class="prog-done" data-testid="phone-completed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>{{ completedLine() }}</p>}
+          </div>
         </div>
         <div class="summary-strip prog-cells">
         <div class="sum-cell">
@@ -126,7 +129,7 @@
               <div class="due-main">
                 <span class="due-title">{{ d.course.title }}</span>
                 <div class="due-prog">
-                  <span class="due-pct">{{ d.progress_percent > 0 ? d.progress_percent + '%' : 'Not started' }}</span>
+                  <span class="due-pct">{{ dueRowLabel(d) }}</span>
                   <span class="mini-bar"><span [style.width.%]="d.progress_percent"></span></span>
                 </div>
               </div>
