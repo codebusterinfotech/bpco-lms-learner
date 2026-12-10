@@ -3,10 +3,11 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import type { MarkCompleteState } from '../../tokens/engagement';
 
 /**
- * The single Mark Complete button with 3 states + progress ring (impl-notes §7,
- * design-tokens §4.2). LOCKED shows a snapping emerald ring at engagement%;
- * READY is vibrant orange (full ring + check); DONE is an emerald pill labelled
- * "Completed". Ring: cx=22 cy=22 r=20, circumference 2πr = 125.66.
+ * The single Mark Complete button with 3 states (impl-notes §7, design-tokens §4.2).
+ * LOCKED shows a grey lock (OP246, user 2026-12-10: the part-filled ring looked like
+ * a loading spinner on the phone; the percent stays in the text beside the button
+ * and in the screen-reader label); READY is vibrant orange (full ring + check);
+ * DONE is an emerald pill labelled "Completed".
  */
 @Component({
   selector: 'app-mark-complete-button',
@@ -23,15 +24,17 @@ import type { MarkCompleteState } from '../../tokens/engagement';
       [attr.aria-label]="ariaLabel()"
       (click)="onClick()"
     >
-      <svg class="ring" viewBox="0 0 44 44" aria-hidden="true">
-        @if (state() === 'locked') {
-          <circle class="ring-bg" cx="22" cy="22" r="20" />
-          <circle class="ring-fg" cx="22" cy="22" r="20" [style.stroke-dashoffset]="dashoffset()" />
-        } @else {
+      @if (state() === 'locked') {
+        <svg class="lock" data-testid="mc-lock" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="5" y="11" width="14" height="10" rx="2" />
+          <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+        </svg>
+      } @else {
+        <svg class="ring" viewBox="0 0 44 44" aria-hidden="true">
           <circle class="ring-full" cx="22" cy="22" r="20" />
           <polyline class="ring-check" points="14 22.5 19.5 28 30 16.5" />
-        }
-      </svg>
+        </svg>
+      }
       <span class="label">{{ label() }}</span>
     </button>
   `,
@@ -84,19 +87,21 @@ import type { MarkCompleteState } from '../../tokens/engagement';
         flex: 0 0 auto;
         transform: rotate(-90deg);
       }
-      .ring-bg,
-      .ring-fg,
+      .lock {
+        width: 18px;
+        height: 18px;
+        flex: 0 0 auto;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
       .ring-full {
         fill: none;
         stroke-width: var(--ring-width, 3);
+        stroke: currentColor;
       }
-      .ring-bg { stroke: var(--ring-stroke-bg-locked, #e2e8f0); }
-      .ring-fg {
-        stroke: var(--ring-stroke-locked, #10b981);
-        stroke-linecap: round;
-        stroke-dasharray: 125.66;
-      }
-      .ring-full { stroke: currentColor; }
       .ring-check {
         fill: none;
         stroke: currentColor;
@@ -117,12 +122,6 @@ export class MarkCompleteButtonComponent {
    *  original non-interactive "Completed" pill when there is no next lesson. */
   readonly hasNext = input(false);
   readonly clicked = output<void>();
-
-  private readonly CIRCUMFERENCE = 125.66; // 2π·20
-
-  protected readonly dashoffset = computed(
-    () => this.CIRCUMFERENCE * (1 - Math.min(this.engagementPercent(), 100) / 100),
-  );
 
   protected readonly label = computed(() => {
     if (this.state() !== 'done') return 'Mark complete';
