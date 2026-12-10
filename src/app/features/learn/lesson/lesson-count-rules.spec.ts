@@ -131,4 +131,26 @@ describe('LessonComponent count rules (OP206)', () => {
     c.onEngagement(10); // never goes down within a visit
     expect(c.engagementPercent()).toBe(90);
   });
+
+  // OP247 (user 2026-12-10, a): the hint is the required percent minus the percent on screen, so the two add up.
+  it('OP247-1 gallery 2 of 3: "Viewed 67%" with "33% more", not 34%', async () => {
+    const c = await open(galleryLesson(3, null));
+    c.onEngagement((2 / 3) * 100);
+    expect(c.engagementPercent()).toBe(67);
+    expect(c.engHint()).toBe('33% more to unlock complete');
+  });
+
+  it('OP247-2 video at 33.4% of a 90% rule: "57% more" (33 + 57 = 90)', async () => {
+    const c = await open(videoLesson(1000, 0));
+    c.onEngagement(33.4);
+    expect(c.engagementPercent()).toBe(33);
+    expect(c.engHint()).toBe('57% more to unlock complete');
+  });
+
+  it('OP247-3 just short of the rule but showing the same whole percent: at least "1% more"', async () => {
+    const c = await open(galleryLesson(200, null));
+    c.onEngagement((199 / 200) * 100); // 99.5 shows as 100
+    expect(c.markState()).toBe('locked');
+    expect(c.engHint()).toBe('1% more to unlock complete');
+  });
 });

@@ -305,8 +305,9 @@ export class LessonComponent {
     const t = ENGAGEMENT_THRESHOLDS[ct];
     if (!t || t.threshold === true) return 'Finish to unlock complete';
     const eff = effectiveThreshold(t.threshold, this.configuredThreshold());
-    // OP206: a PDF or gallery minimum is a fraction of 100 (2 of 6 pages = 33.33), so round up to a whole percent.
-    const remain = Math.max(0, Math.ceil(eff - this.ruleEngagement()));
+    // OP247 (user 2026-12-10, a): the required percent (OP206: rounded up, 2 of 6 pages = 34) minus the
+    // percent on screen, so "Viewed 67%" and "33% more" add up; at least 1 while still locked.
+    const remain = Math.max(1, Math.ceil(eff) - this.engagementPercent());
     return `${remain}% more to unlock complete`;
   });
 
