@@ -146,6 +146,30 @@ test.describe('M4 · Lesson viewers', () => {
     await expect(page.locator('.pdf-doc:not(.pdf-doc--cont) canvas')).toBeVisible();
   });
 
+  for (const [label, width, height, sel, saved] of [
+    ['desktop', 1440, 900, '.pdf-pager__pill', 'Page 3 of 3'],
+    ['phone', 393, 852, '.pdf-float__label', '3 / 3'],
+  ] as const) {
+    test(`OP253 reopening a PDF at its saved page never shows page 1 first (${label})`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await loginTenant(page);
+      // Record every text the page indicator shows, from the moment the lesson page starts.
+      await page.addInitScript((s) => {
+        const w = window as unknown as { __pill: string[] };
+        w.__pill = [];
+        new MutationObserver(() => {
+          const t = document.querySelector(s)?.textContent?.trim();
+          if (t && w.__pill[w.__pill.length - 1] !== t) w.__pill.push(t);
+        }).observe(document, { subtree: true, childList: true, characterData: true });
+      }, sel);
+      await page.goto(lessonUrl(L.pdf)); // completed in the mock: saved page 3
+      await expect.poll(() => page.locator('.pdf-scroll').evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+      await page.waitForTimeout(500);
+      const seen = await page.evaluate(() => (window as unknown as { __pill: string[] }).__pill);
+      expect(seen).toEqual([saved]);
+    });
+  }
+
   test('locked lesson shows the lock hero and prerequisites', async ({ page }) => {
     await loginTenant(page);
     await page.goto(lessonUrl(L.locked));

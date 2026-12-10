@@ -319,6 +319,9 @@ export class PdfViewerComponent {
    *  (the most visible page) before the one-time scroll runs, so reading page() there always
    *  reopened the PDF at page 1. */
   private seedTarget = 1;
+  /** OP253: the jump to a saved page is still to come. Until then the page tracker keeps the saved
+   *  page on show; it used to show page 1 (on screen while loading) for about half a second. */
+  private jumpPending = false;
 
   private readonly onFsChange = (): void => {
     const active = document.fullscreenElement === this.viewer().nativeElement;
@@ -371,6 +374,7 @@ export class PdfViewerComponent {
       if (p && 'max_page_reached' in p) {
         this.page.set(p.last_page || 1);
         this.seedTarget = p.last_page || 1; // OP206
+        this.jumpPending = !this.seededScroll && this.seedTarget > 1; // OP253
         this.maxPage.set(p.max_page_reached || 1);
         untracked(() => this.emit());
       }
@@ -417,6 +421,7 @@ export class PdfViewerComponent {
 
   protected go(d: number): void {
     this.seededScroll = true; // OP206: the learner moved first, so no jump to the saved page later
+    this.jumpPending = false; // OP253
     const target = Math.max(1, Math.min(this.pages(), this.page() + d));
     if (this.viewMode() === 'continuous') {
       // Paint it now, then scroll to it — the IO + scroll tracking then update
@@ -531,6 +536,7 @@ export class PdfViewerComponent {
    *  writes page/maxPage so it never re-triggers the seed effect. */
   private updateActivePage(): void {
     if (this.viewMode() !== 'continuous') return;
+    if (this.jumpPending) return; // OP253: keep the saved page on show until the jump is done
     const scrollEl = this.scroll()?.nativeElement;
     const canvases = this.pageCanvases();
     if (!scrollEl || canvases.length === 0) return;
@@ -618,10 +624,14 @@ export class PdfViewerComponent {
     if (this.seededScroll || !this.isBrowser || this.viewMode() !== 'continuous') return;
     this.seededScroll = true;
     const target = this.seedTarget;
-    if (target <= 1) return;
+    if (target <= 1) { this.jumpPending = false; return; }
     // Double rAF so the placeholder min-heights from the aspect update are laid
     // out before we measure the scroll target.
-    requestAnimationFrame(() => requestAnimationFrame(() => this.scrollToPage(target, 'auto')));
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      this.scrollToPage(target, 'auto');
+      this.jumpPending = false; // OP253: from here the tracker follows the scroll again
+      this.updateActivePage();
+    }));
   }
 
   /** OP206: scrolls only the PDF's own box. scrollIntoView also scrolled the whole lesson page on
