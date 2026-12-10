@@ -124,12 +124,21 @@ test.describe('M4 · Lesson viewers', () => {
           .evaluate((c) => (c as HTMLCanvasElement).width),
       )
       .toBeGreaterThan(0);
-    await expect(page.locator('.pdf-pager__pill')).toContainText('Page 1 of 3');
+    // OP206: this mock lesson is completed, so it reopens at its saved page (3). The pill shows
+    // page 1 for a moment before that one-time jump, so wait until the box has really scrolled.
+    const pill = page.locator('.pdf-pager__pill');
+    const box = page.locator('.pdf-scroll');
+    await expect.poll(() => box.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    await expect(pill).toContainText('Page 3 of 3');
 
-    // Scrolling to the end advances the current-page indicator to the last page
+    // Scrolling back to the top shows page 1 ...
+    await box.evaluate((el) => el.scrollTo({ top: 0 }));
+    await expect(pill).toContainText('Page 1 of 3');
+
+    // ... and scrolling to the end advances the current-page indicator to the last page
     // (drives engagement = max_page/pages → 100 for completion).
-    await page.locator('.pdf-scroll').evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
-    await expect(page.locator('.pdf-pager__pill')).toContainText('Page 3 of 3');
+    await box.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+    await expect(pill).toContainText('Page 3 of 3');
 
     // The single-page toggle collapses the stack to one shared canvas.
     await page.getByRole('button', { name: 'Single page' }).click();
