@@ -1,5 +1,6 @@
 // src/app/features/learn/course/course-shell.component.ts
 import { lessonProgressText, requiredProgress } from '../shared/lesson-progress-text';
+import { completedDue } from './due-state';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, signal, viewChild } from '@angular/core';
@@ -172,8 +173,11 @@ export class CourseShellComponent {
    * The phone due tile (wording agreed 2026-12-06). OP208: an ended course shows "—" with "Due date"
    * (no countdown). OP211: overdue shows the days with "Overdue", never a minus sign.
    */
-  protected readonly dueTile = computed<{ value: string; label: string; tone: 'amber' | 'overdue' | 'plain' }>(() => {
+  protected readonly dueTile = computed<{ value: string; label: string; tone: 'amber' | 'overdue' | 'plain' | 'met' }>(() => {
     if (this.accessEnded()) return { value: '—', label: 'Due date', tone: 'plain' };
+    // OP225: a completed course says how it went: "On time" / "Late", with its due date.
+    const done = this.completedDue();
+    if (done) return { value: done.value, label: `Due ${this.shortDate(this.enrolment()!.due_date!)}`, tone: done.tone };
     const d = this.dueDays();
     if (d == null) return { value: '—', label: 'Due in', tone: 'amber' };
     if (d < 0) return { value: `${Math.abs(d)}d`, label: 'Overdue', tone: 'overdue' };
@@ -188,6 +192,16 @@ export class CourseShellComponent {
     }
     return ['/courses', this.enrolmentId()];
   });
+
+  /** OP225: on time or late for a completed course with a due date (null otherwise). */
+  protected readonly completedDue = computed(() => {
+    const e = this.enrolment();
+    return e ? completedDue(e) : null;
+  });
+
+  private shortDate(iso: string): string {
+    return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  }
 
   protected readonly dueDays = computed(() => {
     const due = this.enrolment()?.due_date;
@@ -312,6 +326,8 @@ export class CourseShellComponent {
   protected dueLabel(): string {
     // OP208: an ended course never counts down its due date.
     if (this.accessEnded()) return 'Access ended';
+    const done = this.completedDue(); // OP225: no countdown once completed
+    if (done) return done.sub;
     const d = this.dueDays();
     if (d == null) return 'No due date';
     // Plain words on its own line under the date (was "60d left" squeezed after it).

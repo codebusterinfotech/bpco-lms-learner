@@ -111,7 +111,7 @@
           </div>
           <div class="ms-item">
             <span class="ms-ico ms-ico--amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg></span>
-            <div><span class="ms-label">Due date</span>@if (enrolment()?.due_date; as due) {<span class="ms-val ms-val--nowrap" [class.ms-val--amber]="!accessEnded()">{{ due | date: 'd MMM' }}</span><span class="ms-sub" [class.ms-sub--amber]="!accessEnded()" data-testid="due-left">{{ dueLabel() }}</span>} @else {<span class="ms-val">—</span>}</div>
+            <div><span class="ms-label">Due date</span>@if (enrolment()?.due_date; as due) {<span class="ms-val ms-val--nowrap" [class.ms-val--amber]="!accessEnded() && !completedDue()">{{ due | date: 'd MMM' }}</span><span class="ms-sub" [class.ms-sub--amber]="!accessEnded() && !completedDue()" [class.ms-sub--met]="completedDue()?.tone === 'met'" data-testid="due-left">{{ dueLabel() }}</span>} @else {<span class="ms-val">—</span>}</div>
           </div>
           <div class="ms-item">
             <span class="ms-ico ms-ico--purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2" /><polyline points="2 17 12 22 22 17" /><polyline points="2 12 12 17 22 12" /></svg></span>
@@ -211,7 +211,7 @@
           <span class="mt-val">{{ modules().length }}</span><span class="mt-label">Modules</span>
         </div>
         <!-- OP208: no countdown once access ended. OP211: overdue says so, never "-1d". -->
-        <div class="m-tilebox m-tilebox--due" [class.m-tilebox--amber]="dueTile().tone === 'amber'" [class.m-tilebox--overdue]="dueTile().tone === 'overdue'">
+        <div class="m-tilebox m-tilebox--due" [class.m-tilebox--amber]="dueTile().tone === 'amber'" [class.m-tilebox--overdue]="dueTile().tone === 'overdue'" [class.m-tilebox--met]="dueTile().tone === 'met'" data-testid="due-tile">
           <span class="mt-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg></span>
           <span class="mt-val">{{ dueTile().value }}</span><span class="mt-label">{{ dueTile().label }}</span>
         </div>

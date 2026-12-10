@@ -93,6 +93,8 @@ export interface DueSoonItem {
   course: CourseCompact;
   progress_percent: number;
   due_date: string;
+  /** OP231: set once the learner has opened the course ("Started" at 0%). */
+  started_at?: string | null;
   days_until_due: number; // negative = overdue
   is_overdue: boolean;
 }
@@ -212,6 +214,8 @@ export interface CourseDetailResponse {
     status: EnrolmentStatus;
     enrolled_at: string;
     started_at: string | null;
+    /** OP225: when the course was completed (on time or late against the due date). */
+    completed_at?: string | null;
     due_date: string | null;
     is_overdue: boolean;
     progress_percent: number;

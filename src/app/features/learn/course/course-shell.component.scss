@@ -126,6 +126,8 @@
 .m-tilebox--amber .mt-val { color: #b45309; }
 /* OP211: overdue in the same red as Home and My Courses. */
 .m-tilebox--overdue .mt-val, .m-tilebox--overdue .mt-label { color: #dc2626; }
+/* OP225: a completed course finished on time. */
+.m-tilebox--met .mt-val { color: #047857; }
 .mt-label { font-size: 0.6rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-soft, #94a3b8); }
 
 .m-sec-head { display: block; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-soft, #94a3b8); margin-bottom: 10px; }
@@ -155,3 +157,4 @@
 /* LF34 follow-up: the days line under the due date, so "6 Jan · 60d left" never breaks mid-phrase. */
 .ms-sub { display: block; margin-top: 1px; font-size: 0.72rem; font-weight: 600; color: var(--text-muted, #64748b); white-space: nowrap; }
 .ms-sub--amber { color: #b45309; }
+.ms-sub--met { color: #047857; } /* OP225 */
