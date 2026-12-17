@@ -134,7 +134,7 @@
                 </div>
               </div>
               <span class="due-chip" [class]="'due-chip--' + dueTone(d)">{{ dueLabel(d) }}</span>
-              <span class="due-btn" [class.due-btn--strong]="d.is_overdue">{{ d.progress_percent > 0 ? 'Resume' : 'Start' }}</span>
+              <span class="due-btn" [class.due-btn--strong]="d.is_overdue">{{ dueRowButton(d) }}</span>
             </a>
           }
         </div>

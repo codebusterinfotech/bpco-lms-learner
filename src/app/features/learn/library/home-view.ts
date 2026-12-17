@@ -21,6 +21,8 @@ export interface NextStep {
   dueDate: string | null;
   /** Days until due (negative = overdue); null without a due date. */
   days: number | null;
+  /** OP258: the learner has opened the course (0% included), so the button says "Resume". */
+  started: boolean;
 }
 
 /** Not started: the LF49 list, or the older recently_enrolled list (no due dates) from an older API. */
@@ -48,6 +50,8 @@ export function pickNextStep(home: LearnerHomeResponse | null): NextStep | null 
   const fromDue = (d: DueSoonItem, kind: NextKind): NextStep => ({
     kind, enrolmentId: d.enrolment_id, course: d.course, progress: d.progress_percent,
     lesson: cl.get(d.enrolment_id)?.current_lesson ?? null, dueDate: d.due_date, days: d.days_until_due,
+    // OP258: opened if the API says so, or (older API) it is also in Continue learning.
+    started: d.progress_percent > 0 || !!d.started_at || cl.has(d.enrolment_id),
   });
   const overdue = home.due_soon.filter((d) => d.is_overdue).sort((a, b) => a.days_until_due - b.days_until_due);
   if (overdue[0]) return fromDue(overdue[0], 'overdue');
@@ -55,10 +59,10 @@ export function pickNextStep(home: LearnerHomeResponse | null): NextStep | null 
   if (due[0]) return fromDue(due[0], 'due');
   const c = home.continue_learning[0];
   if (c) {
-    return { kind: 'resume', enrolmentId: c.enrolment_id, course: c.course, progress: c.progress_percent, lesson: c.current_lesson, dueDate: c.due_date, days: null };
+    return { kind: 'resume', enrolmentId: c.enrolment_id, course: c.course, progress: c.progress_percent, lesson: c.current_lesson, dueDate: c.due_date, days: null, started: true };
   }
   const n = notStartedOf(home)[0];
-  if (n) return { kind: 'new', enrolmentId: n.enrolment_id, course: n.course, progress: 0, lesson: null, dueDate: n.due_date, days: null };
+  if (n) return { kind: 'new', enrolmentId: n.enrolment_id, course: n.course, progress: 0, lesson: null, dueDate: n.due_date, days: null, started: false };
   return null;
 }
 
@@ -68,7 +72,8 @@ export function nextLink(n: NextStep): (string)[] {
 }
 
 export function nextButton(n: NextStep): string {
-  if (n.kind === 'new' || n.progress === 0) return 'Start course';
+  // OP258: only a course never opened says "Start course"; opened at 0% resumes.
+  if (n.kind === 'new' || !n.started) return 'Start course';
   return n.progress >= 90 ? 'Finish' : 'Resume';
 }
 
@@ -146,6 +151,11 @@ export function overallPercent(p: { lessons_done: number; lessons_total: number 
 export function dueRowLabel(d: { progress_percent: number; started_at?: string | null }): string {
   if (d.progress_percent > 0) return `${d.progress_percent}%`;
   return d.started_at ? 'Started' : 'Not started';
+}
+
+/** Home "Due and overdue" row button. OP258 (user 2026-12-17): opened at 0% is "Resume", like its "Started" label. */
+export function dueRowButton(d: { progress_percent: number; started_at?: string | null }): string {
+  return d.progress_percent > 0 || d.started_at ? 'Resume' : 'Start';
 }
 
 /** My Courses status of an active course. OP231: opened at 0% is "Started". */

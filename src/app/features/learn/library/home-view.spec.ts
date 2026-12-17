@@ -114,6 +114,28 @@ describe('OP231 "Started" for an opened course with no lesson done', () => {
   });
 });
 
+// OP258 (user 2026-12-17): a course opened at 0% says "Resume", on the due row and on the next-step card.
+describe('OP258 "Resume" for an opened course with no lesson done', () => {
+  const opened = '2026-12-09T10:00:00Z';
+  it('HV-due-01 Home due row button: never opened "Start"; opened at 0% or with progress "Resume"', () => {
+    expect(hv.dueRowButton({ progress_percent: 0, started_at: null })).toBe('Start');
+    expect(hv.dueRowButton({ progress_percent: 0 })).toBe('Start'); // older API without the field
+    expect(hv.dueRowButton({ progress_percent: 0, started_at: opened })).toBe('Resume');
+    expect(hv.dueRowButton({ progress_percent: 40, started_at: opened })).toBe('Resume');
+  });
+
+  it('HV-next-01 next-step card: never opened "Start course"; opened at 0% "Resume"; 90% and up "Finish"', () => {
+    const btn = (h: LearnerHomeResponse) => hv.nextButton(hv.pickNextStep(h)!);
+    expect(btn(home({ due_soon: [due('a', 3, 0)] }))).toBe('Start course');
+    expect(btn(home({ due_soon: [{ ...due('a', 3, 0), started_at: opened }] }))).toBe('Resume');
+    // An older API without started_at: a due course that is also in Continue learning was opened.
+    expect(btn(home({ due_soon: [due('a', 3, 0)], continue_learning: [cont('a', 0)] }))).toBe('Resume');
+    expect(btn(home({ continue_learning: [cont('x', 0)] }))).toBe('Resume');
+    expect(btn(home({ not_started: [ns('n1')] }))).toBe('Start course');
+    expect(btn(home({ due_soon: [{ ...due('a', 3, 92), started_at: opened }] }))).toBe('Finish');
+  });
+});
+
 describe('OP248 phone Home line with every completion', () => {
   it('"N courses completed", "1 course completed", nothing at 0', () => {
     expect(hv.completedLine(3)).toBe('3 courses completed');
