@@ -119,6 +119,7 @@ export class LibraryComponent {
   protected readonly completedLine = computed(() => hv.completedLine(this.completedTileCount()));
   /** OP231: "Started" for an opened course at 0%. */
   protected readonly dueRowLabel = hv.dueRowLabel;
+  protected readonly dueRowButton = hv.dueRowButton;
   protected readonly dueThisWeekCount = computed(
     () => this.dueSoon().filter((d) => d.days_until_due <= 7).length,
   );

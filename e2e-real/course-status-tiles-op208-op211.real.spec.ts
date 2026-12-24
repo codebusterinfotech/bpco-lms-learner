@@ -7,6 +7,8 @@
 // "Access ended"; phone: "—" with "Due date"). The admin Enrolments row check (was CS-06) is in the
 // admin suite, enrolments-ended-op208 (OP235: learner CI runs only the learner app).
 // OP211: an overdue course's phone tile says "1d" with "Overdue", never "-1d DUE IN".
+// OP263 (user 2026-12-17): the phone Duration tile shows "—" when the course has no estimated
+// duration (it was empty), and the duration itself when it has one.
 import { APIRequestContext, Page, expect, test } from '@playwright/test';
 import { apiClient, fx, origin, testCategoryId } from './fixtures';
 
@@ -127,5 +129,20 @@ test.describe('Ended and overdue course page (OP208, OP211)', () => {
     await expect(tile.locator('.mt-val')).toHaveText('1d');
     await expect(tile.locator('.mt-label')).toHaveText('Overdue');
     await expect(tile).toHaveClass(/m-tilebox--overdue/);
+  });
+
+  test('CS-06 phone, no estimated duration: the Duration tile shows "—"', async ({ page }) => {
+    const { enrolmentId } = await enrolled();
+    await openAs(page, 390, enrolmentId);
+    const tile = page.locator('.cs-mobile .m-tilebox', { has: page.locator('.mt-label', { hasText: 'Duration' }) });
+    await expect(tile.locator('.mt-val')).toHaveText('—');
+  });
+
+  test('CS-07 phone, with an estimated duration: the Duration tile shows it', async ({ page }) => {
+    const { courseId, enrolmentId } = await enrolled();
+    await ok(await admin.patch(`/api/v1/admin/courses/${courseId}`, { data: { estimated_duration_minutes: 15 } }));
+    await openAs(page, 390, enrolmentId);
+    const tile = page.locator('.cs-mobile .m-tilebox', { has: page.locator('.mt-label', { hasText: 'Duration' }) });
+    await expect(tile.locator('.mt-val')).toHaveText('15 min');
   });
 });
