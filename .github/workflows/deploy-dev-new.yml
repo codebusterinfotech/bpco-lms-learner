@@ -92,7 +92,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: codebusterinfotech/elevity-hub-api
-          ref: develop
+          ref: develop-new
           ssh-key: ${{ secrets.LMS_API_DEPLOY_KEY }}
           path: lms-api
 
