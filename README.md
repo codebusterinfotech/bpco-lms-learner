@@ -1,5 +1,7 @@
 # Elevity Hub — Learner UI
 
+> **Current state (2026-12-24):** live on prod. The central entry is `app.elevityhub.com` (common sign-in, workspace picker, Google callback), and each workspace is `<workspace>.elevityhub.com`. DEV deploys from `develop-new`, prod from `main` by "Run workflow". The module status lists below are from the first build and are kept as history. How the product works today: the docs repo `codebusterinfotech/elevityhub-docs` (start at `README.md`; tests in `testing/HOW-TESTS-RUN.md`). The July 2026 `PHASE1-QA-REPORT.md` was removed on 2026-12-24 (in git history).
+
 Angular 21 + PrimeNG learner web app. Served from two origins:
 
 - **Tenant subdomain** — `{tenant}.elevityhub.com` (local: `{tenant}.localtest.me:4201`)
