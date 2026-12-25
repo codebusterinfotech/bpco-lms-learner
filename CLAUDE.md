@@ -35,6 +35,7 @@ The docs repo `codebusterinfotech/bpco-lms-docs` (locally the `bpco-lms-docs` fo
 
 ## Deploy
 
+- **This client copy (SW3):** a push to `single-workspace` runs `deploy-bpco.yml`: lint and unit tests, then a production build and a deploy to the BPCO server (`/var/www/bpco-lms/learner`, served at `/`). The browser suites are not part of it yet. The lines below describe the ElevityHub workflows; their files are still in `.github/workflows` and must not be run for this copy. Server details: docs `system/SERVERS-AND-DEPLOYS.md`.
 - Push `develop-new`: tests (lint, unit, real and mock browser tests against API `develop-new`), then deploy to DEV.
 - Push `main`: tests only. Prod deploys only by "Run workflow" on `deploy-prod.yml`.
 

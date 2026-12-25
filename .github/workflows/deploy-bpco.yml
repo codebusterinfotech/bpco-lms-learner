@@ -1,0 +1,120 @@
+# Deploy the learner UI to the BPCO server (SW3 Client server and deploy for the copy).
+#
+# Every push to single-workspace runs lint and the unit tests and, when they
+# pass, deploys. "Run workflow" on single-workspace does the same without a push.
+#
+# Builds the Angular app (production configuration: "/" base href, the client's
+# name and logo) and uploads the static output to $BASE/releases/<time>-<sha>;
+# after a check that index.html arrived, $BASE/current is switched to it. Nginx
+# serves $BASE/current at /, so no restart is needed. The last 5 releases are
+# kept.
+#
+# The browser suites (e2e-real, e2e) are not part of this workflow yet (docs:
+# PENDING SW5 Browser suites after SW1).
+#
+# Login is by key as `deploy` (no password, no sudo); the server's host key is
+# pinned from a secret instead of trusted on first sight.
+#
+# Required GitHub repo settings:
+#   Secrets:
+#     BPCO_SSH_KEY          private key of the `deploy` user
+#     BPCO_SSH_KNOWN_HOSTS  `ssh-keyscan` line(s) of the server, checked by hand
+#   Variables (optional):
+#     BPCO_SSH_HOST         server IP (default: 189.31.98.120)
+#     BPCO_LEARNER_BASE     base dir (default: /var/www/bpco-lms/learner)
+
+name: Deploy BPCO (learner)
+
+on:
+  push:
+    branches: [single-workspace]
+  workflow_dispatch:
+
+# Never cancel a deploy half way; a second run waits for the first.
+concurrency:
+  group: deploy-bpco-learner
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Quality gate: lint and unit tests must pass before any deploy. They build
+  # with environment.ts, so they run the normal product (SW1, SW4).
+  test:
+    name: Lint & unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint (OP95 accessibility rules are warnings for now)
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm run test:ci
+
+  build-and-deploy:
+    name: Build & deploy
+    needs: test
+    # Only this branch deploys, by a push or by the "Run workflow" button.
+    if: github.ref == 'refs/heads/single-workspace'
+    runs-on: ubuntu-latest
+    env:
+      BASE: ${{ vars.BPCO_LEARNER_BASE || '/var/www/bpco-lms/learner' }}
+      DEST: deploy@${{ vars.BPCO_SSH_HOST || '189.31.98.120' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build (production)
+        run: npm run build -- --configuration=production
+
+      - name: Set up SSH (key + pinned host key)
+        env:
+          BPCO_SSH_KEY: ${{ secrets.BPCO_SSH_KEY }}
+          BPCO_SSH_KNOWN_HOSTS: ${{ secrets.BPCO_SSH_KNOWN_HOSTS }}
+        run: |
+          test -n "$BPCO_SSH_KEY" || { echo "::error::Secret BPCO_SSH_KEY is missing"; exit 1; }
+          test -n "$BPCO_SSH_KNOWN_HOSTS" || { echo "::error::Secret BPCO_SSH_KNOWN_HOSTS is missing"; exit 1; }
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$BPCO_SSH_KEY" > ~/.ssh/bpco_deploy && chmod 600 ~/.ssh/bpco_deploy
+          printf '%s\n' "$BPCO_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          echo "SSH=ssh -i $HOME/.ssh/bpco_deploy -o StrictHostKeyChecking=yes -o BatchMode=yes" >> "$GITHUB_ENV"
+          echo "RELEASE=$(date -u +%Y%m%d%H%M%S)-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      - name: Upload release
+        run: |
+          # @angular/build emits the browser bundle under dist/<project>/browser
+          rsync -az -e "$SSH" dist/bpco-lms-learner/browser/ "$DEST:$BASE/releases/$RELEASE/"
+
+      - name: Switch to the new release
+        run: |
+          $SSH "$DEST" BASE="$BASE" RELEASE="$RELEASE" bash -s <<'REMOTE'
+          set -euo pipefail
+          REL="$BASE/releases/$RELEASE"
+          test -s "$REL/index.html" || { echo "index.html missing in $REL"; exit 1; }
+          ln -sfn "$REL" "$BASE/current.tmp" && mv -Tf "$BASE/current.tmp" "$BASE/current"
+          # Keep the newest 5 releases.
+          ls -1d "$BASE"/releases/*/ | sort | head -n -5 | xargs -r rm -rf
+          echo "Live: $RELEASE"
+          REMOTE
