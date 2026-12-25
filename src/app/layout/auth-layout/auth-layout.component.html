@@ -1,8 +1,12 @@
 <div class="auth-shell auth-shell--website">
   <header class="top-bar">
     <div class="wordmark">
-      <img class="wordmark-logo" src="elevityhub-icon.svg" alt="" width="28" height="28">
-      <span>Elevity<span class="wordmark-hub">Hub</span></span>
+      <img class="wordmark-logo" [src]="icon" alt="" width="28" height="28">
+      @if (clientName) {
+        <span>{{ clientName }}</span>
+      } @else {
+        <span>Elevity<span class="wordmark-hub">Hub</span></span>
+      }
     </div>
   </header>
 

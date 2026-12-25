@@ -5,6 +5,7 @@ import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { format } from 'date-fns';
 import { environment } from '../../../environments/environment';
+import { brandIcon, brandName } from '../../core/brand/brand';
 
 type Kind = 'valid' | 'expiring' | 'expired' | 'revoked' | 'missing' | 'bad';
 
@@ -50,6 +51,9 @@ interface StateMeta {
 })
 export class VerifyComponent {
   private readonly http = inject(HttpClient);
+  /** SW4: the client's name, when one is set; else the ElevityHub wordmark shows. */
+  protected readonly clientName = brandName();
+  protected readonly icon = brandIcon();
   private readonly route = inject(ActivatedRoute);
 
   protected readonly loading = signal(true);

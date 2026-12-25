@@ -6,6 +6,7 @@ import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router
 import { filter, map } from 'rxjs';
 import { ADMIN_APP_ROLES, adminAppUrl } from '../../core/auth/auth.guard';
 import { AuthService } from '../../core/auth/auth.service';
+import { displayName } from '../../core/brand/brand';
 import { LearnerApiClient } from '../../features/learn/data/learner-api.client';
 import { NotificationsBellComponent } from '../../features/learn/notifications/notifications-bell.component';
 import { NavIconComponent } from './nav-icon.component';
@@ -47,9 +48,9 @@ interface NavItem {
     <div class="shell" [class.shell--collapsed]="collapsed()" [class.shell--immersive]="isImmersive()" [class.shell--lesson]="isLessonPage()">
       <!-- ===== Sidebar (desktop) ===================================== -->
       <aside class="sidebar ui-chrome" [class.is-collapsed]="collapsed()">
-        <a class="brand" routerLink="/" aria-label="ElevityHub home">
+        <a class="brand" routerLink="/" [attr.aria-label]="appName + ' home'">
           <span class="brand-dot" aria-hidden="true"></span>
-          <span class="brand-name">ElevityHub</span>
+          <span class="brand-name">{{ appName }}</span>
         </a>
 
         <ng-template #sideLink let-item>
@@ -204,6 +205,8 @@ interface NavItem {
 })
 export class AppShellComponent {
   private auth = inject(AuthService);
+  /** SW4: the name in the sidebar, the client's when one is set. */
+  protected readonly appName = displayName();
   private router = inject(Router);
   private api = inject(LearnerApiClient);
 

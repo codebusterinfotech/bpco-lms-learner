@@ -57,6 +57,29 @@
                   "with": "src/environments/environment.prod.ts"
                 }
               ],
+              "index": {
+                "input": "src/index.bpco.html",
+                "output": "index.html"
+              },
+              "assets": [
+                {
+                  "glob": "**/*",
+                  "input": "public"
+                },
+                {
+                  "glob": "**/*",
+                  "input": "src/assets",
+                  "output": "assets"
+                },
+                {
+                  "glob": "pdf.worker.min.mjs",
+                  "input": "node_modules/pdfjs-dist/build"
+                },
+                {
+                  "glob": "**/*",
+                  "input": "brand/bpco"
+                }
+              ],
               "budgets": [
                 {
                   "type": "initial",
@@ -77,6 +100,29 @@
                 {
                   "replace": "src/environments/environment.ts",
                   "with": "src/environments/environment.staging.ts"
+                }
+              ],
+              "index": {
+                "input": "src/index.bpco.html",
+                "output": "index.html"
+              },
+              "assets": [
+                {
+                  "glob": "**/*",
+                  "input": "public"
+                },
+                {
+                  "glob": "**/*",
+                  "input": "src/assets",
+                  "output": "assets"
+                },
+                {
+                  "glob": "pdf.worker.min.mjs",
+                  "input": "node_modules/pdfjs-dist/build"
+                },
+                {
+                  "glob": "**/*",
+                  "input": "brand/bpco"
                 }
               ],
               "outputHashing": "all",
@@ -117,6 +163,29 @@
                 {
                   "replace": "src/environments/environment.ts",
                   "with": "src/environments/environment.single.ts"
+                }
+              ],
+              "index": {
+                "input": "src/index.bpco.html",
+                "output": "index.html"
+              },
+              "assets": [
+                {
+                  "glob": "**/*",
+                  "input": "public"
+                },
+                {
+                  "glob": "**/*",
+                  "input": "src/assets",
+                  "output": "assets"
+                },
+                {
+                  "glob": "pdf.worker.min.mjs",
+                  "input": "node_modules/pdfjs-dist/build"
+                },
+                {
+                  "glob": "**/*",
+                  "input": "brand/bpco"
                 }
               ]
             }

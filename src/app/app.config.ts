@@ -10,6 +10,7 @@ import { refreshInterceptor } from './core/auth/refresh.interceptor';
 import { provideServiceWorker } from '@angular/service-worker';
 import {
   provideRouter,
+  TitleStrategy,
   withInMemoryScrolling,
   withNavigationErrorHandler,
 } from '@angular/router';
@@ -28,6 +29,7 @@ import { errorInterceptor } from './core/api/error.interceptor';
 import { loggingInterceptor } from './core/api/logging.interceptor';
 import { mockApiInterceptor } from './core/api/mock/mock-api.interceptor';
 import { AuthService } from './core/auth/auth.service';
+import { BrandTitleStrategy, brandName } from './core/brand/brand';
 import {
   ChunkReloadErrorHandler,
   maybeReloadForChunkError,
@@ -48,6 +50,8 @@ export const appConfig: ApplicationConfig = {
     ),
     // Recover from stale lazy-chunk errors thrown outside navigation too.
     { provide: ErrorHandler, useClass: ChunkReloadErrorHandler },
+    // SW4: the client's name in the browser tab title, only when a client name is set.
+    ...(brandName() ? [{ provide: TitleStrategy, useClass: BrandTitleStrategy }] : []),
     // Cookie-based auth → every request sends credentials (token.interceptor).
     // The dev-only mockApiInterceptor is registered LAST (nearest the backend)
     // so the real token/error interceptors still wrap its responses; it is

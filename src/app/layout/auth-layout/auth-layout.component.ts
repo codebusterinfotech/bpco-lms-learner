@@ -1,6 +1,7 @@
 // src/app/layout/auth-layout/auth-layout.component.ts
 import { Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { brandIcon, brandName } from '../../core/brand/brand';
 
 /**
  * Shared chrome for the learner auth screens (login / central login / workspace
@@ -18,4 +19,8 @@ import { RouterOutlet } from '@angular/router';
   templateUrl: './auth-layout.component.html',
   styleUrl: './auth-layout.component.scss',
 })
-export class AuthLayoutComponent {}
+export class AuthLayoutComponent {
+  /** SW4: the client's name, when one is set; else the ElevityHub wordmark shows. */
+  protected readonly clientName = brandName();
+  protected readonly icon = brandIcon();
+}

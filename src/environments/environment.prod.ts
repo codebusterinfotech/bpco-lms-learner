@@ -11,6 +11,12 @@ export const environment = {
    * picker or "Switch workspace". null = the normal product (workspace from the address).
    */
   singleWorkspace: 'bpco' as string | null,
+  /**
+   * SW4 client branding: the client's name for the screens (next to the logo, in the browser tab, as
+   * the phone app name). Its image files come from `brand/bpco/` (see angular.json).
+   * null = ElevityHub, the normal product.
+   */
+  brandName: 'BPCO' as string | null,
   apiBaseUrl: '/api/v1',
   enableMockApi: false,
 };

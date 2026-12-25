@@ -1,6 +1,7 @@
 // src/app/core/pwa/pwa-banner.component.ts
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { PwaService } from './pwa.service';
+import { displayName } from '../brand/brand';
 
 /**
  * App-root banner for the three PWA states, in priority order:
@@ -27,14 +28,14 @@ import { PwaService } from './pwa.service';
       </div>
     } @else if (pwa.updateReady()) {
       <div class="pwa-banner" role="status">
-        <span class="pwa-banner__text">A new version of ElevityHub is ready.</span>
+        <span class="pwa-banner__text">A new version of {{ appName }} is ready.</span>
         <button type="button" class="pwa-banner__action" (click)="pwa.reloadForUpdate()">
           Reload
         </button>
       </div>
     } @else if (pwa.canInstall()) {
       <div class="pwa-banner" role="status">
-        <span class="pwa-banner__text">Install ElevityHub for quicker access.</span>
+        <span class="pwa-banner__text">Install {{ appName }} for quicker access.</span>
         <button type="button" class="pwa-banner__action" (click)="pwa.install()">Install</button>
         <button
           type="button"
@@ -142,4 +143,6 @@ import { PwaService } from './pwa.service';
 })
 export class PwaBannerComponent {
   protected readonly pwa = inject(PwaService);
+  /** SW4: the app's name in the banner texts, the client's when one is set. */
+  protected readonly appName = displayName();
 }
