@@ -6,6 +6,13 @@ Loaded automatically for AI agents working in this repo. Written 2026-12-25 from
 
 The Angular 21 PWA of the ElevityHub LMS for learners (PrimeNG 21, service worker). Served at `app.elevityhub.com` (common sign-in, workspace picker, Google callback, certificate verify) and at each `<workspace>.elevityhub.com`. It calls only the LMS API of the same host (`/api/v1`, cookies). Admin screens are a separate repo (`bpco-lms-admin`).
 
+## Single-workspace mode (this client copy, SW1)
+
+This copy runs for one company. The build setting `environment.singleWorkspace` names the one workspace (the same name as the API's `SINGLE_WORKSPACE`); then every address is that workspace (`core/tenant/resolve-host.ts`): `/login` is always the company sign-in (no central sign-in, no "Sign in centrally" link), `/workspace-picker` and `/switch-workspace` send the person on, "Switch workspace" is never shown, and `buildTenantUrl` / `buildCentralUrl` stay on this address.
+
+- `npm run dev` runs in this mode (`--configuration single`, `environment.single.ts`): open `http://localhost:4201/login`. `npm run dev:multi` is the normal product (`http://<name>.localtest.me:4201/login`).
+- `environment.staging.ts` and `environment.prod.ts` name the workspace; `environment.ts`, `.live.ts` and `.mock.ts` (unit and browser tests) keep `null`, so the suites run as the normal product. The mode's tests: `core/tenant/resolve-host.spec.ts` and `core/tenant/single-workspace.spec.ts`.
+
 ## Where the real documentation is
 
 The docs repo `codebusterinfotech/bpco-lms-docs` (locally the `bpco-lms-docs` folder next to this one). **Read its `CLAUDE.md` first**: reading order by task, which doc covers this repo, and the rules for updating docs. Then `HANDOVER.md` for where work stands. Code map of this repo: `reference/lms-frontends.md` part B (routes, API calls, screens) and part C (multi-tenant touch points).

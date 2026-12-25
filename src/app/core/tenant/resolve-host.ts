@@ -6,6 +6,8 @@
 //   <appDomain> itself  → "bare": send to app.<appDomain>
 //   localhost / an IP   → central (local dev)
 // appDomain comes from the build: elevityhub.com, dev.elevityhub.com, localtest.me.
+// SW1 single-workspace mode (client copy): the build names one workspace (singleWorkspace);
+// then every address, also localhost, is that workspace and there is no central address.
 // Duplicated in the admin app by intent (two separate repos).
 
 export type HostKind = { kind: 'tenant'; subdomain: string } | { kind: 'central' } | { kind: 'bare' };
@@ -13,7 +15,17 @@ export type HostKind = { kind: 'tenant'; subdomain: string } | { kind: 'central'
 /** Never a workspace in these apps (subset of the API's reserved System names). */
 export const CENTRAL_NAMES = new Set(['app', 'www', 'learn', 'api']);
 
-export function resolveHost(hostname: string, appDomain: string): HostKind {
+/** SW1: the one workspace's name from the build setting, or null (the normal product). */
+export function singleWorkspaceName(value: string | null | undefined): string | null {
+  const name = (value || '').trim().toLowerCase();
+  return name || null;
+}
+
+export function resolveHost(hostname: string, appDomain: string, singleWorkspace?: string | null): HostKind {
+  // SW1: one site address serves the one workspace, whatever the host.
+  const single = singleWorkspaceName(singleWorkspace);
+  if (single) return { kind: 'tenant', subdomain: single };
+
   const host = (hostname || '').toLowerCase().replace(/\.$/, '');
   const domain = (appDomain || '').toLowerCase().replace(/^\.+|\.+$/g, '');
   if (!host || host === 'localhost' || /^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return { kind: 'central' };

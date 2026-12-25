@@ -1,0 +1,17 @@
+// src/environments/environment.single.ts: local dev as the one workspace (SW1, `npm run dev`).
+// Open http://localhost:4201/login; the API needs SINGLE_WORKSPACE=bpco in its .env.
+export const environment = {
+  /** Print API responses to the console (local dev only, GL-21). */
+  logApiResponses: true,
+  production: false,
+  /** Main domain the workspaces live under (DEC-32): <name>.localtest.me, app.localtest.me. */
+  appDomain: 'localtest.me',
+  /**
+   * SW1 single-workspace mode (client copy): the one workspace's name, the same as the API's
+   * SINGLE_WORKSPACE. Then every address is that workspace and there is no central sign-in,
+   * picker or "Switch workspace". null = the normal product (workspace from the address).
+   */
+  singleWorkspace: 'bpco' as string | null,
+  apiBaseUrl: '/api/v1',
+  enableMockApi: false, // toggle for Phase 0 before backend exists
+};

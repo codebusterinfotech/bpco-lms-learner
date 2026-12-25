@@ -5,6 +5,12 @@ export const environment = {
   production: true,
   /** Main domain the workspaces live under (DEC-32): <name>.elevityhub.com, app.elevityhub.com. */
   appDomain: 'elevityhub.com',
+  /**
+   * SW1 single-workspace mode (client copy): the one workspace's name, the same as the API's
+   * SINGLE_WORKSPACE. Then every address is that workspace and there is no central sign-in,
+   * picker or "Switch workspace". null = the normal product (workspace from the address).
+   */
+  singleWorkspace: 'bpco' as string | null,
   apiBaseUrl: '/api/v1',
   enableMockApi: false,
 };

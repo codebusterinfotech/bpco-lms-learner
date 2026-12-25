@@ -1,5 +1,11 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { CanActivateFn, Router, Routes } from '@angular/router';
 import { authGuard, guestGuard, passwordChoiceGuard } from './core/auth/auth.guard';
+import { TenantContextService } from './core/tenant/tenant-context.service';
+
+/** SW1: a page that only exists with more than one workspace sends the person on instead. */
+const multiWorkspaceOnly = (to: string): CanActivateFn => () =>
+  inject(TenantContextService).isSingleWorkspace ? inject(Router).parseUrl(to) : true;
 import { canDeactivateGuard } from './core/guards/can-deactivate.guard';
 import { AppShellComponent } from './layout/app-shell/app-shell.component';
 import { AuthLayoutComponent } from './layout/auth-layout/auth-layout.component';
@@ -42,6 +48,7 @@ export const routes: Routes = [
         // BP-2.3: "Switch workspace" (profile menu here and in the admin app).
         path: 'switch-workspace',
         title: 'Switch workspace · ElevityHub',
+        canActivate: [multiWorkspaceOnly('/')],
         loadComponent: () =>
           import('./features/switch-workspace/switch-workspace.component').then(
             (m) => m.SwitchWorkspaceComponent,
@@ -161,6 +168,7 @@ export const routes: Routes = [
       {
         path: 'workspace-picker',
         title: 'Choose a workspace · ElevityHub',
+        canActivate: [multiWorkspaceOnly('/login')],
         loadComponent: () =>
           import('./features/auth/workspace-picker/workspace-picker.component').then(
             (m) => m.WorkspacePickerComponent,

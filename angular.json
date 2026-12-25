@@ -107,6 +107,18 @@
                   "with": "src/environments/environment.mock.ts"
                 }
               ]
+            },
+            "single": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "serviceWorker": false,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.single.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -132,6 +144,9 @@
             },
             "mock": {
               "buildTarget": "bpco-lms-learner:build:mock"
+            },
+            "single": {
+              "buildTarget": "bpco-lms-learner:build:single"
             }
           },
           "defaultConfiguration": "development"

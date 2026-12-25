@@ -179,9 +179,11 @@ import { TwoFactorStepComponent } from '../two-factor/two-factor-step.component'
         <div class="info-note" data-testid="no-password-note">No password yet? Use the link in your invite email, or ask your company admin.</div>
       </div>
 
+      @if (!singleWorkspace) {
       <div class="central-link-wrapper">
         Wrong workspace?<a class="auth-link" [href]="centralLoginUrl">Sign in centrally</a>
       </div>
+      }
       }
     </div>
   `,
@@ -204,6 +206,8 @@ export class TenantLoginComponent implements OnInit {
   protected readonly tenantInitial = this.tenantName.charAt(0).toUpperCase();
 
   protected readonly centralLoginUrl = this.tenant.buildCentralUrl('/login');
+  /** SW1: one workspace, so there is no other sign-in page to offer. */
+  protected readonly singleWorkspace = this.tenant.isSingleWorkspace;
 
   protected readonly form = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],

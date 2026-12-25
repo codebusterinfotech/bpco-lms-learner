@@ -33,3 +33,21 @@ describe('resolveHost', () => {
     expect(linkDomain('localhost', 'localtest.me')).toBe('localhost');
   });
 });
+
+describe('SW1 single-workspace mode (resolveHost)', () => {
+  it('SW-F01 SW1: any address is the one workspace: the site, a bare domain, localhost, an IP, app.', () => {
+    for (const host of ['learn.bpco.example', 'bpco.example', 'localhost', '127.0.0.1', 'app.elevityhub.com', 'elevityhub.com']) {
+      expect(resolveHost(host, 'elevityhub.com', 'bpco')).toEqual({ kind: 'tenant', subdomain: 'bpco' });
+    }
+  });
+
+  it('SW-F02 SW1: the workspace name is trimmed and in lower case', () => {
+    expect(resolveHost('localhost', 'localtest.me', '  BPCO ')).toEqual({ kind: 'tenant', subdomain: 'bpco' });
+  });
+
+  it('SW-F03 SW1: an empty or missing name is the normal product (workspace from the address)', () => {
+    expect(resolveHost('app.elevityhub.com', 'elevityhub.com', null)).toEqual({ kind: 'central' });
+    expect(resolveHost('acme.elevityhub.com', 'elevityhub.com', '')).toEqual({ kind: 'tenant', subdomain: 'acme' });
+    expect(resolveHost('elevityhub.com', 'elevityhub.com', '   ')).toEqual({ kind: 'bare' });
+  });
+});

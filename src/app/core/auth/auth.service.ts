@@ -140,6 +140,8 @@ export class AuthService {
 
   /** GET /auth/my-workspaces (BP-2.3): workspaces this person can open, current one marked. */
   async myWorkspaces(): Promise<MyWorkspace[]> {
+    // SW1: one workspace, nothing to switch to (and no request).
+    if (this.tenantContext.isSingleWorkspace) return [];
     const res = await firstValueFrom(
       this.http.get<{ workspaces: MyWorkspace[] }>(`${this.base}/auth/my-workspaces`),
     );
