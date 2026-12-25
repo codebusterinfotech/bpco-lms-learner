@@ -91,7 +91,7 @@ jobs:
       - name: Checkout LMS API (read-only deploy key)
         uses: actions/checkout@v4
         with:
-          repository: codebusterinfotech/elevity-hub-api
+          repository: codebusterinfotech/bpco-lms-api
           ref: develop-new
           ssh-key: ${{ secrets.LMS_API_DEPLOY_KEY }}
           path: lms-api
@@ -193,5 +193,5 @@ jobs:
           # @angular/build emits the browser bundle under dist/<project>/browser
           sshpass -e rsync -avz --delete --exclude=admin \
             -e "ssh -o StrictHostKeyChecking=yes" \
-            dist/elevity-hub-learner/browser/ \
+            dist/bpco-lms-learner/browser/ \
             "${{ secrets.DEVNEW_SSH_USER }}@${{ secrets.DEVNEW_SSH_HOST }}:${DEPLOY_PATH}/"

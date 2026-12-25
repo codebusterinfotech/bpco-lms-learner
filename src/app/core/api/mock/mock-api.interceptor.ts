@@ -6,7 +6,7 @@
 // TokenInterceptor/ErrorInterceptor still wrap it (401s still trigger the global
 // redirect). Inert in staging/production (flag is false there).
 //
-// It lets the seven auth screens be exercised without the ../elevity-hub-api
+// It lets the seven auth screens be exercised without the ../bpco-lms-api
 // backend running. Fixtures mirror learner-ui-packet/qa-checklist.md "Setup".
 //
 // Session is simulated with a NON-httpOnly cookie scoped to the current host —

@@ -4,15 +4,15 @@ import { defineConfig, devices } from '@playwright/test';
  * Browser tests against the REAL LMS API (not the old in-browser mock).
  *
  * Needs the API running on :3000 against the e2e database seeded by
- * elevity-hub-api `npm run e2e:seed` (which also writes ./e2e-fixtures.json):
+ * bpco-lms-api `npm run e2e:seed` (which also writes ./e2e-fixtures.json):
  *
- *   # in elevity-hub-api
- *   DATABASE_NAME=elevity_hub_e2e E2E_FIXTURES_OUT=../elevity-hub-learner/e2e-fixtures.json npm run e2e:seed
+ *   # in bpco-lms-api
+ *   DATABASE_NAME=elevity_hub_e2e E2E_FIXTURES_OUT=../bpco-lms-learner/e2e-fixtures.json npm run e2e:seed
  *   npm run build && npm run e2e:api
  *   (OP138: e2e:api starts it the CI way, with no Bunny keys and rate limits off. A plain
  *   `node dist/main.js` reads the local .env: video tests fail with 422 use_direct_upload
  *   and test files are uploaded to the DEV Bunny zone.)
- *   # in elevity-hub-learner
+ *   # in bpco-lms-learner
  *   npm run e2e:real
  *
  * The learner dev server proxies /api/v1 to :3000 keeping the Host header, so

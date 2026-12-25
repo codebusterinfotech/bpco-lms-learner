@@ -1,6 +1,6 @@
 # Elevity Hub — Learner UI
 
-> **Current state (2026-12-24):** live on prod. The central entry is `app.elevityhub.com` (common sign-in, workspace picker, Google callback), and each workspace is `<workspace>.elevityhub.com`. DEV deploys from `develop-new`, prod from `main` by "Run workflow". The module status lists below are from the first build and are kept as history. How the product works today: the docs repo `codebusterinfotech/elevityhub-docs` (start at `README.md`; tests in `testing/HOW-TESTS-RUN.md`). The July 2026 `PHASE1-QA-REPORT.md` was removed on 2026-12-24 (in git history).
+> **Current state (2026-12-24):** live on prod. The central entry is `app.elevityhub.com` (common sign-in, workspace picker, Google callback), and each workspace is `<workspace>.elevityhub.com`. DEV deploys from `develop-new`, prod from `main` by "Run workflow". The module status lists below are from the first build and are kept as history. How the product works today: the docs repo `codebusterinfotech/bpco-lms-docs` (start at `README.md`; tests in `testing/HOW-TESTS-RUN.md`). The July 2026 `PHASE1-QA-REPORT.md` was removed on 2026-12-24 (in git history).
 
 Angular 21 + PrimeNG learner web app. Served from two origins:
 
@@ -21,14 +21,14 @@ Local multi-tenant testing uses `localtest.me` (resolves any host to 127.0.0.1):
 - Tenant login: `http://demo.localtest.me:4201/login`
 - Central login: `http://localhost:4201/login`
 
-The API must be running on `:3000` (see `../elevity-hub-api`). Requests are
+The API must be running on `:3000` (see `../bpco-lms-api`). Requests are
 same-origin via the dev proxy; cookies (`elevity_auth` / `elevity_refresh`) are
 sent automatically (`withCredentials: true`, see `token.interceptor.ts`).
 
 ## Build
 
 ```bash
-npm run build:prod   # → dist/elevity-hub-learner  (baseHref "/")
+npm run build:prod   # → dist/bpco-lms-learner  (baseHref "/")
 ```
 
 ## PWA

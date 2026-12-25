@@ -1,14 +1,14 @@
-# CLAUDE.md: elevity-hub-learner (LMS learner app)
+# CLAUDE.md: bpco-lms-learner (LMS learner app)
 
 Loaded automatically for AI agents working in this repo. Written 2026-12-25 from the code on `main`.
 
 ## What this repo is
 
-The Angular 21 PWA of the ElevityHub LMS for learners (PrimeNG 21, service worker). Served at `app.elevityhub.com` (common sign-in, workspace picker, Google callback, certificate verify) and at each `<workspace>.elevityhub.com`. It calls only the LMS API of the same host (`/api/v1`, cookies). Admin screens are a separate repo (`elevity-hub-admin`).
+The Angular 21 PWA of the ElevityHub LMS for learners (PrimeNG 21, service worker). Served at `app.elevityhub.com` (common sign-in, workspace picker, Google callback, certificate verify) and at each `<workspace>.elevityhub.com`. It calls only the LMS API of the same host (`/api/v1`, cookies). Admin screens are a separate repo (`bpco-lms-admin`).
 
 ## Where the real documentation is
 
-The docs repo `codebusterinfotech/elevityhub-docs` (locally `E:\Projects\Elevityhub\docs`). **Read its `CLAUDE.md` first**: reading order by task, which doc covers this repo, and the rules for updating docs. Then `HANDOVER.md` for where work stands. Code map of this repo: `reference/lms-frontends.md` part B (routes, API calls, screens) and part C (multi-tenant touch points).
+The docs repo `codebusterinfotech/bpco-lms-docs` (locally the `bpco-lms-docs` folder next to this one). **Read its `CLAUDE.md` first**: reading order by task, which doc covers this repo, and the rules for updating docs. Then `HANDOVER.md` for where work stands. Code map of this repo: `reference/lms-frontends.md` part B (routes, API calls, screens) and part C (multi-tenant touch points).
 
 ## Run, test, build
 

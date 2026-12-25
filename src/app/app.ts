@@ -18,5 +18,5 @@ import { PwaBannerComponent } from './core/pwa/pwa-banner.component';
   styleUrl: './app.scss',
 })
 export class App {
-  protected readonly title = signal('elevity-hub-learner');
+  protected readonly title = signal('bpco-lms-learner');
 }

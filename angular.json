@@ -9,7 +9,7 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "elevity-hub-learner": {
+    "bpco-lms-learner": {
       "projectType": "application",
       "schematics": {
         "@schematics/angular:component": {
@@ -27,7 +27,7 @@
             "tsConfig": "tsconfig.app.json",
             "inlineStyleLanguage": "scss",
             "baseHref": "/",
-            "outputPath": "dist/elevity-hub-learner",
+            "outputPath": "dist/bpco-lms-learner",
             "assets": [
               {
                 "glob": "**/*",
@@ -122,16 +122,16 @@
           },
           "configurations": {
             "production": {
-              "buildTarget": "elevity-hub-learner:build:production"
+              "buildTarget": "bpco-lms-learner:build:production"
             },
             "development": {
-              "buildTarget": "elevity-hub-learner:build:development"
+              "buildTarget": "bpco-lms-learner:build:development"
             },
             "live": {
-              "buildTarget": "elevity-hub-learner:build:live"
+              "buildTarget": "bpco-lms-learner:build:live"
             },
             "mock": {
-              "buildTarget": "elevity-hub-learner:build:mock"
+              "buildTarget": "bpco-lms-learner:build:mock"
             }
           },
           "defaultConfiguration": "development"

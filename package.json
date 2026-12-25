@@ -1,5 +1,5 @@
 {
-  "name": "elevity-hub-learner",
+  "name": "bpco-lms-learner",
   "version": "0.1.0",
   "description": "Elevity Hub v2 — Angular learner UI (PrimeNG, warm orange + slate)",
   "scripts": {
@@ -17,7 +17,7 @@
     "e2e:report": "playwright show-report",
     "e2e:update-snapshots": "playwright test --update-snapshots",
     "e2e:serve": "ng serve --host 0.0.0.0 --configuration mock",
-    "openapi:generate": "openapi --input ../elevity-hub-api/openapi.json --output ./src/app/api-client --client axios --useOptions",
+    "openapi:generate": "openapi --input ../bpco-lms-api/openapi.json --output ./src/app/api-client --client axios --useOptions",
     "start:live": "ng serve --configuration live --proxy-config proxy.conf.live.js --host 0.0.0.0 --port 4201",
     "e2e:real": "playwright test -c playwright.real.config.ts",
     "test:ci": "ng test --watch=false"

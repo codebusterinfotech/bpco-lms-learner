@@ -56,5 +56,5 @@ Thumbs.db
 # Handover packets staged for QA (not part of the app)
 .qa-packets/
 
-# Real-API browser test data (written by elevity-hub-api `npm run e2e:seed`)
+# Real-API browser test data (written by bpco-lms-api `npm run e2e:seed`)
 /e2e-fixtures.json

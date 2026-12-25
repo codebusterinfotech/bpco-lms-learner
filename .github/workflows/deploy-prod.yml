@@ -94,7 +94,7 @@ jobs:
       - name: Checkout LMS API (read-only deploy key)
         uses: actions/checkout@v4
         with:
-          repository: codebusterinfotech/elevity-hub-api
+          repository: codebusterinfotech/bpco-lms-api
           ref: main
           ssh-key: ${{ secrets.LMS_API_DEPLOY_KEY }}
           path: lms-api
@@ -201,7 +201,7 @@ jobs:
       - name: Upload release
         run: |
           # @angular/build emits the browser bundle under dist/<project>/browser
-          rsync -az -e "$SSH" dist/elevity-hub-learner/browser/ "$DEST:$BASE/releases/$RELEASE/"
+          rsync -az -e "$SSH" dist/bpco-lms-learner/browser/ "$DEST:$BASE/releases/$RELEASE/"
 
       - name: Switch to the new release
         run: |
