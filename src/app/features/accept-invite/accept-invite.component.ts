@@ -1,5 +1,6 @@
 // src/app/features/accept-invite/accept-invite.component.ts
 import { navigateAfterLogin } from '../../core/auth/post-login';
+import { SIGNED_OUT_PATH } from '../../core/auth/sso';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
@@ -482,6 +483,12 @@ export class AcceptInviteComponent implements OnInit {
           if (TOKEN_ERROR_CODES.includes(code)) {
             this.errorCode.set(code);
             this.state.set('error');
+            return;
+          }
+          if (code === 'AUTH_SSO_REQUIRED') {
+            // SW17: the invite is accepted, but with SSO on a learner gets no session here:
+            // they come in through the client's app, and the signed-out page says so.
+            void this.router.navigate([SIGNED_OUT_PATH], { replaceUrl: true });
             return;
           }
           if (code === 'INVITE_PASSWORD_WRONG') {

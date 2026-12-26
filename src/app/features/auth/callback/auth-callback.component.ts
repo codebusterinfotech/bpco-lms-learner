@@ -7,6 +7,7 @@ import { TenantContextService } from '../../../core/tenant/tenant-context.servic
 import { apiError } from '../../../core/api/api-error';
 import { isTwoFactorChallenge } from '../../../core/auth/auth.models';
 import { navigateAfterLogin } from '../../../core/auth/post-login';
+import { SIGNED_OUT_PATH, type SignedOutReason, signedOutReasonFor, ssoOnly } from '../../../core/auth/sso';
 
 /**
  * Auth callback (Flow 6). Lands on {tenant}.elevityhub.com/auth/callback?exchange=<token>
@@ -19,6 +20,10 @@ import { navigateAfterLogin } from '../../../core/auth/post-login';
  *
  * Pre-auth we know the subdomain but not the tenant's real display name/logo (those load
  * from /me post-exchange), so the pill uses a name/initial derived from the subdomain.
+ *
+ * SW17: with SSO on (client copy) this page is the way in: the client's app sends the person
+ * here with a one-time code. A code that does not work ends on "/signed-out" with the reason,
+ * because there is no sign-in page to go back to.
  */
 @Component({
   selector: 'app-auth-callback',
@@ -55,8 +60,10 @@ export class AuthCallbackComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     const token = this.route.snapshot.queryParamMap.get('exchange');
+    const sso = ssoOnly();
     if (!token) {
-      this.router.navigate(['/login']);
+      if (sso) this.router.navigate([this.authService.isAuthenticated ? '/' : SIGNED_OUT_PATH], { replaceUrl: true });
+      else this.router.navigate(['/login']);
       return;
     }
 
@@ -64,6 +71,8 @@ export class AuthCallbackComponent implements OnInit {
       // Sets currentUser + applies the tenant brand; cookies land on this origin.
       const res = await this.authService.exchange(token);
       if (isTwoFactorChallenge(res)) {
+        // SW17: the code step lives on the sign-in page, which SSO has not; such an account uses the admin sign-in.
+        if (sso) return this.signedOut('admin');
         // 2FA on: finish on the login page's code step (DEC-24).
         this.router.navigate(['/login'], { queryParams: { twofa: res.challengeToken }, replaceUrl: true });
         return;
@@ -72,6 +81,7 @@ export class AuthCallbackComponent implements OnInit {
       navigateAfterLogin(res, this.router, true);
     } catch (err) {
       const e = apiError(err);
+      if (sso) return this.signedOut(signedOutReasonFor(e.code));
       if (e.code === 'AUTH_ACCOUNT_LOCKED') {
         this.toast.add({
           severity: 'error',
@@ -108,5 +118,10 @@ export class AuthCallbackComponent implements OnInit {
         }, 1200);
       }
     }
+  }
+
+  /** SW17: the code did not sign the person in; the signed-out page says why. */
+  private signedOut(reason: SignedOutReason): void {
+    this.router.navigate([SIGNED_OUT_PATH], { queryParams: { reason }, replaceUrl: true });
   }
 }

@@ -6,6 +6,7 @@ import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router
 import { filter, map } from 'rxjs';
 import { ADMIN_APP_ROLES, adminAppUrl } from '../../core/auth/auth.guard';
 import { AuthService } from '../../core/auth/auth.service';
+import { hasOwnPassword } from '../../core/auth/sso';
 import { displayName } from '../../core/brand/brand';
 import { LearnerApiClient } from '../../features/learn/data/learner-api.client';
 import { NotificationsBellComponent } from '../../features/learn/notifications/notifications-bell.component';
@@ -160,10 +161,12 @@ interface NavItem {
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
                     My Profile
                   </a>
-                  <a class="menu-item" role="menuitem" routerLink="/profile/change-password" (click)="closeMenu()">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
-                    Change Password
-                  </a>
+                  @if (ownPassword()) {
+                    <a class="menu-item" role="menuitem" routerLink="/profile/change-password" (click)="closeMenu()" data-testid="menu-change-password">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+                      Change Password
+                    </a>
+                  }
                   @if (canSwitch()) {
                     <a class="menu-item" role="menuitem" routerLink="/switch-workspace" (click)="closeMenu()" data-testid="menu-switch-workspace">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="17 1 21 5 17 9" /><path d="M3 11V9a4 4 0 0 1 4-4h14" /><polyline points="7 23 3 19 7 15" /><path d="M21 13v2a4 4 0 0 1-4 4H3" /></svg>
@@ -232,6 +235,9 @@ export class AppShellComponent {
     (this.user()?.roles ?? []).some((r) => ADMIN_APP_ROLES.includes(r)),
   );
   protected readonly adminUrl = adminAppUrl();
+
+  /** SW17: "Change Password" is for a person who has a password (not a learner who comes in by SSO). */
+  protected readonly ownPassword = computed(() => hasOwnPassword(this.user()?.roles));
 
   constructor() {
     this.auth

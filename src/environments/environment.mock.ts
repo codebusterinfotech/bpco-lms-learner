@@ -17,6 +17,14 @@ export const environment = {
    * null = ElevityHub, the normal product.
    */
   brandName: null as string | null,
+  /**
+   * SW17 sign-in from the client's own app (client copy). true = this site has no sign-in page: people
+   * arrive signed in from the client's app (the API's SSO_API_KEY), and the password pages send them
+   * to "/signed-out". false = the normal product.
+   */
+  ssoOnly: false as boolean,
+  /** SW17: the address of the client's app, for the button on the "/signed-out" page. null = no button. */
+  ssoLoginUrl: null as string | null,
   apiBaseUrl: '/api/v1',
   enableMockApi: true,
 };

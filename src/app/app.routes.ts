@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router, Routes } from '@angular/router';
 import { authGuard, guestGuard, passwordChoiceGuard } from './core/auth/auth.guard';
+import { ownPasswordPage, passwordSignInPage, signedOutPage, ssoOnlyPage } from './core/auth/sso';
 import { TenantContextService } from './core/tenant/tenant-context.service';
 
 /** SW1: a page that only exists with more than one workspace sends the person on instead. */
@@ -38,6 +39,7 @@ export const routes: Routes = [
       {
         path: 'profile/change-password',
         title: 'Change password · ElevityHub',
+        canActivate: [ownPasswordPage], // SW17: a learner who comes in by SSO has no password
         canDeactivate: [canDeactivateGuard],
         loadComponent: () =>
           import('./features/profile/change-password.component').then(
@@ -138,12 +140,24 @@ export const routes: Routes = [
     component: AuthLayoutComponent,
     children: [
       {
+        // SW17: with SSO on (client copy) this site has no sign-in page; everything that
+        // sends a person to /login (guards, sign out, an ended session) lands on /signed-out.
         path: 'login',
         title: 'Sign in · ElevityHub',
-        canActivate: [guestGuard],
+        canActivate: [passwordSignInPage, guestGuard],
         loadComponent: () =>
           import('./features/auth/login/login-page.component').then(
             (m) => m.LoginPageComponent,
+          ),
+      },
+      {
+        // SW17: "Sign in from the client's app", the page a person without a session sees with SSO on.
+        path: 'signed-out',
+        title: 'Signed out · ElevityHub',
+        canActivate: [ssoOnlyPage, signedOutPage],
+        loadComponent: () =>
+          import('./features/auth/signed-out/signed-out.component').then(
+            (m) => m.SignedOutComponent,
           ),
       },
       {
@@ -177,6 +191,7 @@ export const routes: Routes = [
       {
         path: 'forgot-password',
         title: 'Forgot password · ElevityHub',
+        canActivate: [passwordSignInPage],
         loadComponent: () =>
           import('./features/auth/forgot-password/forgot-password.component').then(
             (m) => m.ForgotPasswordComponent,
@@ -185,6 +200,7 @@ export const routes: Routes = [
       {
         path: 'reset-password',
         title: 'Reset password · ElevityHub',
+        canActivate: [passwordSignInPage],
         loadComponent: () =>
           import('./features/auth/reset-password/reset-password.component').then(
             (m) => m.ResetPasswordComponent,

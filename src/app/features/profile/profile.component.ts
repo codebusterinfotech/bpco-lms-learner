@@ -1,11 +1,12 @@
 // src/app/features/profile/profile.component.ts
-import { Component, DestroyRef, HostListener, inject, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { apiError, type ApiErrorBody } from '../../core/api/api-error';
 import { AuthService } from '../../core/auth/auth.service';
+import { hasOwnPassword } from '../../core/auth/sso';
 import type { MeUser } from '../../core/auth/auth.models';
 import { MeService } from '../../core/profile/me.service';
 import {
@@ -187,11 +188,12 @@ interface ValidationErrorBody extends ApiErrorBody {
                   </span>
                 </div>
 
-                <!-- Password (desktop: inline link-button in the grid) -->
+                <!-- Password (desktop: inline link-button in the grid). SW17: not for a learner who comes in by SSO. -->
+                @if (ownPassword()) {
                 <div class="field readonly-row pw-field-desktop">
                   <span class="readonly-label">Password</span>
                   <span class="readonly-value">
-                    <a class="change-pw-link" routerLink="/profile/change-password">
+                    <a class="change-pw-link" routerLink="/profile/change-password" data-testid="profile-change-password">
                       <svg
                         viewBox="0 0 24 24"
                         fill="none"
@@ -217,10 +219,12 @@ interface ValidationErrorBody extends ApiErrorBody {
                     </a>
                   </span>
                 </div>
+                }
               </div>
 
               <!-- Password (mobile: full-width tappable row) -->
-              <a class="pw-row-mobile" routerLink="/profile/change-password">
+              @if (ownPassword()) {
+              <a class="pw-row-mobile" routerLink="/profile/change-password" data-testid="profile-change-password-mobile">
                 <span class="pw-row-mobile__left">
                   <svg
                     viewBox="0 0 24 24"
@@ -248,6 +252,7 @@ interface ValidationErrorBody extends ApiErrorBody {
                   </svg>
                 </span>
               </a>
+              }
               @if (canSwitch()) {
                 <!-- BP-2.3: mobile has no user menu, so "Switch workspace" lives here too. -->
                 <a class="pw-row-mobile" routerLink="/switch-workspace" data-testid="profile-switch-workspace">
@@ -483,6 +488,8 @@ export class ProfileComponent implements CanComponentDeactivate {
 
   /** Rendered profile; null until GET /me (or the cached /me) resolves. */
   protected readonly user = signal<MeUser | null>(null);
+  /** SW17: "Change password" is for a person who has a password (not a learner who comes in by SSO). */
+  protected readonly ownPassword = computed(() => hasOwnPassword(this.user()?.roles));
   protected readonly submitting = signal(false);
   /** True when the initial GET /me fails — swaps the skeleton for a retry box. */
   protected readonly loadError = signal(false);

@@ -10,8 +10,20 @@ The Angular 21 PWA of the ElevityHub LMS for learners (PrimeNG 21, service worke
 
 This copy runs for one company. The build setting `environment.singleWorkspace` names the one workspace (the same name as the API's `SINGLE_WORKSPACE`); then every address is that workspace (`core/tenant/resolve-host.ts`): `/login` is always the company sign-in (no central sign-in, no "Sign in centrally" link), `/workspace-picker` and `/switch-workspace` send the person on, "Switch workspace" is never shown, and `buildTenantUrl` / `buildCentralUrl` stay on this address.
 
-- `npm run dev` runs in this mode (`--configuration single`, `environment.single.ts`): open `http://localhost:4201/login`. `npm run dev:multi` is the normal product (`http://<name>.localtest.me:4201/login`).
+- `npm run dev` runs in this mode (`--configuration single`, `environment.single.ts`): open `http://localhost:4201/` (with SW17 below it has no sign-in page). `npm run dev:multi` is the normal product (`http://<name>.localtest.me:4201/login`).
 - `environment.staging.ts` and `environment.prod.ts` name the workspace; `environment.ts`, `.live.ts` and `.mock.ts` (unit and browser tests) keep `null`, so the suites run as the normal product. The mode's tests: `core/tenant/resolve-host.spec.ts` and `core/tenant/single-workspace.spec.ts`.
+
+## No sign-in page: sign-in from the client's app (this client copy, SW17)
+
+People sign in to the client's own app and arrive here signed in. The build setting `environment.ssoOnly` (`true` in `environment.single.ts`, `.staging.ts` and `.prod.ts`, `false` in the others) switches it on; `core/auth/sso.ts` holds the rules.
+
+- `/auth/callback?exchange=<code>` is the way in: the client's app gets that address from the API (`POST /sso/login-link`, the API's `SSO_API_KEY`).
+- `/login`, `/forgot-password` and `/reset-password` send the person to `/signed-out` ("Sign in from the BPCO app", `features/auth/signed-out/`). Everything that sends a person to `/login` (guards, "Sign out", an ended session) lands there too. The page can carry `?reason=link|blocked|no-access|admin`; with a reason it also ends a session that was open in the browser.
+- "Change password" (profile page, account menu, `/profile/change-password`) is hidden for a person who is only a learner: they have no password. Managers and instructors keep it.
+- These pages stay, because the admin sign-in uses them: `/choose-password`, `/accept-invite`, `/2fa-reset`, `/2fa-reset/cancel`.
+- `environment.ssoLoginUrl` (the address of the client's app, `null` today) adds a button to it on the signed-out page.
+- Local: `npm run dev` has no sign-in page. Ask the local API for an address (docs `system/LOCAL-SETUP.md`, first section), or sign in on the admin app at `http://localhost:4200/admin/login`: the session is for `localhost`, so port 4201 is signed in too.
+- `false` is the normal product, and that is what the unit and browser tests run. The tests of this part: `core/auth/sso.spec.ts` and the spec files next to the signed-out page, the callback page, the profile page, the app shell and the accept-invite page (SSO-F01 to SSO-F51).
 
 ## Client branding (this client copy, SW4)
 
