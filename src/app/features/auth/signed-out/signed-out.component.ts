@@ -86,6 +86,8 @@ export class SignedOutComponent {
         return 'You do not have access to this site yet. Please ask your LMS admin to add you.';
       case 'admin':
         return 'This account signs in on the admin site with its own password.';
+      case 'later': // SW26
+        return `Too many sign-in tries from this network. Wait a few minutes, then open the LMS again from ${this.app}.`;
       default:
         return null;
     }

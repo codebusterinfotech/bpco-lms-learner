@@ -91,4 +91,12 @@ describe('SW17 signed-out page (learner app)', () => {
     open({ reason: 'blocked' });
     expect(auth.logout).not.toHaveBeenCalled();
   });
+
+  it('STK-F04 SW26: too many sign-in tries from one network get their own notice: wait, then come again from the app', () => {
+    environment.brandName = 'BPCO';
+    const notice = open({ reason: 'later' }).querySelector('[data-testid="signed-out-notice"]');
+    expect(notice?.textContent).toContain('Too many sign-in tries');
+    expect(notice?.textContent).toContain('the BPCO app');
+    expect(notice?.getAttribute('role')).toBe('alert');
+  });
 });

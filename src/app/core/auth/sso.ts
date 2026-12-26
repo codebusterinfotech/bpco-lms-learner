@@ -13,6 +13,9 @@ import { AuthService } from './auth.service';
 /** Where a person without a session lands when SSO is on. */
 export const SIGNED_OUT_PATH = '/signed-out';
 
+/** SW26: where the client's app sends a person's browser, with its token: /sso?t=<token>. */
+export const SSO_ENTRY_PATH = '/sso';
+
 export function ssoOnly(configured: boolean = environment.ssoOnly): boolean {
   return configured === true;
 }
@@ -34,16 +37,36 @@ export function hasOwnPassword(roles: readonly string[] | null | undefined, sso:
 }
 
 /** Why the person is on the signed-out page (the ?reason= of the address). */
-export type SignedOutReason = 'link' | 'blocked' | 'no-access' | 'admin';
-const REASONS: readonly SignedOutReason[] = ['link', 'blocked', 'no-access', 'admin'];
+export type SignedOutReason = 'link' | 'blocked' | 'no-access' | 'admin' | 'later';
+const REASONS: readonly SignedOutReason[] = ['link', 'blocked', 'no-access', 'admin', 'later'];
 export function signedOutReason(value: string | null | undefined): SignedOutReason | null {
   return REASONS.includes(value as SignedOutReason) ? (value as SignedOutReason) : null;
 }
 
-/** The API's refusals that mean "this person is switched off"; every other refusal is a dead link. */
-const BLOCKED_CODES = ['AUTH_ACCOUNT_DEACTIVATED', 'AUTH_ACCOUNT_DISABLED', 'AUTH_ACCOUNT_LOCKED'];
+/** What a refusal of the API means for the person; every refusal not named here is a dead link. */
+const REASON_OF_CODE = new Map<string, SignedOutReason>([
+  ['AUTH_ACCOUNT_DEACTIVATED', 'blocked'],
+  ['AUTH_ACCOUNT_DISABLED', 'blocked'],
+  ['AUTH_ACCOUNT_LOCKED', 'blocked'],
+  // SW26: the sign-in with the token of the client's app (POST /sso/token)
+  ['SSO_USER_BLOCKED', 'blocked'],
+  ['SSO_USER_NOT_FOUND', 'no-access'],
+  ['SSO_USER_AMBIGUOUS', 'no-access'],
+  ['SSO_NOT_FOR_THIS_ACCOUNT', 'admin'],
+  ['AUTH_RATE_LIMITED', 'later'],
+]);
 export function signedOutReasonFor(code: string | null | undefined): SignedOutReason {
-  return BLOCKED_CODES.includes(code ?? '') ? 'blocked' : 'link';
+  return REASON_OF_CODE.get(code ?? '') ?? 'link';
+}
+
+/** One value of the query part of an address the API gave, or null (also when it is not an address at all). */
+export function addressParam(url: unknown, name: string): string | null {
+  if (typeof url !== 'string') return null;
+  try {
+    return new URL(url, window.location.origin).searchParams.get(name) || null;
+  } catch {
+    return null;
+  }
 }
 
 /** A page of the password sign-in (sign in, forgot password, new password): gone when SSO is on. */

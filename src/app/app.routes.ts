@@ -207,6 +207,24 @@ export const routes: Routes = [
           ),
       },
       {
+        // SW26: the client's app sends a person here with its own token (?t=); the page swaps it
+        // for the one-time code and hands over to auth/callback below.
+        path: 'sso',
+        title: 'Signing you in · ElevityHub',
+        canActivate: [ssoOnlyPage],
+        loadComponent: () =>
+          import('./features/auth/sso/sso-entry.component').then((m) => m.SsoEntryComponent),
+      },
+      {
+        // SW26: the SSO test page: a sign-in button for the test person of each designation.
+        // It shows buttons only while the API has it switched on (SSO_TEST_PAGE).
+        path: 'sso-test',
+        title: 'SSO test · ElevityHub',
+        canActivate: [ssoOnlyPage],
+        loadComponent: () =>
+          import('./features/auth/sso-test/sso-test.component').then((m) => m.SsoTestComponent),
+      },
+      {
         path: 'auth/callback',
         title: 'Signing you in · ElevityHub',
         loadComponent: () =>

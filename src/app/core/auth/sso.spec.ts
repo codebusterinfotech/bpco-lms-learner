@@ -107,7 +107,7 @@ describe('SW17 sign-in from the client app (learner app)', () => {
     expect(urlOf(run(signedOutPage, { reason: 'made-up' }))).toBe('/');
   });
 
-  it('SSO-F07 SW17: the reason on the address is one of four words, and a refused sign-in maps to one of them', () => {
+  it('SSO-F07 SW17: the reason on the address is one of a fixed set of words, and a refused sign-in maps to one of them', () => {
     expect(signedOutReason('link')).toBe('link');
     expect(signedOutReason('blocked')).toBe('blocked');
     expect(signedOutReason('no-access')).toBe('no-access');
@@ -151,5 +151,33 @@ describe('SW17 sign-in from the client app (learner app)', () => {
     expect(router.url).toBe('/login');
     await router.navigateByUrl('/forgot-password');
     expect(router.url).toBe('/forgot-password');
+  });
+
+  it('STK-F01 SW26: the refusals of the sign-in with the client app token map to a reason, and "later" is a reason of its own', () => {
+    expect(signedOutReason('later')).toBe('later');
+    expect(signedOutReasonFor('SSO_USER_BLOCKED')).toBe('blocked');
+    expect(signedOutReasonFor('SSO_USER_NOT_FOUND')).toBe('no-access');
+    expect(signedOutReasonFor('SSO_USER_AMBIGUOUS')).toBe('no-access');
+    expect(signedOutReasonFor('SSO_NOT_FOR_THIS_ACCOUNT')).toBe('admin');
+    expect(signedOutReasonFor('AUTH_RATE_LIMITED')).toBe('later');
+    expect(signedOutReasonFor('SSO_TOKEN_EXPIRED')).toBe('link');
+    expect(signedOutReasonFor('SSO_TOKEN_INVALID')).toBe('link');
+    expect(signedOutReasonFor('RESOURCE_NOT_FOUND')).toBe('link');
+  });
+
+  it('STK-F02 SW26: with the setting on, the arrival address and the test page open without a session', async () => {
+    const router = setUp(true, true);
+    await router.navigateByUrl('/sso?t=abc');
+    expect(router.url).toBe('/sso?t=abc');
+    await router.navigateByUrl('/sso-test');
+    expect(router.url).toBe('/sso-test');
+  });
+
+  it('STK-F03 SW26: with the setting off (the normal product) neither address exists: both go to the sign-in page', async () => {
+    const router = setUp(false, true);
+    await router.navigateByUrl('/sso?t=abc');
+    expect(router.url).toBe('/login');
+    await router.navigateByUrl('/sso-test');
+    expect(router.url).toBe('/login');
   });
 });

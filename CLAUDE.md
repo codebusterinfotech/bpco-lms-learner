@@ -18,12 +18,22 @@ This copy runs for one company. The build setting `environment.singleWorkspace` 
 People sign in to the client's own app and arrive here signed in. The build setting `environment.ssoOnly` (`true` in `environment.single.ts`, `.staging.ts` and `.prod.ts`, `false` in the others) switches it on; `core/auth/sso.ts` holds the rules.
 
 - `/auth/callback?exchange=<code>` is the way in: the client's app gets that address from the API (`POST /sso/login-link`, the API's `SSO_API_KEY`).
-- `/login`, `/forgot-password` and `/reset-password` send the person to `/signed-out` ("Sign in from the BPCO app", `features/auth/signed-out/`). Everything that sends a person to `/login` (guards, "Sign out", an ended session) lands there too. The page can carry `?reason=link|blocked|no-access|admin`; with a reason it also ends a session that was open in the browser.
+- `/login`, `/forgot-password` and `/reset-password` send the person to `/signed-out` ("Sign in from the BPCO app", `features/auth/signed-out/`). Everything that sends a person to `/login` (guards, "Sign out", an ended session) lands there too. The page can carry `?reason=link|blocked|no-access|admin|later`; with a reason it also ends a session that was open in the browser.
 - "Change password" (profile page, account menu, `/profile/change-password`) is hidden for a person who is only a learner: they have no password. Managers and instructors keep it.
 - These pages stay, because the admin sign-in uses them: `/choose-password`, `/accept-invite`, `/2fa-reset`, `/2fa-reset/cancel`.
 - `environment.ssoLoginUrl` (the address of the client's app, `null` today) adds a button to it on the signed-out page.
 - Local: `npm run dev` has no sign-in page. Ask the local API for an address (docs `system/LOCAL-SETUP.md`, first section), or sign in on the admin app at `http://localhost:4200/admin/login`: the session is for `localhost`, so port 4201 is signed in too.
 - `false` is the normal product, and that is what the unit and browser tests run. The tests of this part: `core/auth/sso.spec.ts` and the spec files next to the signed-out page, the callback page, the profile page, the app shell and the accept-invite page (SSO-F01 to SSO-F51).
+
+## Arrival with the client's token, and the SSO test page (this client copy, SW26)
+
+The client's own apps open each other with an encrypted token in the address. The LMS takes the same token (the API's `SSO_ENC_KEY`).
+
+- `/sso?t=<token>` (`features/auth/sso/`): the address the client's app sends a person to. The page hands the token to the API (`POST /sso/token`), takes the one-time code from the answer and opens `/auth/callback` with it. Both moves replace the address, so the token does not stay in the history. A refusal ends on `/signed-out` with a reason; `later` is the reason for too many unreadable tokens from one network.
+- `/sso-test` (`features/auth/sso-test/`): a page for testing, with a "Login" button for the test person of each designation. A button asks the API for the address the client's app would use and opens it with a full page load, so the whole path is the real one. The API serves it only with `SSO_TEST_PAGE=true`; otherwise the page says it is switched off and shows no button. The test people come from `npm run sso:test-people` in the API repo.
+- Both routes exist only with `ssoOnly` (guard `ssoOnlyPage`); in the normal product they go to `/login`. The calls are in `core/api/sso-api.service.ts`.
+- Local: with `SSO_ENC_KEY` and `SSO_TEST_PAGE=true` in the API `.env` and the test people made, open `http://localhost:4201/sso-test`.
+- Tests: `features/auth/sso/sso-entry.component.spec.ts` (STK-F10 to STK-F14), `features/auth/sso-test/sso-test.component.spec.ts` (STK-F20 to STK-F26), and STK-F01 to STK-F04 in `core/auth/sso.spec.ts` and `features/auth/signed-out/signed-out.component.spec.ts`.
 
 ## Client branding (this client copy, SW4)
 
