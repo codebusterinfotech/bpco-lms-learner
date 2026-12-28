@@ -27,6 +27,10 @@ export const environment = {
    * to "/signed-out". false = the normal product.
    */
   ssoOnly: false as boolean,
+  /** SW32: true = the profile page only shows the details (client copy); the admin changes them. false = the normal product. */
+  profileViewOnly: false as boolean,
+  /** SW32: true = no Certificates card on the profile page (client copy). false = the normal product. */
+  profileHideCertificates: false as boolean,
   /** SW17: the address of the client's app, for the button on the "/signed-out" page. null = no button. */
   ssoLoginUrl: null as string | null,
   apiBaseUrl: '/api/v1',

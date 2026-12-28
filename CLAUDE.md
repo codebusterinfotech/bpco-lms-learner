@@ -13,6 +13,10 @@ This copy runs for one company. The build setting `environment.singleWorkspace` 
 - `npm run dev` runs in this mode (`--configuration single`, `environment.single.ts`): open `http://localhost:4201/` (with SW17 below it has no sign-in page). `npm run dev:multi` is the normal product (`http://<name>.localtest.me:4201/login`).
 - `environment.staging.ts` and `environment.prod.ts` name the workspace; `environment.ts`, `.live.ts` and `.mock.ts` (unit and browser tests) keep `null`, so the suites run as the normal product. The mode's tests: `core/tenant/resolve-host.spec.ts` and `core/tenant/single-workspace.spec.ts`.
 
+## Profile page only shows the details (this client copy, SW32)
+
+Build settings, `true` in `environment.single.ts`, `.staging.ts` and `.prod.ts`, `false` in the others: `profileViewOnly` (name and mobile as text, no Save or Cancel) and `profileHideCertificates` (no Certificates card on the profile page; the pages `/profile/certificates` stay, the course completion page links to them).
+
 ## No sign-in page: sign-in from the client's app (this client copy, SW17)
 
 People sign in to the client's own app and arrive here signed in. The build setting `environment.ssoOnly` (`true` in `environment.single.ts`, `.staging.ts` and `.prod.ts`, `false` in the others) switches it on; `core/auth/sso.ts` holds the rules.

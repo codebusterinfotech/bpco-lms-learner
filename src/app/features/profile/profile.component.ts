@@ -5,6 +5,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { apiError, type ApiErrorBody } from '../../core/api/api-error';
+import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/auth/auth.service';
 import { hasOwnPassword } from '../../core/auth/sso';
 import type { MeUser } from '../../core/auth/auth.models';
@@ -40,6 +41,9 @@ interface ValidationErrorBody extends ApiErrorBody {
  * label-left / value-right rows under 768px. Password is an inline link-button
  * in the grid on desktop and a full-width tappable row on mobile; a mobile-only
  * "Sign out" sits at the very bottom because the mobile topbar has no user menu.
+ *
+ * SW32 (client copy): `environment.profileViewOnly` shows name and mobile as text too, with no
+ * Save/Cancel; `environment.profileHideCertificates` leaves out the "My content" card.
  */
 @Component({
   selector: 'app-profile',
@@ -54,7 +58,9 @@ interface ValidationErrorBody extends ApiErrorBody {
       @if (user(); as u) {
         <!-- My content — the certificate library lives under My Profile now (mockup
              IA). This is also the only cert entry point on mobile, where the topbar
-             and bottom nav carry no Certificates tab. Placed above the profile card. -->
+             and bottom nav carry no Certificates tab. Placed above the profile card.
+             SW32: not in the client copy. -->
+        @if (!hideCertificates) {
         <nav class="lp-content" aria-label="My content">
           <div class="lp-content__title">My content</div>
           <a class="lp-content__row" routerLink="/profile/certificates">
@@ -70,10 +76,34 @@ interface ValidationErrorBody extends ApiErrorBody {
             </span>
           </a>
         </nav>
+        }
 
         <form [formGroup]="form" (ngSubmit)="onSave()">
           <div class="card">
-            <!-- About you (editable) -->
+            <!-- About you (SW32: text only in the client copy, otherwise editable) -->
+            @if (viewOnly) {
+            <section class="card-section">
+              <div class="section-title">About you</div>
+              <p class="section-hint">
+                Your details are managed by your admin. Contact them to make changes.
+              </p>
+
+              <div class="field-grid">
+                <div class="field readonly-row">
+                  <span class="readonly-label">Full name</span>
+                  <span class="readonly-value" data-testid="profile-name">{{ u.name }}</span>
+                </div>
+                <div class="field readonly-row">
+                  <span class="readonly-label">Mobile number</span>
+                  @if (u.mobile; as mobile) {
+                    <span class="readonly-value" data-testid="profile-mobile">{{ mobile }}</span>
+                  } @else {
+                    <span class="readonly-value readonly-value--muted" data-testid="profile-mobile">—</span>
+                  }
+                </div>
+              </div>
+            </section>
+            } @else {
             <section class="card-section">
               <div class="section-title">About you</div>
               <p class="section-hint">Update what your teammates and admins see.</p>
@@ -112,13 +142,16 @@ interface ValidationErrorBody extends ApiErrorBody {
                 </div>
               </div>
             </section>
+            }
 
             <!-- Workspace details (read-only) -->
             <section class="card-section">
               <div class="section-title">Workspace details</div>
+              @if (!viewOnly) {
               <p class="section-hint">
                 These details are managed by your admin. Contact them to make changes.
               </p>
+              }
 
               <div class="field-grid">
                 <!-- Email -->
@@ -126,6 +159,7 @@ interface ValidationErrorBody extends ApiErrorBody {
                   <span class="readonly-label">Email</span>
                   <span class="readonly-value" title="Contact your admin to change">
                     {{ u.email }}
+                    @if (!viewOnly) {
                     <svg
                       class="readonly-lock"
                       viewBox="0 0 24 24"
@@ -138,6 +172,7 @@ interface ValidationErrorBody extends ApiErrorBody {
                       <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
                       <path d="M7 11V7a5 5 0 0 1 10 0v4" />
                     </svg>
+                    }
                   </span>
                 </div>
 
@@ -272,6 +307,7 @@ interface ValidationErrorBody extends ApiErrorBody {
             </section>
 
             <!-- Actions -->
+            @if (!viewOnly) {
             <div class="card-footer">
               <button type="button" class="btn-secondary" (click)="onCancel()">Cancel</button>
               <button
@@ -287,6 +323,7 @@ interface ValidationErrorBody extends ApiErrorBody {
                 }
               </button>
             </div>
+            }
           </div>
         </form>
 
@@ -322,6 +359,13 @@ interface ValidationErrorBody extends ApiErrorBody {
       }
       .pw-signout-mobile {
         display: none;
+      }
+
+      /* SW32: no hint line between title and grid in the client copy, so keep the gap. */
+      @media (min-width: 768px) {
+        .section-title + .field-grid {
+          margin-top: var(--space-4);
+        }
       }
 
       /* Light placeholder while GET /me resolves — avoids an empty-form flash. */
@@ -485,6 +529,11 @@ export class ProfileComponent implements CanComponentDeactivate {
   private router = inject(Router);
   private toast = inject(MessageService);
   private destroyRef = inject(DestroyRef);
+
+  /** SW32 (client copy): the page only shows the details; the admin changes them. */
+  protected readonly viewOnly = environment.profileViewOnly;
+  /** SW32 (client copy): no Certificates card on this page. */
+  protected readonly hideCertificates = environment.profileHideCertificates;
 
   /** Rendered profile; null until GET /me (or the cached /me) resolves. */
   protected readonly user = signal<MeUser | null>(null);
