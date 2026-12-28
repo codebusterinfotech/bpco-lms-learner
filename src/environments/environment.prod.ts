@@ -29,6 +29,11 @@ export const environment = {
   profileHideCertificates: true as boolean,
   /** SW33: true = no certificate card on the course completion page (client copy). false = the normal product. */
   completionHideCertificate: true as boolean,
+  /**
+   * SW38 (client copy): the client's name for a person's number (the Employee ID). The profile page then
+   * shows it in place of Email and Employee ID. null = the normal product.
+   */
+  profileNumberLabel: 'Karyakar number' as string | null,
   /** SW17: the address of the client's app, for the button on the "/signed-out" page. null = no button. */
   ssoLoginUrl: null as string | null,
   apiBaseUrl: '/api/v1',

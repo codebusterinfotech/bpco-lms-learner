@@ -98,6 +98,7 @@ describe('SW32 view-only profile page without the Certificates card (learner app
   afterEach(() => {
     environment.profileViewOnly = false;
     environment.profileHideCertificates = false;
+    environment.profileNumberLabel = null;
   });
 
   it('PRF-F01 SW32: without the settings a person can still edit, save and open Certificates', () => {
@@ -122,6 +123,24 @@ describe('SW32 view-only profile page without the Certificates card (learner app
 
   it('PRF-F03 SW32: view only shows a dash for a person without a mobile number', () => {
     expect(value(open(true, false, null), 'profile-mobile')).toBe('—');
+  });
+
+  it('PRF-F05 SW38: the number has the client\'s name and stands in place of Email and Employee ID', () => {
+    environment.profileNumberLabel = 'Karyakar number';
+    const page = open(true, true);
+    expect(value(page, 'profile-number')).toBe('1234');
+    expect(page.textContent).toContain('Karyakar number');
+    expect(page.textContent).not.toContain('Employee ID');
+    expect(page.textContent).not.toContain('Email');
+    expect(page.textContent).not.toContain('asha@example.com');
+    expect(page.textContent).toContain('Designation');
+  });
+
+  it('PRF-F06 SW38: without the setting Email and Employee ID show', () => {
+    const page = open(true, true);
+    expect(page.textContent).toContain('asha@example.com');
+    expect(page.textContent).toContain('Employee ID');
+    expect(value(page, 'profile-number')).toBeUndefined();
   });
 
   it('PRF-F04 SW32: the Certificates card is hidden with its setting on', () => {

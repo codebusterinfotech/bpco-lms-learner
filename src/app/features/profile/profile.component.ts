@@ -44,6 +44,7 @@ interface ValidationErrorBody extends ApiErrorBody {
  *
  * SW32 (client copy): `environment.profileViewOnly` shows name and mobile as text too, with no
  * Save/Cancel; `environment.profileHideCertificates` leaves out the "My content" card.
+ * SW38: `environment.profileNumberLabel` shows the person's number in place of Email and Employee ID.
  */
 @Component({
   selector: 'app-profile',
@@ -154,6 +155,17 @@ interface ValidationErrorBody extends ApiErrorBody {
               }
 
               <div class="field-grid">
+                @if (numberLabel) {
+                <!-- SW38 (client copy): the person's number in place of Email and Employee ID -->
+                <div class="field readonly-row">
+                  <span class="readonly-label">{{ numberLabel }}</span>
+                  @if (u.employeeId; as number) {
+                    <span class="readonly-value" data-testid="profile-number">{{ number }}</span>
+                  } @else {
+                    <span class="readonly-value readonly-value--muted" data-testid="profile-number">—</span>
+                  }
+                </div>
+                } @else {
                 <!-- Email -->
                 <div class="field readonly-row">
                   <span class="readonly-label">Email</span>
@@ -175,6 +187,7 @@ interface ValidationErrorBody extends ApiErrorBody {
                     }
                   </span>
                 </div>
+                }
 
                 <!-- Department -->
                 <div class="field readonly-row">
@@ -196,6 +209,7 @@ interface ValidationErrorBody extends ApiErrorBody {
                   }
                 </div>
 
+                @if (!numberLabel) {
                 <!-- Employee ID -->
                 <div class="field readonly-row">
                   <span class="readonly-label">Employee ID</span>
@@ -205,6 +219,7 @@ interface ValidationErrorBody extends ApiErrorBody {
                     <span class="readonly-value readonly-value--muted">—</span>
                   }
                 </div>
+                }
 
                 <!-- Roles -->
                 <div class="field readonly-row">
@@ -534,6 +549,8 @@ export class ProfileComponent implements CanComponentDeactivate {
   protected readonly viewOnly = environment.profileViewOnly;
   /** SW32 (client copy): no Certificates card on this page. */
   protected readonly hideCertificates = environment.profileHideCertificates;
+  /** SW38 (client copy): the client's name for the person's number; shown in place of Email and Employee ID. */
+  protected readonly numberLabel = environment.profileNumberLabel;
 
   /** Rendered profile; null until GET /me (or the cached /me) resolves. */
   protected readonly user = signal<MeUser | null>(null);
