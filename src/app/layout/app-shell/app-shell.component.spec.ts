@@ -10,7 +10,7 @@ import { AppShellComponent } from './app-shell.component';
 import { NavIconComponent } from './nav-icon.component';
 
 describe('SW17 "Change Password" in the account menu (learner app)', () => {
-  const openMenu = async (roles: string[], sso: boolean): Promise<HTMLElement> => {
+  const openMenu = async (roles: string[], sso: boolean, employeeId: string | null = null): Promise<HTMLElement> => {
     environment.ssoOnly = sso;
     const user = { id: 'u1', name: 'Asha Patel', email: 'asha@example.com', roles };
     TestBed.configureTestingModule({
@@ -20,7 +20,7 @@ describe('SW17 "Change Password" in the account menu (learner app)', () => {
           provide: AuthService,
           useValue: {
             currentUser: signal(user),
-            me: signal({ user, tenant: { name: 'BPCO' } }),
+            me: signal({ user: { ...user, employeeId }, tenant: { name: 'BPCO' } }),
             unreadNotificationCount: signal(0),
             myWorkspaces: async () => [],
           },
@@ -51,6 +51,24 @@ describe('SW17 "Change Password" in the account menu (learner app)', () => {
 
   afterEach(() => {
     environment.ssoOnly = false;
+    environment.profileNumberLabel = null;
+  });
+
+  it('PRF-F07 SW42: with the number setting on, the menu shows the karyakar number and not the email; a person without a number has only the name', async () => {
+    environment.profileNumberLabel = 'Karyakar number';
+    const head = (await openMenu(['learner'], true, '70001')).querySelector('.menu-head')!;
+    expect(head.textContent).toContain('Asha Patel');
+    expect(head.querySelector('[data-testid="menu-number"]')?.textContent?.trim()).toBe('Karyakar number: 70001');
+    expect(head.textContent).not.toContain('@');
+    TestBed.resetTestingModule();
+    const none = (await openMenu(['learner'], true, null)).querySelector('.menu-head')!;
+    expect(none.textContent?.trim()).toBe('Asha Patel');
+  });
+
+  it('PRF-F08 SW42: without the setting the menu shows the email, as in the normal product', async () => {
+    const head = (await openMenu(['learner'], false, '70001')).querySelector('.menu-head')!;
+    expect(head.textContent).toContain('asha@example.com');
+    expect(head.querySelector('[data-testid="menu-number"]')).toBeNull();
   });
 
   it('SSO-F43 SW17: without the setting the menu has "Change Password"', async () => {

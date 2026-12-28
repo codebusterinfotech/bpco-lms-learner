@@ -15,7 +15,7 @@ This copy runs for one company. The build setting `environment.singleWorkspace` 
 
 ## Profile page only shows the details (this client copy, SW32, SW33, SW38)
 
-Build settings, `true` in `environment.single.ts`, `.staging.ts` and `.prod.ts`, `false` in the others: `profileViewOnly` (name and mobile as text, no Save or Cancel) and `profileHideCertificates` (no Certificates card on the profile page) and `completionHideCertificate` (no certificate card on the course completion page). `profileNumberLabel` (`'Karyakar number'` here, `null` in the others): the profile page shows the Employee ID under this name, and no Email row. The pages `/profile/certificates` stay; the side menu, the course page, the home page and the notifications can still link to them.
+Build settings, `true` in `environment.single.ts`, `.staging.ts` and `.prod.ts`, `false` in the others: `profileViewOnly` (name and mobile as text, no Save or Cancel) and `profileHideCertificates` (no Certificates card on the profile page) and `completionHideCertificate` (no certificate card on the course completion page). `profileNumberLabel` (`'Karyakar number'` here, `null` in the others): the profile page shows the Employee ID under this name, and no Email row; the account menu at the top right shows it in place of the email (SW42). The pages `/profile/certificates` stay; the side menu, the course page, the home page and the notifications can still link to them.
 
 ## No sign-in page: sign-in from the client's app (this client copy, SW17)
 

@@ -5,6 +5,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { ADMIN_APP_ROLES, adminAppUrl } from '../../core/auth/auth.guard';
+import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/auth/auth.service';
 import { hasOwnPassword } from '../../core/auth/sso';
 import { displayName } from '../../core/brand/brand';
@@ -155,7 +156,11 @@ interface NavItem {
                 <div class="menu" role="menu">
                   <div class="menu-head">
                     <div class="menu-name">{{ user()?.name }}</div>
-                    <div class="menu-email">{{ user()?.email }}</div>
+                    @if (!numberLabel) {
+                      <div class="menu-email">{{ user()?.email }}</div>
+                    } @else if (me()?.user?.employeeId; as number) {
+                      <div class="menu-email" data-testid="menu-number">{{ numberLabel }}: {{ number }}</div>
+                    }
                   </div>
                   <a class="menu-item" role="menuitem" routerLink="/profile" (click)="closeMenu()">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
@@ -214,6 +219,8 @@ export class AppShellComponent {
   private api = inject(LearnerApiClient);
 
   protected readonly user = this.auth.currentUser;
+  /** SW42 (client copy): the client's name for the person's number; the menu shows it in place of the email. */
+  protected readonly numberLabel = environment.profileNumberLabel;
   protected readonly me = this.auth.me;
 
   protected readonly collapsed = signal(false);
