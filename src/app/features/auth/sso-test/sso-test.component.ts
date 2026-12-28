@@ -1,6 +1,6 @@
 // src/app/features/auth/sso-test/sso-test.component.ts
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { apiError } from '../../../core/api/api-error';
 import { SsoApiService, type SsoTestPerson } from '../../../core/api/sso-api.service';
 import { SSO_ENTRY_PATH, addressParam } from '../../../core/auth/sso';
@@ -24,7 +24,7 @@ const CODE_KEY = 'sso-test-code';
 @Component({
   selector: 'app-sso-test',
   template: `
-    <div class="auth-card auth-card--wide">
+    <div class="auth-card auth-card--wide" [class.sso-test--full]="full()">
       <h1 class="page-title" data-testid="sso-test-title">SSO test page</h1>
       <p class="sso-test__note" data-testid="sso-test-note">
         For testing only. Each button signs you in as that learner, the same way {{ app }} will: with a sign-in link that
@@ -109,7 +109,7 @@ const CODE_KEY = 'sso-test-code';
             }
           </ul>
           @if (items().length < total()) {
-            <button type="button" class="btn-primary" data-testid="sso-test-more" [disabled]="loadingMore()" (click)="more()">
+            <button type="button" class="btn-primary sso-test__more" data-testid="sso-test-more" [disabled]="loadingMore()" (click)="more()">
               {{ loadingMore() ? 'Loading…' : 'Show more' }}
             </button>
           }
@@ -119,6 +119,16 @@ const CODE_KEY = 'sso-test-code';
   `,
   styles: [
     `
+      :host {
+        display: block;
+        width: 100%;
+      }
+      .auth-card {
+        margin: 0 auto;
+      }
+      .auth-card.sso-test--full {
+        max-width: none;
+      }
       .sso-test__note,
       .sso-test__alert {
         margin: 0 0 var(--space-4);
@@ -198,6 +208,24 @@ const CODE_KEY = 'sso-test-code';
         padding: var(--space-2) var(--space-4);
         flex-shrink: 0;
       }
+      .sso-test__more {
+        display: block;
+        max-width: 20rem;
+        margin: var(--space-4) auto 0;
+      }
+      @media (min-width: 768px) {
+        /* One line for each learner: name, number and designation in columns. */
+        .sso-test__names {
+          flex: 1;
+          display: grid;
+          grid-template-columns: 2fr 1fr 1.25fr;
+          align-items: center;
+          gap: var(--space-4);
+        }
+        .sso-test__person {
+          font-size: 0.875rem;
+        }
+      }
     `,
   ],
 })
@@ -208,6 +236,8 @@ export class SsoTestComponent implements OnInit {
 
   protected readonly app = brandName() ? `the ${brandName()} app` : "your organisation's app";
   protected readonly view = signal<View>('code');
+  /** SW43: the list has the whole width of the page; the code and the "switched off" text stay in the small card. */
+  protected readonly full = computed(() => this.view() !== 'code' && this.view() !== 'off');
   protected readonly items = signal<SsoTestPerson[]>([]);
   protected readonly total = signal(0);
   protected readonly query = signal('');

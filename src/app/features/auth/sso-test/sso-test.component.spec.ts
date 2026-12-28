@@ -184,4 +184,14 @@ describe('SW41 SSO test page (learner app)', () => {
     expect(api.testPeople).toHaveBeenLastCalledWith('page-code-1', 'nobody', 1);
     expect(text(fixture, 'sso-test-none')).toContain('No learner found');
   });
+
+  it('STK-F28 SW43: the list uses the whole width of the page; the access code stays in the small card', async () => {
+    api.testPeople.mockResolvedValue(list());
+    const fixture = await open();
+    const card = (fixture.nativeElement as HTMLElement).querySelector('.auth-card')!;
+    expect(card.classList).not.toContain('sso-test--full');
+    type(fixture, 'sso-test-code', 'page-code-1');
+    await submit(fixture, 'sso-test-code-form');
+    expect(card.classList).toContain('sso-test--full');
+  });
 });
