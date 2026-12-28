@@ -13,9 +13,9 @@ This copy runs for one company. The build setting `environment.singleWorkspace` 
 - `npm run dev` runs in this mode (`--configuration single`, `environment.single.ts`): open `http://localhost:4201/` (with SW17 below it has no sign-in page). `npm run dev:multi` is the normal product (`http://<name>.localtest.me:4201/login`).
 - `environment.staging.ts` and `environment.prod.ts` name the workspace; `environment.ts`, `.live.ts` and `.mock.ts` (unit and browser tests) keep `null`, so the suites run as the normal product. The mode's tests: `core/tenant/resolve-host.spec.ts` and `core/tenant/single-workspace.spec.ts`.
 
-## Profile page only shows the details (this client copy, SW32, SW33)
+## Profile page only shows the details (this client copy, SW32, SW33, SW38)
 
-Build settings, `true` in `environment.single.ts`, `.staging.ts` and `.prod.ts`, `false` in the others: `profileViewOnly` (name and mobile as text, no Save or Cancel) and `profileHideCertificates` (no Certificates card on the profile page) and `completionHideCertificate` (no certificate card on the course completion page). The pages `/profile/certificates` stay; the side menu, the course page, the home page and the notifications can still link to them.
+Build settings, `true` in `environment.single.ts`, `.staging.ts` and `.prod.ts`, `false` in the others: `profileViewOnly` (name and mobile as text, no Save or Cancel) and `profileHideCertificates` (no Certificates card on the profile page) and `completionHideCertificate` (no certificate card on the course completion page). `profileNumberLabel` (`'Karyakar number'` here, `null` in the others): the profile page shows the Employee ID under this name, and no Email row. The pages `/profile/certificates` stay; the side menu, the course page, the home page and the notifications can still link to them.
 
 ## No sign-in page: sign-in from the client's app (this client copy, SW17)
 
@@ -34,10 +34,10 @@ People sign in to the client's own app and arrive here signed in. The build sett
 The client's own apps open each other with an encrypted token in the address. The LMS takes the same token (the API's `SSO_ENC_KEY`).
 
 - `/sso?t=<token>` (`features/auth/sso/`): the address the client's app sends a person to. The page hands the token to the API (`POST /sso/token`), takes the one-time code from the answer and opens `/auth/callback` with it. Both moves replace the address, so the token does not stay in the history. A refusal ends on `/signed-out` with a reason; `later` is the reason for too many unreadable tokens from one network.
-- `/sso-test` (`features/auth/sso-test/`): a page for testing, with a "Login" button for the test person of each designation. A button asks the API for the address the client's app would use and opens it with a full page load, so the whole path is the real one. The API serves it only with `SSO_TEST_PAGE=true`; otherwise the page says it is switched off and shows no button. The test people come from `npm run sso:test-people` in the API repo.
+- `/sso-test` (`features/auth/sso-test/`, SW41): a page for testing, with a "Login" button for every learner (name, karyakar number, designation), a search and "Show more". It first asks for an access code (`SSO_TEST_CODE` on the API), because it needs no sign-in and shows real people; the code is kept for the browser tab. A button asks the API for the address the client's app would use and opens it with a full page load, so the whole path is the real one. The API serves it only with `SSO_TEST_PAGE=true` and a code set; otherwise the page says it is switched off.
 - Both routes exist only with `ssoOnly` (guard `ssoOnlyPage`); in the normal product they go to `/login`. The calls are in `core/api/sso-api.service.ts`.
-- Local: with `SSO_ENC_KEY` and `SSO_TEST_PAGE=true` in the API `.env` and the test people made, open `http://localhost:4201/sso-test`.
-- Tests: `features/auth/sso/sso-entry.component.spec.ts` (STK-F10 to STK-F14), `features/auth/sso-test/sso-test.component.spec.ts` (STK-F20 to STK-F26), and STK-F01 to STK-F04 in `core/auth/sso.spec.ts` and `features/auth/signed-out/signed-out.component.spec.ts`.
+- Local: with `SSO_ENC_KEY`, `SSO_TEST_PAGE=true` and `SSO_TEST_CODE` in the API `.env`, open `http://localhost:4201/sso-test`.
+- Tests: `features/auth/sso/sso-entry.component.spec.ts` (STK-F10 to STK-F14), `features/auth/sso-test/sso-test.component.spec.ts` (STK-F20 to STK-F27), and STK-F01 to STK-F04 in `core/auth/sso.spec.ts` and `features/auth/signed-out/signed-out.component.spec.ts`.
 
 ## Client branding (this client copy, SW4)
 

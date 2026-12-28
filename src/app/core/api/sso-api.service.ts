@@ -10,12 +10,18 @@ export interface SsoLink {
   expiresInSec: number;
 }
 
-/** One row of the SSO test page: a designation and its test person (null until the command has made one). */
-export interface SsoTestDesignation {
-  id: number;
+/** One row of the SSO test page: a learner. "number" is the karyakar number (the Employee ID). */
+export interface SsoTestPerson {
   name: string;
-  dg_name: string;
-  person: { name: string; number: string } | null;
+  number: string;
+  designation: string | null;
+}
+
+export interface SsoTestPeople {
+  items: SsoTestPerson[];
+  total: number;
+  page: number;
+  limit: number;
 }
 
 /**
@@ -33,12 +39,13 @@ export class SsoApiService {
     return firstValueFrom(this.http.post<SsoLink>(`${this.api.baseUrl}/sso/token`, { t }));
   }
 
-  testDesignations(): Promise<{ items: SsoTestDesignation[] }> {
-    return firstValueFrom(this.http.get<{ items: SsoTestDesignation[] }>(`${this.api.baseUrl}/sso/test/designations`));
+  /** The learners, a page at a time. "code" is the access code of the test page. */
+  testPeople(code: string, q: string, page: number): Promise<SsoTestPeople> {
+    return firstValueFrom(this.http.post<SsoTestPeople>(`${this.api.baseUrl}/sso/test/people`, { code, q, page }));
   }
 
-  /** The address the client's app would send a browser to for this designation's test person. */
-  testToken(designationId: number): Promise<{ url: string }> {
-    return firstValueFrom(this.http.post<{ url: string }>(`${this.api.baseUrl}/sso/test/token`, { designation_id: designationId }));
+  /** The address the client's app would send a browser to for this learner. */
+  testToken(code: string, number: string): Promise<{ url: string }> {
+    return firstValueFrom(this.http.post<{ url: string }>(`${this.api.baseUrl}/sso/test/token`, { code, number }));
   }
 }

@@ -216,7 +216,7 @@ export const routes: Routes = [
           import('./features/auth/sso/sso-entry.component').then((m) => m.SsoEntryComponent),
       },
       {
-        // SW26: the SSO test page: a sign-in button for the test person of each designation.
+        // SW26, SW41: the SSO test page: a sign-in button for every learner, behind an access code.
         // It shows buttons only while the API has it switched on (SSO_TEST_PAGE).
         path: 'sso-test',
         title: 'SSO test · ElevityHub',

@@ -1,22 +1,25 @@
 // src/app/features/auth/sso-test/sso-test.component.ts
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { apiError } from '../../../core/api/api-error';
-import { SsoApiService, type SsoTestDesignation } from '../../../core/api/sso-api.service';
+import { SsoApiService, type SsoTestPerson } from '../../../core/api/sso-api.service';
 import { SSO_ENTRY_PATH, addressParam } from '../../../core/auth/sso';
 import { brandName } from '../../../core/brand/brand';
 
-type View = 'loading' | 'ready' | 'off' | 'failed';
+type View = 'code' | 'loading' | 'ready' | 'off' | 'failed';
+
+/** The access code is kept for this browser tab only, so a tester can come back and pick the next learner. */
+const CODE_KEY = 'sso-test-code';
 
 /**
- * "/sso-test" (SW26, client copy): a page for testing the sign-in from the client's app while
- * that app is not connected. It lists the company's designations; "Login" signs the tester in
- * as the test person of that designation. The button gets from the API the very address the
- * client's app would send a browser to (/sso?t=<token>) and opens it with a full page load,
- * so the whole path is the real one.
+ * "/sso-test" (SW26, SW41, client copy): a page for testing the sign-in from the client's app
+ * while that app is not connected. It lists the learners (name, karyakar number, designation);
+ * "Login" signs the tester in as that learner. The button gets from the API the very address
+ * the client's app would send a browser to (/sso?t=<token>) and opens it with a full page
+ * load, so the whole path is the real one.
  *
- * The page needs no sign-in, so the API has it behind its own switch (SSO_TEST_PAGE); with
- * the switch off the page says so and shows no buttons.
+ * The page needs no sign-in and shows real people, so it first asks for an access code
+ * (SSO_TEST_CODE on the API). With the page switched off on the API it says so.
  */
 @Component({
   selector: 'app-sso-test',
@@ -24,59 +27,92 @@ type View = 'loading' | 'ready' | 'off' | 'failed';
     <div class="auth-card auth-card--wide">
       <h1 class="page-title" data-testid="sso-test-title">SSO test page</h1>
       <p class="sso-test__note" data-testid="sso-test-note">
-        For testing only. Each button signs you in as the test person of that designation, the same way {{ app }} will:
-        with a sign-in link that works for 2 minutes.
+        For testing only. Each button signs you in as that learner, the same way {{ app }} will: with a sign-in link that
+        works for 2 minutes.
       </p>
 
+      @if (error(); as message) {
+        <p class="sso-test__alert" role="alert" data-testid="sso-test-error">{{ message }}</p>
+      }
+
       @switch (view()) {
+        @case ('code') {
+          <form class="sso-test__form" data-testid="sso-test-code-form" (submit)="enterCode($event, codeInput.value)">
+            <label class="sso-test__label" for="sso-test-code">Access code</label>
+            <input
+              #codeInput
+              id="sso-test-code"
+              class="form-input"
+              type="password"
+              autocomplete="off"
+              data-testid="sso-test-code"
+            />
+            <p class="sso-test__help">The person who looks after the LMS server has this code.</p>
+            <button type="submit" class="btn-primary" data-testid="sso-test-code-submit">Show the learners</button>
+          </form>
+        }
         @case ('loading') {
-          <p class="page-body" role="status" data-testid="sso-test-loading">Loading the designations…</p>
+          <p class="page-body" role="status" data-testid="sso-test-loading">Loading the learners…</p>
         }
         @case ('off') {
           <p class="sso-test__alert" data-testid="sso-test-off">
-            This test page is switched off. To use it, set SSO_TEST_PAGE=true (with SSO_ENC_KEY) on the LMS API, start the
-            API again and run "npm run sso:test-people" there.
+            This test page is switched off. To use it, set SSO_TEST_PAGE=true and an access code in SSO_TEST_CODE (with
+            SSO_ENC_KEY) on the LMS API and start the API again.
           </p>
         }
         @case ('failed') {
           <p class="sso-test__alert" role="alert" data-testid="sso-test-failed">
-            The designations could not be loaded. Check that the LMS API is running, then try again.
+            The learners could not be loaded. Check that the LMS API is running, then try again.
           </p>
           <button type="button" class="btn-primary" data-testid="sso-test-retry" (click)="load()">Try again</button>
         }
         @case ('ready') {
-          @if (error(); as message) {
-            <p class="sso-test__alert" role="alert" data-testid="sso-test-error">{{ message }}</p>
-          }
-          @if (anyMissing()) {
-            <p class="sso-test__hint" data-testid="sso-test-missing">
-              Some designations have no test person yet. Run "npm run sso:test-people" on the LMS API server, then open this
-              page again.
-            </p>
+          <form class="sso-test__search" role="search" data-testid="sso-test-search-form" (submit)="search($event, searchInput.value)">
+            <input
+              #searchInput
+              class="form-input"
+              type="search"
+              maxlength="100"
+              placeholder="Search learners"
+              aria-label="Search by name, karyakar number or designation"
+              data-testid="sso-test-search"
+              [value]="query()"
+            />
+            <button type="submit" class="btn-primary sso-test__login">Search</button>
+          </form>
+          @if (items().length) {
+            <p class="sso-test__count" role="status" data-testid="sso-test-count">Showing {{ items().length }} of {{ total() }}</p>
+          } @else {
+            <p class="page-body" role="status" data-testid="sso-test-none">No learner found.</p>
           }
           <ul class="sso-test__list">
-            @for (d of items(); track d.id) {
-              <li class="sso-test__row" [attr.data-testid]="'sso-test-row-' + d.id">
+            @for (p of items(); track $index) {
+              <li class="sso-test__row" [attr.data-testid]="'sso-test-row-' + p.number">
                 <div class="sso-test__names">
-                  <span class="sso-test__name">{{ d.name }}</span>
-                  @if (d.dg_name && d.dg_name !== d.name) {
-                    <span class="sso-test__alt" lang="gu">{{ d.dg_name }}</span>
+                  <span class="sso-test__name">{{ p.name }}</span>
+                  <span class="sso-test__person">Karyakar number: {{ p.number }}</span>
+                  @if (p.designation) {
+                    <span class="sso-test__person">Designation: {{ p.designation }}</span>
                   }
-                  <span class="sso-test__person">{{ d.person ? d.person.number : 'No test person yet' }}</span>
                 </div>
                 <button
                   type="button"
                   class="btn-primary sso-test__login"
-                  [disabled]="!d.person || busyId() !== null"
-                  [attr.aria-label]="d.person ? 'Login as ' + d.person.name : null"
-                  [attr.data-testid]="'sso-test-login-' + d.id"
-                  (click)="login(d)"
+                  [disabled]="busy() !== null"
+                  [attr.aria-label]="'Login as ' + p.name"
+                  [attr.data-testid]="'sso-test-login-' + p.number"
+                  (click)="login(p)"
                 >
-                  {{ busyId() === d.id ? 'Signing in…' : 'Login' }}
+                  {{ busy() === p ? 'Signing in…' : 'Login' }}
                 </button>
               </li>
             }
           </ul>
+          @if (items().length < total()) {
+            <button type="button" class="btn-primary" data-testid="sso-test-more" [disabled]="loadingMore()" (click)="more()">
+              {{ loadingMore() ? 'Loading…' : 'Show more' }}
+            </button>
+          }
         }
       }
     </div>
@@ -100,12 +136,29 @@ type View = 'loading' | 'ready' | 'off' | 'failed';
         border: 1px solid var(--color-danger-border);
         overflow-wrap: anywhere;
       }
-      .sso-test__hint {
-        margin: 0 0 var(--space-4);
+      .sso-test__label {
+        display: block;
+        margin-bottom: var(--space-2);
+        font-size: var(--text-sm);
+        font-weight: var(--weight-medium);
+        color: var(--color-text);
+      }
+      .sso-test__help,
+      .sso-test__count {
+        margin: var(--space-2) 0 var(--space-3);
         font-size: 0.8125rem;
         line-height: 1.5;
         color: var(--color-text-muted);
-        overflow-wrap: anywhere;
+      }
+      .sso-test__search {
+        display: flex;
+        align-items: center;
+        gap: var(--space-3);
+      }
+      .sso-test__search .form-input {
+        flex: 1;
+        min-width: 0;
+        min-height: 44px;
       }
       .sso-test__list {
         list-style: none;
@@ -132,14 +185,10 @@ type View = 'loading' | 'ready' | 'off' | 'failed';
         color: var(--color-text);
         overflow-wrap: anywhere;
       }
-      .sso-test__alt {
-        font-size: 0.875rem;
+      .sso-test__person {
+        font-size: 0.8125rem;
         color: var(--color-text-muted);
         overflow-wrap: anywhere;
-      }
-      .sso-test__person {
-        font-size: 0.75rem;
-        color: var(--color-text-muted);
       }
       .sso-test__login {
         width: auto;
@@ -154,36 +203,76 @@ type View = 'loading' | 'ready' | 'off' | 'failed';
 })
 export class SsoTestComponent implements OnInit {
   private readonly api = inject(SsoApiService);
+  private code = '';
+  private page = 1;
 
   protected readonly app = brandName() ? `the ${brandName()} app` : "your organisation's app";
-  protected readonly view = signal<View>('loading');
-  protected readonly items = signal<SsoTestDesignation[]>([]);
-  protected readonly anyMissing = computed(() => this.items().some((d) => !d.person));
-  /** The designation whose sign-in is on its way; every button is off meanwhile. */
-  protected readonly busyId = signal<number | null>(null);
+  protected readonly view = signal<View>('code');
+  protected readonly items = signal<SsoTestPerson[]>([]);
+  protected readonly total = signal(0);
+  protected readonly query = signal('');
+  protected readonly loadingMore = signal(false);
+  /** The learner whose sign-in is on its way; every button is off meanwhile. */
+  protected readonly busy = signal<SsoTestPerson | null>(null);
   protected readonly error = signal<string | null>(null);
 
   ngOnInit(): void {
+    this.code = this.savedCode();
+    if (this.code) void this.load();
+  }
+
+  protected enterCode(event: Event, value: string): void {
+    event.preventDefault();
+    this.code = value.trim();
+    if (this.code) void this.load();
+    else this.error.set('Type the access code.');
+  }
+
+  protected search(event: Event, value: string): void {
+    event.preventDefault();
+    this.query.set(value.trim());
     void this.load();
   }
 
   protected async load(): Promise<void> {
     this.view.set('loading');
+    this.error.set(null);
     try {
-      this.items.set((await this.api.testDesignations()).items ?? []);
+      const res = await this.api.testPeople(this.code, this.query(), 1);
+      this.page = 1;
+      this.items.set(res.items);
+      this.total.set(res.total);
+      this.saveCode(this.code);
       this.view.set('ready');
     } catch (err) {
+      if (this.refusedCode(err)) return;
       // 404: the API has the test page (or this sign-in) switched off.
       this.view.set(err instanceof HttpErrorResponse && err.status === 404 ? 'off' : 'failed');
     }
   }
 
-  protected async login(d: SsoTestDesignation): Promise<void> {
-    if (!d.person || this.busyId() !== null) return;
-    this.busyId.set(d.id);
+  protected async more(): Promise<void> {
+    if (this.loadingMore()) return;
+    this.loadingMore.set(true);
     this.error.set(null);
     try {
-      const token = addressParam((await this.api.testToken(d.id))?.url, 't');
+      const res = await this.api.testPeople(this.code, this.query(), this.page + 1);
+      this.page++;
+      this.items.update((have) => [...have, ...res.items]);
+      this.total.set(res.total);
+    } catch (err) {
+      if (!this.refusedCode(err)) this.error.set('More learners could not be loaded. Try again.');
+    } finally {
+      this.loadingMore.set(false);
+    }
+  }
+
+  protected async login(p: SsoTestPerson): Promise<void> {
+    if (this.busy() !== null) return;
+    this.busy.set(p);
+    this.error.set(null);
+    try {
+      const token = addressParam((await this.api.testToken(this.code, p.number))?.url, 't');
       if (!token) {
         this.fail('The API did not give a sign-in link. Try again.');
         return;
@@ -191,6 +280,7 @@ export class SsoTestComponent implements OnInit {
       // A full page load of the address on this site, as when the client's app sends the browser here.
       window.location.assign(`${window.location.origin}${SSO_ENTRY_PATH}?t=${encodeURIComponent(token)}`);
     } catch (err) {
+      if (this.refusedCode(err)) return;
       const e = apiError(err);
       this.fail(e.code && e.code !== 'INTERNAL_ERROR' && e.message ? e.message : 'The sign-in link could not be made. Try again.');
     }
@@ -198,6 +288,33 @@ export class SsoTestComponent implements OnInit {
 
   private fail(message: string): void {
     this.error.set(message);
-    this.busyId.set(null);
+    this.busy.set(null);
+  }
+
+  /** A wrong code (403) or too many wrong ones (429): back to the code, with what the API said. */
+  private refusedCode(err: unknown): boolean {
+    if (!(err instanceof HttpErrorResponse) || (err.status !== 403 && err.status !== 429)) return false;
+    if (err.status === 403) this.saveCode('');
+    this.fail(apiError(err).message || 'This access code is not right.');
+    this.view.set('code');
+    return true;
+  }
+
+  // Storage can be closed in a private window: the code is then asked again after a reload.
+  private savedCode(): string {
+    try {
+      return sessionStorage.getItem(CODE_KEY) ?? '';
+    } catch {
+      return '';
+    }
+  }
+
+  private saveCode(code: string): void {
+    try {
+      if (code) sessionStorage.setItem(CODE_KEY, code);
+      else sessionStorage.removeItem(CODE_KEY);
+    } catch {
+      // Nothing to do: see above.
+    }
   }
 }
