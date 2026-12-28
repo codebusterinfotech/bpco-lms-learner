@@ -4,6 +4,7 @@ import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { environment } from '../../../../environments/environment';
 import { AuthService } from '../../../core/auth/auth.service';
 import { MOCK_CERTIFICATE_PREVIEW } from '../certificates/cert-preview.component';
 import { CurriculumTreeComponent } from '../course/curriculum-tree.component';
@@ -77,8 +78,11 @@ export class CompletionComponent {
   protected readonly courseTitle = computed(() => this.summary()?.enrolment.course_title ?? this.course()?.course.title ?? '');
   protected readonly finalScore = computed(() => this.summary()?.stats.final_quiz?.best_score_percent ?? null);
   /** LF6: none = this course gives no certificate (no card); preparing = being prepared
-   *  (waiting for a signatory or retried after an error; no reason shown); issued. */
-  protected readonly certState = computed(() => this.summary()?.certificate.state ?? 'none');
+   *  (waiting for a signatory or retried after an error; no reason shown); issued.
+   *  SW33 (client copy): always none, so the page shows no certificate. */
+  protected readonly certState = computed(() =>
+    environment.completionHideCertificate ? 'none' : (this.summary()?.certificate.state ?? 'none'),
+  );
 
   constructor() {
     if (typeof window !== 'undefined' && window.matchMedia) {
@@ -111,7 +115,8 @@ export class CompletionComponent {
       // summary can report certificate.available:false even after the cert is
       // issued, so gating the lookup on that flag would show a real, downloadable
       // certificate as "coming soon". Fire-and-forget; the card carries its own state.
-      void this.loadCertificate(summary.enrolment.course_id);
+      // SW33 (client copy): not asked for, so nothing of it shows.
+      if (!environment.completionHideCertificate) void this.loadCertificate(summary.enrolment.course_id);
     } catch (e) {
       // A course that isn't actually complete (a raced navigation into /complete)
       // returns 409 not_completed — send the learner back to the course shell

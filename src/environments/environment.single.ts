@@ -28,6 +28,8 @@ export const environment = {
   profileViewOnly: true as boolean,
   /** SW32: true = no Certificates card on the profile page (client copy). false = the normal product. */
   profileHideCertificates: true as boolean,
+  /** SW33: true = no certificate card on the course completion page (client copy). false = the normal product. */
+  completionHideCertificate: true as boolean,
   /** SW17: the address of the client's app, for the button on the "/signed-out" page. null = no button. */
   ssoLoginUrl: null as string | null,
   apiBaseUrl: '/api/v1',

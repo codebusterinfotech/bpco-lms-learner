@@ -11,6 +11,7 @@
 } @else if (summary(); as s) {
   <!-- ============ Shared: certificate card (M6 activates Download PDF) ============ -->
   <ng-template #certCard>
+    <!-- SW33: no card at all in the client copy (certState is 'none' then). -->
     @if (issuedCert() || certState() === 'issued') {
       <!-- Certificate issued — celebratory ready card + working Download PDF (3-state button). -->
       <div class="cert-ready">
