@@ -11,6 +11,8 @@ interface VideoContent {
   min_watch_percent?: number | null;
 }
 
+interface PlayerEvent { event?: string; value?: { seconds?: number; duration?: number } }
+
 /** OP199 (user 2026-12-04): how long the player may stay silent before the learner is told. */
 export const PLAYER_SILENT_MS = 10_000;
 
@@ -23,6 +25,8 @@ export const PLAYER_SILENT_MS = 10_000;
  * played (a drag adds nothing), corrected by each save's reply (serverCount).
  * OP199: a player that says nothing is not watching: after PLAYER_SILENT_MS the
  * learner sees a message with Try again, and nothing counts. `immersive` = full-bleed mobile.
+ * SW47: without Bunny the API gives the uploaded file itself (`/uploads/...`). A bare file in a
+ * frame tells nothing, so it plays in a <video> element, whose events go the same way.
  */
 @Component({
   selector: 'app-video-viewer',
@@ -30,15 +34,33 @@ export const PLAYER_SILENT_MS = 10_000;
   template: `
     <div class="vid" [class.vid--immersive]="immersive()">
       <div class="frame">
-        <iframe
-          #frame
-          class="vid-iframe"
-          [src]="safeUrl()"
-          title="Video lesson"
-          allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-          allowfullscreen
-          (load)="onFrameLoad()"
-        ></iframe>
+        @if (fileUrl(); as src) {
+          <!-- SW47: a file of the LMS itself: the browser's own player. -->
+          <video
+            #file
+            class="vid-iframe"
+            [src]="src"
+            aria-label="Video lesson"
+            controls
+            playsinline
+            preload="metadata"
+            (loadedmetadata)="onFile('ready')"
+            (play)="onFile('play')"
+            (timeupdate)="onFile('timeupdate')"
+            (ended)="onFile('ended')"
+            (error)="onFileError()"
+          ></video>
+        } @else {
+          <iframe
+            #frame
+            class="vid-iframe"
+            [src]="safeUrl()"
+            title="Video lesson"
+            allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+            allowfullscreen
+            (load)="onFrameLoad()"
+          ></iframe>
+        }
         @if (cantPlay()) {
           <!-- OP199: the player said nothing; no time counts until it plays. -->
           <div class="vid-cant" role="alert">
@@ -68,7 +90,8 @@ export class VideoViewerComponent {
 
   private readonly sanitizer = inject(DomSanitizer);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly frame = viewChild.required<ElementRef<HTMLIFrameElement>>('frame');
+  private readonly frame = viewChild<ElementRef<HTMLIFrameElement>>('frame');
+  private readonly file = viewChild<ElementRef<HTMLVideoElement>>('file');
 
   protected readonly duration = signal(0);
   protected readonly maxSeen = signal(0);
@@ -94,6 +117,14 @@ export class VideoViewerComponent {
   /** Seconds played since the last save; drags add nothing (SEC64). */
   private played = 0;
   private lastSecs: number | null = null;
+
+  /** SW47: the address of a video file on this site, or null for a player page (Bunny). */
+  protected readonly fileUrl = computed<string | null>(() => {
+    const raw = this.content().playback_url?.trim() ?? '';
+    if (!/^\/(?!\/)[^?#]*\.(mp4|m4v|mov|webm)$/i.test(raw)) return null;
+    const retry = this.retries();
+    return retry ? `${raw}?retry=${retry}` : raw;
+  });
 
   /**
    * Bunny's embed player autoplays unless the URL says otherwise, and this iframe
@@ -127,8 +158,13 @@ export class VideoViewerComponent {
     if (typeof data === 'string') {
       try { data = JSON.parse(data); } catch { return; }
     }
-    const msg = data as { context?: string; event?: string; value?: { seconds?: number; duration?: number } };
+    const msg = data as { context?: string } & PlayerEvent;
     if (!msg || msg.context !== 'player.js') return;
+    this.onPlayer(msg);
+  };
+
+  /** What the player tells, from Bunny's frame or from the file's own <video>. */
+  private onPlayer(msg: PlayerEvent): void {
     if (msg.event === 'ready') {
       this.markTrackable(); // the player answers: no "can't play" message, even before the learner presses play
       this.subscribe();
@@ -159,7 +195,19 @@ export class VideoViewerComponent {
       this.emit();
       this.flush();
     }
-  };
+  }
+
+  protected onFile(event: 'ready' | 'play' | 'timeupdate' | 'ended'): void {
+    const v = this.file()?.nativeElement;
+    if (!v) return;
+    const duration = Number.isFinite(v.duration) ? v.duration : undefined;
+    this.onPlayer({ event, value: { seconds: v.currentTime, duration } });
+  }
+
+  protected onFileError(): void {
+    this.stopSilentTimer();
+    this.cantPlay.set(true);
+  }
 
   constructor() {
     window.addEventListener('message', this.onMessage);
@@ -228,7 +276,7 @@ export class VideoViewerComponent {
    * What matters is that replies are only taken from this frame (onMessage, SEC75).
    */
   private subscribe(): void {
-    const win = this.frame().nativeElement.contentWindow;
+    const win = this.frame()?.nativeElement.contentWindow;
     if (!win) return;
     for (const ev of ['ready', 'timeupdate', 'ended', 'play']) {
       win.postMessage(
@@ -253,7 +301,12 @@ export class VideoViewerComponent {
   }
 
   private seek(seconds: number): void {
-    this.frame().nativeElement.contentWindow?.postMessage(
+    const file = this.file()?.nativeElement;
+    if (file) {
+      file.currentTime = seconds;
+      return;
+    }
+    this.frame()?.nativeElement.contentWindow?.postMessage(
       JSON.stringify({ context: 'player.js', version: '0.0.1', method: 'setCurrentTime', value: seconds }),
       '*',
     );
