@@ -1,28 +1,22 @@
 # Deploy the learner UI to the BPCO server (SW3 Client server and deploy for the copy).
 #
-# Every push to single-workspace runs lint and the unit tests and, when they
-# pass, deploys. "Run workflow" on single-workspace does the same without a push.
+# Every push to single-workspace runs the tests and, when they pass, deploys.
+# "Run workflow" on single-workspace does the same without a push.
 #
-# Builds the Angular app (production configuration: "/" base href, the client's
-# name and logo) and uploads the static output to $BASE/releases/<time>-<sha>;
-# after a check that index.html arrived, $BASE/current is switched to it. Nginx
-# serves $BASE/current at /, so no restart is needed. The last 5 releases are
-# kept.
+# SW50: this workflow never connects to the server to deploy. GitHub's machines
+# sometimes cannot reach it. The finished build goes into the branch
+# `bpco-release` of this repo (one commit, replaced each time) and the server,
+# which looks every minute, fetches and installs it. Then this workflow waits
+# for https://bpcolms-api.codebuster.io/deploy-status/learner.txt to say "live".
+# If this machine cannot reach the server, the run ends with a warning and the
+# server installs the release all the same.
 #
-# The browser suites (e2e-real, e2e) are not part of this workflow yet (docs:
-# PENDING SW5 Browser suites after SW1).
+# The script of the server: deploy/bpco/ of the API repo
+# (release folders, check of index.html, the last 5 releases are kept).
+# Docs: system/SERVERS-AND-DEPLOYS.md. No secrets are needed here.
 #
-# Login is by key as `deploy` (no password, no sudo); the server's host key is
-# pinned from a secret instead of trusted on first sight. The connection is
-# tried three times, because one attempt can time out.
-#
-# Required GitHub repo settings:
-#   Secrets:
-#     BPCO_SSH_KEY          private key of the `deploy` user
-#     BPCO_SSH_KNOWN_HOSTS  `ssh-keyscan` line(s) of the server, checked by hand
-#   Variables (optional):
-#     BPCO_SSH_HOST         server IP (default: 189.31.98.120)
-#     BPCO_LEARNER_BASE     base dir (default: /var/www/bpco-lms/learner)
+# The browser suites are not part of this workflow yet (docs: PENDING SW5
+# Browser suites after SW1).
 
 name: Deploy BPCO (learner)
 
@@ -70,9 +64,9 @@ jobs:
     # Only this branch deploys, by a push or by the "Run workflow" button.
     if: github.ref == 'refs/heads/single-workspace'
     runs-on: ubuntu-latest
-    env:
-      BASE: ${{ vars.BPCO_LEARNER_BASE || '/var/www/bpco-lms/learner' }}
-      DEST: deploy@${{ vars.BPCO_SSH_HOST || '189.31.98.120' }}
+    # Writes the branch bpco-release of this repo; nothing else.
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout
@@ -90,48 +84,8 @@ jobs:
       - name: Build (production)
         run: npm run build -- --configuration=production
 
-      - name: Set up SSH (key + pinned host key)
+      - name: Publish the release and wait until it is live
         env:
-          BPCO_SSH_KEY: ${{ secrets.BPCO_SSH_KEY }}
-          BPCO_SSH_KNOWN_HOSTS: ${{ secrets.BPCO_SSH_KNOWN_HOSTS }}
-        run: |
-          test -n "$BPCO_SSH_KEY" || { echo "::error::Secret BPCO_SSH_KEY is missing"; exit 1; }
-          test -n "$BPCO_SSH_KNOWN_HOSTS" || { echo "::error::Secret BPCO_SSH_KNOWN_HOSTS is missing"; exit 1; }
-          mkdir -p ~/.ssh && chmod 700 ~/.ssh
-          printf '%s\n' "$BPCO_SSH_KEY" > ~/.ssh/bpco_deploy && chmod 600 ~/.ssh/bpco_deploy
-          printf '%s\n' "$BPCO_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          echo "SSH=ssh -i $HOME/.ssh/bpco_deploy -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=30 -o ConnectionAttempts=3" >> "$GITHUB_ENV"
-          echo "RELEASE=$(date -u +%Y%m%d%H%M%S)-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
-          # SW50: now and then the server cannot be reached for a few minutes. Try 5 times, with a
-          # longer wait each time, but only when the connection failed (ssh 255, rsync 12, 30, 35).
-          cat > ~/retry-connection.sh <<'RETRY'
-          for wait in 30 60 120 180 0; do
-            "$@" && exit 0
-            code=$?
-            case "$code" in 255|12|30|35) ;; *) exit "$code" ;; esac
-            [ "$wait" = 0 ] && break
-            echo "::warning::No connection to the server (exit $code). Trying again in $wait seconds."
-            sleep "$wait"
-          done
-          echo "::error::No connection to the server after 5 tries (exit $code)."
-          exit "$code"
-          RETRY
-
-      - name: Upload release
-        run: |
-          # @angular/build emits the browser bundle under dist/<project>/browser
-          bash ~/retry-connection.sh rsync -az -e "$SSH" dist/bpco-lms-learner/browser/ "$DEST:$BASE/releases/$RELEASE/"
-
-      - name: Switch to the new release
-        run: |
-          # Only the connection is tried again; the script below runs once.
-          bash ~/retry-connection.sh $SSH "$DEST" true
-          $SSH "$DEST" BASE="$BASE" RELEASE="$RELEASE" bash -s <<'REMOTE'
-          set -euo pipefail
-          REL="$BASE/releases/$RELEASE"
-          test -s "$REL/index.html" || { echo "index.html missing in $REL"; exit 1; }
-          ln -sfn "$REL" "$BASE/current.tmp" && mv -Tf "$BASE/current.tmp" "$BASE/current"
-          # Keep the newest 5 releases.
-          ls -1d "$BASE"/releases/*/ | sort | head -n -5 | xargs -r rm -rf
-          echo "Live: $RELEASE"
-          REMOTE
+          GH_TOKEN: ${{ github.token }}
+        # @angular/build emits the browser bundle under dist/<project>/browser
+        run: bash deploy/bpco/publish.sh learner dist/bpco-lms-learner/browser
