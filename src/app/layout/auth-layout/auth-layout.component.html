@@ -17,8 +17,12 @@
   </main>
 
   <footer class="page-footer">
-    © 2026 ElevityHub ·
-    <a href="https://elevityhub.com/privacy" target="_blank" rel="noopener">Privacy</a> ·
-    <a href="https://elevityhub.com/terms" target="_blank" rel="noopener">Terms</a>
+    @if (clientName) {
+      © 2026 {{ clientName }}
+    } @else {
+      © 2026 ElevityHub ·
+      <a href="https://elevityhub.com/privacy" target="_blank" rel="noopener">Privacy</a> ·
+      <a href="https://elevityhub.com/terms" target="_blank" rel="noopener">Terms</a>
+    }
   </footer>
 </div>

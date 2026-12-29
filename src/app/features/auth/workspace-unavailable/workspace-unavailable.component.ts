@@ -2,6 +2,7 @@
 import { Component, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
+import { displayName } from '../../../core/brand/brand';
 
 /**
  * Workspace paused / suspended — `/workspace-unavailable?reason=paused|suspended`
@@ -17,7 +18,7 @@ import { AuthService } from '../../../core/auth/auth.service';
       </div>
       @if (suspended) {
         <h1 class="page-title">This workspace is suspended</h1>
-        <p class="page-body">This workspace is suspended. Contact ElevityHub support.</p>
+        <p class="page-body">This workspace is suspended. Contact {{ product }} support.</p>
       } @else {
         <h1 class="page-title">This workspace is paused</h1>
         <p class="page-body">This workspace is paused. Please contact your company admin.</p>
@@ -35,6 +36,8 @@ import { AuthService } from '../../../core/auth/auth.service';
   ],
 })
 export class WorkspaceUnavailableComponent {
+  /** SW60: the name people see. */
+  protected readonly product = displayName();
   private auth = inject(AuthService);
   private router = inject(Router);
   protected readonly suspended = inject(ActivatedRoute).snapshot.queryParamMap.get('reason') === 'suspended';

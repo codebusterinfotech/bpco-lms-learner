@@ -7,6 +7,7 @@ import { apiError } from '../../../core/api/api-error';
 import { AuthService } from '../../../core/auth/auth.service';
 import { RESET_RULE_LABELS } from '../../../core/auth/auth-errors';
 import { TenantContextService } from '../../../core/tenant/tenant-context.service';
+import { brandIcon, brandName } from '../../../core/brand/brand';
 
 type ResetState = 'form' | 'invalid' | 'success';
 
@@ -31,7 +32,7 @@ type ResetState = 'form' | 'invalid' | 'success';
     <div class="auth-card">
       <!-- Origin-aware header (shown in every state for brand context) -->
       @if (tenant.isCentral) {
-        <div class="brand-pill"><img class="brand-pill-mark" src="elevityhub-icon.svg" alt="" width="24" height="24"><div class="brand-name">Elevity<span class="brand-hub">Hub</span></div></div>
+        <div class="brand-pill"><img class="brand-pill-mark" [src]="icon" alt="" width="24" height="24"><div class="brand-name">@if (clientName) { {{ clientName }} } @else {Elevity<span class="brand-hub">Hub</span>}</div></div>
       } @else {
         <div class="tenant-pill">
           <div class="tenant-logo-sm">{{ logoLetter }}</div>
@@ -205,6 +206,9 @@ type ResetState = 'form' | 'invalid' | 'success';
   ],
 })
 export class ResetPasswordComponent {
+  /** SW60: the client's name, when one is set. */
+  protected readonly clientName = brandName();
+  protected readonly icon = brandIcon();
   private fb = inject(FormBuilder);
   private auth = inject(AuthService);
   private router = inject(Router);

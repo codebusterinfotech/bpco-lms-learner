@@ -6,6 +6,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { TenantContextService } from '../../../core/tenant/tenant-context.service';
 import { apiError } from '../../../core/api/api-error';
 import type { TenantOption } from '../../../core/auth/auth.models';
+import { brandIcon, displayName } from '../../../core/brand/brand';
 
 /**
  * Workspace picker — central origin only (flows.md Flow 5). Reached from central
@@ -23,10 +24,10 @@ import type { TenantOption } from '../../../core/auth/auth.models';
   template: `
     <div class="auth-card auth-card--wide">
       <div class="auth-hero">
-        <img class="brand-mark brand-mark--sm" src="elevityhub-icon.svg" alt="ElevityHub" width="44" height="44">
+        <img class="brand-mark brand-mark--sm" [src]="icon" [alt]="product" width="44" height="44">
         <h1 class="hero-title">Choose your workspace</h1>
         <p class="hero-subtitle">
-          You belong to multiple workspaces on ElevityHub. Pick one to continue.
+          You belong to multiple workspaces on {{ product }}. Pick one to continue.
         </p>
         @if (email) {
           <div class="signed-in-as">
@@ -122,6 +123,9 @@ import type { TenantOption } from '../../../core/auth/auth.models';
   ],
 })
 export class WorkspacePickerComponent implements OnInit {
+  /** SW60: the name and icon people see, the client's when one is set. */
+  protected readonly product = displayName();
+  protected readonly icon = brandIcon();
   private router = inject(Router);
   private authService = inject(AuthService);
   private tenantContext = inject(TenantContextService);

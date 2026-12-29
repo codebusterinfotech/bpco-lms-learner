@@ -6,7 +6,8 @@ import { provideRouter, TitleStrategy } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { environment } from '../../../environments/environment';
 import { AuthLayoutComponent } from '../../layout/auth-layout/auth-layout.component';
-import { BrandTitleStrategy, brandIcon, brandName, brandTitle, displayName } from './brand';
+import { BrandTitleStrategy, brandIcon, brandName, brandText, brandTitle, displayName } from './brand';
+import { googleErrorMessage, loginErrorMessage } from '../auth/auth-errors';
 
 @Component({ template: '' })
 class BlankPage {}
@@ -68,5 +69,29 @@ describe('SW4 client branding (learner app)', () => {
     });
     await RouterTestingHarness.create('/');
     expect(TestBed.inject(Title).getTitle()).toBe('Sign in · BPCO');
+  });
+
+  it('BR-F07 SW60: a text names the client, with the right "a" or "an"', () => {
+    expect(brandText('You already have an ElevityHub login.', 'BPCO')).toBe('You already have a BPCO login.');
+    expect(brandText('You already have an ElevityHub login.', 'Acme')).toBe('You already have an Acme login.');
+    expect(brandText('You already have an ElevityHub login.', null)).toBe('You already have an ElevityHub login.');
+  });
+
+  it('BR-F08 SW60: the footer before sign-in has the client\'s name and no ElevityHub links', () => {
+    environment.brandName = 'BPCO';
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(AuthLayoutComponent);
+    fixture.detectChanges();
+    const footer: HTMLElement = fixture.nativeElement.querySelector('.page-footer');
+    expect(footer.textContent?.trim()).toBe('© 2026 BPCO');
+    expect(footer.querySelectorAll('a').length).toBe(0);
+    expect(fixture.nativeElement.innerHTML).not.toMatch(/elevityhub/i);
+  });
+
+  it('BR-F09 SW60: sign-in problems name the client', () => {
+    environment.brandName = 'BPCO';
+    expect(googleErrorMessage('AUTH_GOOGLE_EMAIL_NOT_FOUND')).toContain('No BPCO account');
+    expect(googleErrorMessage('SOMETHING_ELSE')).toBe('Sign-in failed. Please try again.');
+    expect(loginErrorMessage({ code: 'TENANT_SUSPENDED', message: '' })).toBe('This workspace is suspended. Contact BPCO support.');
   });
 });

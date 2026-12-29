@@ -11,6 +11,7 @@ import { MessageService } from 'primeng/api';
 import { AuthService } from '../../../core/auth/auth.service';
 import { TenantContextService } from '../../../core/tenant/tenant-context.service';
 import { apiError } from '../../../core/api/api-error';
+import { brandIcon, brandName } from '../../../core/brand/brand';
 
 /**
  * OP95: the email field used the `autofocus` attribute, which the browser honours only once per
@@ -36,8 +37,8 @@ let emailFocusUsed = false;
     <div class="auth-card">
       @if (isCentral) {
         <div class="brand-pill">
-          <img class="brand-pill-mark" src="elevityhub-icon.svg" alt="" width="24" height="24">
-          <div class="brand-name">Elevity<span class="brand-hub">Hub</span></div>
+          <img class="brand-pill-mark" [src]="icon" alt="" width="24" height="24">
+          <div class="brand-name">@if (clientName) { {{ clientName }} } @else {Elevity<span class="brand-hub">Hub</span>}</div>
         </div>
       } @else {
         <div class="tenant-pill">
@@ -181,6 +182,9 @@ let emailFocusUsed = false;
   `,
 })
 export class ForgotPasswordComponent {
+  /** SW60: the client's name, when one is set. */
+  protected readonly clientName = brandName();
+  protected readonly icon = brandIcon();
   private fb = inject(FormBuilder);
   private auth = inject(AuthService);
   private tenant = inject(TenantContextService);

@@ -15,6 +15,7 @@ import { roleLabel, rolePillModifier, sortRoles } from '../../core/profile/profi
 import { passwordValid } from '../../shared/password/password-policy';
 import { PasswordRequirementsComponent } from '../../shared/password/password-requirements.component';
 import { AcceptInviteErrorComponent } from './accept-invite-error.component';
+import { brandText } from '../../core/brand/brand';
 
 type AcceptInviteState = 'loading' | 'preview' | 'submitting' | 'error' | 'signedIn';
 
@@ -98,7 +99,7 @@ const TOKEN_ERROR_CODES = [
               @if (existing()) {
                 <h2 class="invite-pw-title">Sign in to accept</h2>
                 <p class="invite-pw-hint">
-                  You already have an ElevityHub login. Enter that password to join
+                  {{ haveLogin }} Enter that password to join
                   <strong>{{ tn.name }}</strong>. Your password stays the same everywhere.
                 </p>
               } @else {
@@ -334,6 +335,7 @@ const TOKEN_ERROR_CODES = [
   ],
 })
 export class AcceptInviteComponent implements OnInit {
+  protected readonly haveLogin = brandText('You already have an ElevityHub login.');
   private fb = inject(FormBuilder);
   private route = inject(ActivatedRoute);
   private router = inject(Router);

@@ -5,6 +5,7 @@
 // consistent and easy to audit against the spec.
 import type { ApiErrorBody } from '../api/api-error';
 import * as dates from '../../shared/format/dates';
+import { brandText } from '../brand/brand';
 
 /** Google OAuth failure codes surfaced via `/login?error=<code>` (api-spec.md §5). */
 export const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
@@ -27,7 +28,7 @@ export const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
 /** Map a `?error=` code to a message, defaulting for unknown codes. Null-safe. */
 export function googleErrorMessage(code: string | null | undefined): string | null {
   if (!code) return null;
-  return GOOGLE_ERROR_MESSAGES[code] ?? 'Sign-in failed. Please try again.';
+  return brandText(GOOGLE_ERROR_MESSAGES[code] ?? '') || 'Sign-in failed. Please try again.';
 }
 
 /** Result of interpreting an AUTH_ACCOUNT_LOCKED error (flows.md Flow 2). */
@@ -94,7 +95,7 @@ export function loginErrorMessage(err: ApiErrorBody): string {
       return "This workspace doesn't allow Google Sign-In. Use your password.";
     // Workspace status (BP-1.7)
     case 'TENANT_SUSPENDED':
-      return 'This workspace is suspended. Contact ElevityHub support.';
+      return brandText('This workspace is suspended. Contact ElevityHub support.');
     case 'TENANT_PAUSED':
       return 'This workspace is paused. Please contact your company admin.';
     case 'RATE_LIMITED':

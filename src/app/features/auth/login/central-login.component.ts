@@ -11,6 +11,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { TenantContextService } from '../../../core/tenant/tenant-context.service';
 import { apiError } from '../../../core/api/api-error';
 import { googleErrorMessage, loginErrorMessage } from '../../../core/auth/auth-errors';
+import { brandIcon, displayName } from '../../../core/brand/brand';
 
 /**
  * Central login card (central-login mockup). Rendered on the central origin
@@ -27,8 +28,8 @@ import { googleErrorMessage, loginErrorMessage } from '../../../core/auth/auth-e
   template: `
     <div class="auth-card">
       <div class="auth-hero">
-        <img class="brand-mark" src="elevityhub-icon.svg" alt="ElevityHub" width="60" height="60">
-        <h1 class="hero-title">Sign in to ElevityHub</h1>
+        <img class="brand-mark" [src]="icon" [alt]="product" width="60" height="60">
+        <h1 class="hero-title">Sign in to {{ product }}</h1>
         <p class="hero-subtitle">
           Use your work email — we'll route you to the right workspace.
         </p>
@@ -141,6 +142,9 @@ import { googleErrorMessage, loginErrorMessage } from '../../../core/auth/auth-e
   ],
 })
 export class CentralLoginComponent implements OnInit {
+  /** SW60: the name and icon people see, the client's when one is set. */
+  protected readonly product = displayName();
+  protected readonly icon = brandIcon();
   private fb = inject(FormBuilder);
   private auth = inject(AuthService);
   private router = inject(Router);

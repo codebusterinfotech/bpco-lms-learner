@@ -36,6 +36,20 @@ export function brandTitle(title: string, configured: string | null = environmen
   return name ? title.split(PRODUCT_NAME).join(name) : title;
 }
 
+/**
+ * SW60: a text with the client's name in place of ElevityHub, with the right "a" or "an"
+ * ("an ElevityHub login" becomes "a BPCO login"). Every text a person reads goes through this.
+ */
+export function brandText(text: string, configured: string | null = environment.brandName): string {
+  const name = brandName(configured);
+  if (!name) return text;
+  const vowel = /^[aeiou]/i.test(name);
+  return text
+    .replace(/\b(a)n ElevityHub\b/gi, (_all, a: string) => `${a}${vowel ? 'n' : ''} ${name}`)
+    .split(PRODUCT_NAME)
+    .join(name);
+}
+
 /** Sets the browser tab title from the route, with the client's name. Used only when a client name is set. */
 @Injectable()
 export class BrandTitleStrategy extends TitleStrategy {
