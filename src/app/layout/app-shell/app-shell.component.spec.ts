@@ -10,7 +10,7 @@ import { AppShellComponent } from './app-shell.component';
 import { NavIconComponent } from './nav-icon.component';
 
 describe('SW17 "Change Password" in the account menu (learner app)', () => {
-  const openMenu = async (roles: string[], sso: boolean, employeeId: string | null = null): Promise<HTMLElement> => {
+  const openMenu = async (roles: string[], sso: boolean, employeeId: string | null = null, team?: boolean): Promise<HTMLElement> => {
     environment.ssoOnly = sso;
     const user = { id: 'u1', name: 'Asha Patel', email: 'asha@example.com', roles };
     TestBed.configureTestingModule({
@@ -28,7 +28,7 @@ describe('SW17 "Change Password" in the account menu (learner app)', () => {
         {
           provide: LearnerApiClient,
           useValue: {
-            getNav: async () => ({ show_certificates: false }),
+            getNav: async () => ({ show_certificates: false, show_team: team }),
             getMyCourses: async () => ({ pagination: { total: 0 } }),
           },
         },
@@ -44,6 +44,7 @@ describe('SW17 "Change Password" in the account menu (learner app)', () => {
     page.querySelector<HTMLButtonElement>('button.user-pill')!.click();
     fixture.detectChanges();
     await fixture.whenStable();
+    fixture.detectChanges();
     return page;
   };
   const items = (page: HTMLElement) =>
@@ -52,6 +53,13 @@ describe('SW17 "Change Password" in the account menu (learner app)', () => {
   afterEach(() => {
     environment.ssoOnly = false;
     environment.profileNumberLabel = null;
+  });
+
+  it('TM-F06 SW52: "My Team" is in both menus only for a person with somebody below', async () => {
+    const links = (page: HTMLElement) => Array.from(page.querySelectorAll('.side-nav a, .bottom-nav a')).map((a) => a.textContent!.trim());
+    expect(links(await openMenu(['learner'], true, null, true))).toEqual(expect.arrayContaining(['My Team', 'Team']));
+    TestBed.resetTestingModule();
+    expect(links(await openMenu(['learner'], true)).join()).not.toContain('Team');
   });
 
   it('PRF-F07 SW42: with the number setting on, the menu shows the karyakar number and not the email; a person without a number has only the name', async () => {

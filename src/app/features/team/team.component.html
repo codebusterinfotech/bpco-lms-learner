@@ -1,0 +1,77 @@
+<div class="tm">
+  <header class="tm-head">
+    <div>
+      <h1>My Team</h1>
+      <p class="help">The people below you, by your designation and place, and how far they are with their courses.</p>
+    </div>
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
+      <input type="search" placeholder="Name, number or place" aria-label="Search my team" [value]="search()" (input)="onSearch($any($event.target).value)" />
+    </div>
+  </header>
+
+  @if (team(); as t) {
+    @if (t.mine.length) {
+      <p class="mine" data-testid="team-mine">
+        <span class="mine__label">You:</span>
+        @for (p of t.mine; track p.place.id + '-' + p.designation.id) {
+          <span class="post"><strong>{{ p.designation.name }}</strong> {{ placeText(p) }}</span>
+        }
+      </p>
+    }
+    @if (t.total) {
+      <div class="filters" role="group" aria-label="Designation">
+        <button type="button" class="filter" [class.filter--on]="designationId() === null" [attr.aria-pressed]="designationId() === null" (click)="pick(null)">All {{ t.total }}</button>
+        @for (d of t.designations; track d.id) {
+          <button type="button" class="filter" [class.filter--on]="designationId() === d.id" [attr.aria-pressed]="designationId() === d.id" (click)="pick(d.id)">{{ d.name }} {{ d.count }}</button>
+        }
+      </div>
+    }
+  }
+
+  @if (loading()) {
+    <div class="list" aria-busy="true">
+      @for (s of [0, 1, 2, 3, 4]; track s) { <app-skeleton height="84px" radius="14px" /> }
+    </div>
+  } @else if (error()) {
+    <div class="state" role="alert"><p>We couldn't load your team.</p><button type="button" class="btn" (click)="reload()">Try again</button></div>
+  } @else if (!items().length) {
+    <div class="state">
+      @if (team()?.total) {
+        <p>Nobody matches your search.</p><button type="button" class="btn" (click)="reset()">Show everyone</button>
+      } @else {
+        <p>There is nobody below you yet.</p>
+      }
+    </div>
+  } @else {
+    <ul class="list" data-testid="team-list">
+      @for (m of items(); track m.id) {
+        <li class="member" data-testid="team-member">
+          <div class="member__who">
+            <div class="member__name">{{ m.name }}</div>
+            @if (m.employeeId) { <div class="member__no">{{ numberLabel }}: {{ m.employeeId }}</div> }
+            <ul class="posts">
+              @for (p of m.posts; track p.place.id + '-' + p.designation.id) {
+                <li class="post"><strong>{{ p.designation.name }}</strong> {{ placeText(p) }}</li>
+              }
+            </ul>
+          </div>
+          <div class="member__courses">
+            @if (m.courses.assigned) {
+              <div class="done">{{ m.courses.completed }} of {{ m.courses.assigned }} {{ m.courses.assigned === 1 ? 'course' : 'courses' }} completed</div>
+              <div class="bar" aria-hidden="true"><span [style.width.%]="donePercent(m)"></span></div>
+              @if (m.courses.overdue) { <span class="late">{{ m.courses.overdue }} overdue</span> }
+            } @else {
+              <div class="none">No courses yet</div>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+    <p class="count" aria-live="polite">Showing {{ items().length }} of {{ team()?.totalItems }}</p>
+    @if (moreFailed()) { <p class="count" role="alert">Could not load more. Try again.</p> }
+    @if (hasMore()) {
+      <button type="button" class="btn btn--more" [disabled]="loadingMore()" (click)="loadMore()">{{ loadingMore() ? 'Loading…' : 'Load more' }}</button>
+    }
+  }
+</div>

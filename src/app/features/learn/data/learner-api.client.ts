@@ -33,6 +33,7 @@ import type {
   SaveAnswersBody,
   SubmitResponse,
 } from '../models/learner.models';
+import type { TeamQuery, TeamResponse } from '../models/team.models';
 
 export interface HomeLimits {
   continue_limit?: number;
@@ -155,13 +156,18 @@ export class LearnerApiClient {
    * (workspace on + a certificate held or a course that gives one). Fetched once per
    * page load and shared by the shell and Home; a failure means "hide" and is retried next time.
    */
-  private navPromise: Promise<{ show_certificates: boolean }> | null = null;
-  getNav(): Promise<{ show_certificates: boolean }> {
-    this.navPromise ??= firstValueFrom(this.http.get<{ show_certificates: boolean }>(`${this.base}/learner/nav`)).catch(() => {
+  private navPromise: Promise<{ show_certificates: boolean; show_team?: boolean }> | null = null;
+  getNav(): Promise<{ show_certificates: boolean; show_team?: boolean }> {
+    this.navPromise ??= firstValueFrom(this.http.get<{ show_certificates: boolean; show_team?: boolean }>(`${this.base}/learner/nav`)).catch(() => {
       this.navPromise = null;
       return { show_certificates: false };
     });
     return this.navPromise;
+  }
+
+  /** SW52: the people below the signed-in person. */
+  getTeam(query?: TeamQuery): Promise<TeamResponse> {
+    return firstValueFrom(this.http.get<TeamResponse>(`${this.base}/learner/team`, { params: this.toParams(query) }));
   }
 
   getHome(limits?: HomeLimits): Promise<LearnerHomeResponse> {

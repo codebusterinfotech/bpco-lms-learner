@@ -1,0 +1,113 @@
+// src/app/features/team/team.component.ts
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { environment } from '../../../environments/environment';
+import { LearnerApiClient } from '../learn/data/learner-api.client';
+import type { TeamMember, TeamPost, TeamResponse } from '../learn/models/team.models';
+import { SkeletonComponent } from '../learn/shared/components/skeleton.component';
+
+/**
+ * SW52 "My Team" (/team): the people below the signed-in person, by place and designation, with how
+ * many of their courses are done. The API works out who is below; this page only shows it.
+ * The menu has the page only when there is somebody (show_team of /learner/nav).
+ */
+@Component({
+  selector: 'app-team',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [SkeletonComponent],
+  templateUrl: './team.component.html',
+  styleUrl: './team.component.scss',
+})
+export class TeamComponent {
+  private readonly api = inject(LearnerApiClient);
+
+  protected readonly numberLabel = environment.profileNumberLabel ?? 'Employee ID';
+  protected readonly search = signal('');
+  /** null = every designation. */
+  protected readonly designationId = signal<number | null>(null);
+  /** The newest answer: my designations, the filter and the counts. */
+  protected readonly team = signal<TeamResponse | null>(null);
+  protected readonly items = signal<TeamMember[]>([]);
+  protected readonly loading = signal(true);
+  protected readonly loadingMore = signal(false);
+  protected readonly error = signal(false);
+  protected readonly moreFailed = signal(false);
+  protected readonly hasMore = computed(() => this.items().length < (this.team()?.totalItems ?? 0));
+
+  private page = 1;
+  /** Answers of an older search or filter are dropped. */
+  private asked = 0;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
+    void this.reload();
+  }
+
+  protected async reload(): Promise<void> {
+    clearTimeout(this.timer);
+    const mine = ++this.asked;
+    this.loading.set(true);
+    this.loadingMore.set(false);
+    this.error.set(false);
+    this.moreFailed.set(false);
+    try {
+      const res = await this.api.getTeam(this.query(1));
+      if (mine !== this.asked) return;
+      this.page = 1;
+      this.team.set(res);
+      this.items.set(res.items);
+    } catch {
+      if (mine === this.asked) this.error.set(true);
+    } finally {
+      if (mine === this.asked) this.loading.set(false);
+    }
+  }
+
+  protected async loadMore(): Promise<void> {
+    if (this.loadingMore()) return;
+    const mine = this.asked;
+    this.loadingMore.set(true);
+    this.moreFailed.set(false);
+    try {
+      const res = await this.api.getTeam(this.query(this.page + 1));
+      if (mine !== this.asked) return;
+      this.page += 1;
+      this.items.update((now) => [...now, ...res.items.filter((n) => !now.some((o) => o.id === n.id))]);
+    } catch {
+      if (mine === this.asked) this.moreFailed.set(true);
+    } finally {
+      if (mine === this.asked) this.loadingMore.set(false);
+    }
+  }
+
+  protected onSearch(value: string): void {
+    this.search.set(value);
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.reload(), 350);
+  }
+
+  protected pick(id: number | null): void {
+    if (this.designationId() === id) return;
+    this.designationId.set(id);
+    void this.reload();
+  }
+
+  protected reset(): void {
+    this.search.set('');
+    this.designationId.set(null);
+    void this.reload();
+  }
+
+  /** "Rajkot-1 (Zone)", with the place it is in when many share a name. */
+  protected placeText(p: TeamPost): string {
+    return `${p.place.name} (${p.place.kind})`;
+  }
+
+  protected donePercent(m: TeamMember): number {
+    return m.courses.assigned ? Math.round((m.courses.completed / m.courses.assigned) * 100) : 0;
+  }
+
+  private query(page: number) {
+    return { q: this.search().trim() || undefined, designationId: this.designationId() ?? undefined, page };
+  }
+}

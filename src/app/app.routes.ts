@@ -88,6 +88,12 @@ export const routes: Routes = [
           import('./features/learn/completion/completion.component').then((m) => m.CompletionComponent),
       },
       {
+        // SW52: the people below me. In the menu only for a person who has somebody below.
+        path: 'team',
+        title: 'My Team · ElevityHub',
+        loadComponent: () => import('./features/team/team.component').then((m) => m.TeamComponent),
+      },
+      {
         path: 'catalog',
         title: 'Catalog · ElevityHub',
         data: { title: 'Catalog' },
