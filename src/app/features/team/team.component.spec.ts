@@ -26,8 +26,9 @@ describe('SW52 My Team', () => {
   const page = () => fixture.nativeElement as HTMLElement;
   const text = () => page().textContent!.replace(/\s+/g, ' ');
   const settle = async () => { await fixture.whenStable(); fixture.detectChanges(); };
-  const open = async () => {
+  const open = async (address?: string) => {
     TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: LearnerApiClient, useValue: { getTeam, getTeamCourses, getTeamMemberCourses } }] });
+    if (address) await TestBed.inject(Router).navigateByUrl(address);
     fixture = TestBed.createComponent(TeamComponent);
     fixture.detectChanges();
     await settle();
@@ -147,6 +148,18 @@ describe('SW52 My Team', () => {
     await settle();
     expect(TestBed.inject(Router).url).toBe('/?view=courses');
     expect(page().querySelector('[data-testid="team-courses"]')).not.toBeNull();
+  });
+
+  it('TM-F11 SW58: opening or reloading the address of a course, or of the list, shows that page at once', async () => {
+    getTeam.mockImplementation(async () => list());
+    getTeamCourses.mockResolvedValue({ items: [COURSE] });
+    await open('/?view=courses&course=c1');
+    expect(page().querySelector('h2')!.textContent).toBe('Course 1');
+    expect(getTeam).toHaveBeenLastCalledWith({ courseId: 'c1', page: 1 });
+    TestBed.resetTestingModule();
+    await open('/?view=courses');
+    expect(page().querySelector('[data-testid="team-courses"]')).not.toBeNull();
+    expect(page().querySelector('h2')).toBeNull();
   });
 
   it('TM-F09 SW58: "Show courses" opens the courses of one person; a failure can be tried again; "Hide courses" closes them', async () => {
