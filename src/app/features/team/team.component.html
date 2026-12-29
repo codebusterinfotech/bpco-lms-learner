@@ -4,10 +4,12 @@
       <h1>My Team</h1>
       <p class="help">The people below you, by your designation and place, and how far they are with their courses.</p>
     </div>
+    @if (view() === 'people' || courseId()) {
     <div class="search">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
       <input type="search" placeholder="Name, number or place" aria-label="Search my team" [value]="search()" (input)="onSearch($any($event.target).value)" />
     </div>
+    }
   </header>
 
   @if (team(); as t) {
@@ -19,9 +21,28 @@
         }
       </p>
     }
-    @if (t.total) {
+    @if (t.mine.length) {
+      <div class="views" role="group" aria-label="Show">
+        <button type="button" class="view" [class.view--on]="view() === 'people'" [attr.aria-pressed]="view() === 'people'" (click)="go('people')">People</button>
+        <button type="button" class="view" [class.view--on]="view() === 'courses'" [attr.aria-pressed]="view() === 'courses'" (click)="go('courses')">Courses</button>
+      </div>
+    }
+    @if (courseId()) {
+      <div class="one" data-testid="team-course">
+        <button type="button" class="link" (click)="go('courses')">‹ All courses</button>
+        <h2>{{ course()?.title }}</h2>
+        @if (course(); as c) {
+          <div class="filters filters--state" role="group" aria-label="Progress">
+            @for (s of states(); track s.key) {
+              <button type="button" class="filter" [class.filter--on]="state() === s.key" [attr.aria-pressed]="state() === s.key" (click)="pickState(s.key)">{{ s.label }} {{ s.count }}</button>
+            }
+          </div>
+        }
+      </div>
+    }
+    @if (t.total && (view() === 'people' || courseId())) {
       <div class="filters" role="group" aria-label="Designation">
-        <button type="button" class="filter" [class.filter--on]="designationId() === null" [attr.aria-pressed]="designationId() === null" (click)="pick(null)">All {{ t.total }}</button>
+        <button type="button" class="filter" [class.filter--on]="designationId() === null" [attr.aria-pressed]="designationId() === null" (click)="pick(null)">{{ courseId() ? 'All designations' : 'All ' + t.total }}</button>
         @for (d of t.designations; track d.id) {
           <button type="button" class="filter" [class.filter--on]="designationId() === d.id" [attr.aria-pressed]="designationId() === d.id" (click)="pick(d.id)">{{ d.name }} {{ d.count }}</button>
         }
@@ -29,7 +50,36 @@
     }
   }
 
-  @if (loading()) {
+  @if (view() === 'courses' && !courseId()) {
+    @if (coursesFailed()) {
+      <div class="state" role="alert"><p>We couldn't load the courses.</p><button type="button" class="btn" (click)="loadCourses()">Try again</button></div>
+    } @else if (!courses()) {
+      <div class="list" aria-busy="true">
+        @for (s of [0, 1, 2]; track s) { <app-skeleton height="84px" radius="14px" /> }
+      </div>
+    } @else {
+      <ul class="list" data-testid="team-courses">
+        @for (c of courses(); track c.id) {
+          <li>
+            <button type="button" class="course" (click)="go('courses', c.id)">
+              <span class="course__top"><span class="member__name">{{ c.title }}</span><span class="course__pct">{{ c.averagePercent }}%</span></span>
+              <span class="bar" aria-hidden="true"><span [style.width.%]="c.averagePercent"></span></span>
+              <span class="course__counts">
+                <span>{{ c.people }} {{ c.people === 1 ? 'person' : 'people' }}</span>
+                <span>{{ c.completed }} completed</span>
+                <span>{{ c.inProgress }} in progress</span>
+                <span>{{ c.notStarted }} not opened</span>
+                @if (c.ended) { <span>{{ c.ended }} ended</span> }
+                @if (c.late) { <span class="late">{{ c.late }} overdue</span> }
+              </span>
+            </button>
+          </li>
+        } @empty {
+          <li class="state">The people below you have no courses yet.</li>
+        }
+      </ul>
+    }
+  } @else if (loading()) {
     <div class="list" aria-busy="true">
       @for (s of [0, 1, 2, 3, 4]; track s) { <app-skeleton height="84px" radius="14px" /> }
     </div>
@@ -57,14 +107,32 @@
             </ul>
           </div>
           <div class="member__courses">
-            @if (m.courses.assigned) {
+            @if (m.course; as p) {
+              <ng-container [ngTemplateOutlet]="progress" [ngTemplateOutletContext]="{ $implicit: p }" />
+            } @else if (m.courses.assigned) {
               <div class="done">{{ m.courses.completed }} of {{ m.courses.assigned }} {{ m.courses.assigned === 1 ? 'course' : 'courses' }} completed</div>
               <div class="bar" aria-hidden="true"><span [style.width.%]="donePercent(m)"></span></div>
               @if (m.courses.overdue) { <span class="late">{{ m.courses.overdue }} overdue</span> }
+              <button type="button" class="link" [attr.aria-expanded]="!!opened()[m.id]" [attr.aria-label]="(opened()[m.id] ? 'Hide the courses of ' : 'Show the courses of ') + m.name" (click)="toggle(m)">{{ opened()[m.id] ? 'Hide courses' : 'Show courses' }}</button>
             } @else {
               <div class="none">No courses yet</div>
             }
           </div>
+          @if (opened()[m.id]; as rows) {
+            <div class="member__list" data-testid="team-member-courses">
+              @if (rows === 'loading') {
+                <app-skeleton height="40px" radius="8px" />
+              } @else if (rows === 'failed') {
+                <p role="alert">Could not load the courses. <button type="button" class="link" (click)="toggle(m)">Try again</button></p>
+              } @else {
+                <ul>
+                  @for (c of rows; track c.id) {
+                    <li><span class="member__course">{{ c.title }}</span><div class="member__progress"><ng-container [ngTemplateOutlet]="progress" [ngTemplateOutletContext]="{ $implicit: c }" /></div></li>
+                  }
+                </ul>
+              }
+            </div>
+          }
         </li>
       }
     </ul>
@@ -75,3 +143,16 @@
     }
   }
 </div>
+
+<ng-template #progress let-p>
+  <div class="done">
+    @switch (p.state) {
+      @case ('completed') { <strong>Completed</strong>@if (p.completedAt) { <span class="when"> on {{ p.completedAt | date: 'd MMM y' }}</span> } }
+      @case ('in_progress') { <strong>{{ p.percent }}% done</strong>@if (p.lastSeenAt) { <span class="when">, last opened {{ p.lastSeenAt | date: 'd MMM y' }}</span> } }
+      @case ('not_started') { <span class="none">Not opened yet</span> }
+      @default { <span class="none">{{ p.percent }}% done, access ended</span> }
+    }
+  </div>
+  <div class="bar" aria-hidden="true"><span [style.width.%]="p.percent"></span></div>
+  @if (p.late) { <span class="late">Overdue</span> }
+</ng-template>

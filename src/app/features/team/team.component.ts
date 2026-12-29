@@ -1,24 +1,54 @@
 // src/app/features/team/team.component.ts
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { LearnerApiClient } from '../learn/data/learner-api.client';
-import type { TeamMember, TeamPost, TeamResponse } from '../learn/models/team.models';
+import type { TeamCourse, TeamMember, TeamMemberCourse, TeamPost, TeamResponse, TeamState } from '../learn/models/team.models';
 import { SkeletonComponent } from '../learn/shared/components/skeleton.component';
 
 /**
  * SW52 "My Team" (/team): the people below the signed-in person, by place and designation, with how
  * many of their courses are done. The API works out who is below; this page only shows it.
+ * SW58: the "Courses" view shows which courses they have; one course opens the people who have it, each
+ * with the progress. The address keeps the view (?view=courses&course=<id>), so Back works on a phone.
  * The menu has the page only when there is somebody (show_team of /learner/nav).
  */
 @Component({
   selector: 'app-team',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SkeletonComponent],
+  imports: [DatePipe, NgTemplateOutlet, SkeletonComponent],
   templateUrl: './team.component.html',
   styleUrl: './team.component.scss',
 })
 export class TeamComponent {
   private readonly api = inject(LearnerApiClient);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+
+  protected readonly view = signal<'people' | 'courses'>('people');
+  /** The course whose people are shown; null = not one course. */
+  protected readonly courseId = signal<string | null>(null);
+  protected readonly state = signal<TeamState | null>(null);
+  /** null = not loaded yet. */
+  protected readonly courses = signal<TeamCourse[] | null>(null);
+  protected readonly coursesFailed = signal(false);
+  protected readonly course = computed(() => this.courses()?.find((c) => c.id === this.courseId()) ?? null);
+  protected readonly states = computed<{ key: TeamState | null; label: string; count: number }[]>(() => {
+    const c = this.course();
+    if (!c) return [];
+    const all: { key: TeamState | null; label: string; count: number }[] = [
+      { key: null, label: 'All', count: c.people },
+      { key: 'completed', label: 'Completed', count: c.completed },
+      { key: 'in_progress', label: 'In progress', count: c.inProgress },
+      { key: 'not_started', label: 'Not opened', count: c.notStarted },
+      { key: 'late', label: 'Overdue', count: c.late },
+    ];
+    return all.filter((s) => s.key === null || s.count);
+  });
+  /** The opened people of the "People" view, with their courses. */
+  protected readonly opened = signal<Record<string, TeamMemberCourse[] | 'loading' | 'failed'>>({});
 
   protected readonly numberLabel = environment.profileNumberLabel ?? 'Employee ID';
   protected readonly search = signal('');
@@ -40,7 +70,46 @@ export class TeamComponent {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
-    void this.reload();
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((q) => {
+      const course = q.get('course');
+      this.view.set(course || q.get('view') === 'courses' ? 'courses' : 'people');
+      this.courseId.set(course);
+      this.search.set('');
+      this.designationId.set(null);
+      this.state.set(null);
+      this.items.set([]);
+      if (this.view() === 'courses') void this.loadCourses();
+      void this.reload();
+    });
+  }
+
+  protected go(view: 'people' | 'courses', course: string | null = null): void {
+    void this.router.navigate([], { relativeTo: this.route, queryParams: view === 'people' ? {} : { view, ...(course ? { course } : {}) } });
+  }
+
+  protected async loadCourses(): Promise<void> {
+    this.coursesFailed.set(false);
+    try {
+      this.courses.set((await this.api.getTeamCourses()).items);
+    } catch {
+      this.coursesFailed.set(true);
+    }
+  }
+
+  protected async toggle(m: TeamMember): Promise<void> {
+    const set = (v: TeamMemberCourse[] | 'loading' | 'failed') => this.opened.update((o) => ({ ...o, [m.id]: v }));
+    const now = this.opened()[m.id];
+    if (now && now !== 'failed') {
+      this.opened.update((o) => Object.fromEntries(Object.entries(o).filter(([id]) => id !== m.id)));
+      return;
+    }
+    set('loading');
+    try {
+      const { items } = await this.api.getTeamMemberCourses(m.id);
+      if (this.opened()[m.id]) set(items);
+    } catch {
+      if (this.opened()[m.id]) set('failed');
+    }
   }
 
   protected async reload(): Promise<void> {
@@ -50,6 +119,7 @@ export class TeamComponent {
     this.loadingMore.set(false);
     this.error.set(false);
     this.moreFailed.set(false);
+    this.opened.set({});
     try {
       const res = await this.api.getTeam(this.query(1));
       if (mine !== this.asked) return;
@@ -92,9 +162,16 @@ export class TeamComponent {
     void this.reload();
   }
 
+  protected pickState(s: TeamState | null): void {
+    if (this.state() === s) return;
+    this.state.set(s);
+    void this.reload();
+  }
+
   protected reset(): void {
     this.search.set('');
     this.designationId.set(null);
+    this.state.set(null);
     void this.reload();
   }
 
@@ -108,6 +185,9 @@ export class TeamComponent {
   }
 
   private query(page: number) {
-    return { q: this.search().trim() || undefined, designationId: this.designationId() ?? undefined, page };
+    return {
+      q: this.search().trim() || undefined, designationId: this.designationId() ?? undefined,
+      courseId: this.courseId() ?? undefined, state: this.state() ?? undefined, page,
+    };
   }
 }

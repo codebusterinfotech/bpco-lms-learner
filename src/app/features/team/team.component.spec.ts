@@ -1,8 +1,9 @@
 // SW52: "My Team", the people below the signed-in person. The API is mocked.
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { LearnerApiClient } from '../learn/data/learner-api.client';
-import type { TeamMember, TeamResponse } from '../learn/models/team.models';
+import type { TeamMember, TeamProgress, TeamResponse } from '../learn/models/team.models';
 import { TeamComponent } from './team.component';
 
 const post = (id: number, name: string, placeId: number, place: string, kind: string) => ({
@@ -19,19 +20,21 @@ const answer = (items: TeamMember[], more: Partial<TeamResponse> = {}): TeamResp
 
 describe('SW52 My Team', () => {
   const getTeam = vi.fn();
+  const getTeamCourses = vi.fn();
+  const getTeamMemberCourses = vi.fn();
   let fixture: ComponentFixture<TeamComponent>;
   const page = () => fixture.nativeElement as HTMLElement;
   const text = () => page().textContent!.replace(/\s+/g, ' ');
   const settle = async () => { await fixture.whenStable(); fixture.detectChanges(); };
   const open = async () => {
-    TestBed.configureTestingModule({ providers: [{ provide: LearnerApiClient, useValue: { getTeam } }] });
+    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: LearnerApiClient, useValue: { getTeam, getTeamCourses, getTeamMemberCourses } }] });
     fixture = TestBed.createComponent(TeamComponent);
     fixture.detectChanges();
     await settle();
   };
   const button = (name: string) => Array.from(page().querySelectorAll('button')).find((b) => b.textContent?.replace(/\s+/g, ' ').trim() === name)!;
 
-  beforeEach(() => getTeam.mockReset());
+  beforeEach(() => [getTeam, getTeamCourses, getTeamMemberCourses].forEach((f) => f.mockReset()));
   afterEach(() => { environment.profileNumberLabel = null; vi.useRealTimers(); });
 
   it('TM-F01 SW52: shows my designation, and each person with number, designation, place and courses', async () => {
@@ -100,5 +103,78 @@ describe('SW52 My Team', () => {
     button('Show everyone').click();
     await settle();
     expect(text()).toContain('There is nobody below you yet.');
+  });
+
+  // --- SW58: which course, how far, and who has opened it ---
+  const progress = (over: object) => ({ state: 'in_progress', late: false, percent: 40, startedAt: '2026-12-20T06:00:00Z', lastSeenAt: '2026-12-21T06:00:00Z', completedAt: null, dueDate: null, ...over }) as TeamProgress;
+  const COURSE = { id: 'c1', title: 'Course 1', people: 3, completed: 1, inProgress: 1, notStarted: 1, ended: 0, late: 1, averagePercent: 46 };
+  const list = () => answer([
+    { ...member(1), course: progress({}) },
+    { ...member(2), course: progress({ state: 'completed', percent: 100, completedAt: '2026-12-22T06:00:00Z' }) },
+    { ...member(3), course: progress({ state: 'not_started', percent: 0, late: true, startedAt: null, lastSeenAt: null }) },
+  ]);
+
+  it('TM-F07 SW58: "Courses" shows each course with its people, and how many finished, are busy or never opened it', async () => {
+    getTeam.mockResolvedValue(answer([member(1)]));
+    getTeamCourses.mockResolvedValue({ items: [COURSE] });
+    await open();
+    expect(getTeamCourses).not.toHaveBeenCalled();
+    button('Courses').click();
+    await settle();
+    expect(button('Courses').getAttribute('aria-pressed')).toBe('true');
+    const card = page().querySelector('[data-testid="team-courses"]')!.textContent!.replace(/\s+/g, ' ');
+    for (const t of ['Course 1', '46%', '3 people', '1 completed', '1 in progress', '1 not opened', '1 overdue']) expect(card).toContain(t);
+    expect(page().querySelector('[data-testid="team-list"]')).toBeNull();
+  });
+
+  it('TM-F08 SW58: a course shows who has it, each with the progress; a state filters; "All courses" goes back', async () => {
+    getTeam.mockImplementation(async () => list());
+    getTeamCourses.mockResolvedValue({ items: [COURSE] });
+    await open();
+    await TestBed.inject(Router).navigate([], { queryParams: { view: 'courses', course: 'c1' } });
+    await settle();
+    expect(getTeam).toHaveBeenLastCalledWith({ courseId: 'c1', page: 1 });
+    expect(page().querySelector('h2')!.textContent).toBe('Course 1');
+    const rows = Array.from(page().querySelectorAll('[data-testid="team-member"]')).map((r) => r.textContent!.replace(/\s+/g, ' '));
+    expect(rows[0]).toContain('40% done, last opened 21 Dec 2026');
+    expect(rows[1]).toContain('Completed on 22 Dec 2026');
+    expect(rows[2]).toContain('Not opened yet');
+    expect(rows[2]).toContain('Overdue');
+    button('Not opened 1').click();
+    await settle();
+    expect(getTeam).toHaveBeenLastCalledWith({ courseId: 'c1', state: 'not_started', page: 1 });
+    button('‹ All courses').click();
+    await settle();
+    expect(TestBed.inject(Router).url).toBe('/?view=courses');
+    expect(page().querySelector('[data-testid="team-courses"]')).not.toBeNull();
+  });
+
+  it('TM-F09 SW58: "Show courses" opens the courses of one person; a failure can be tried again; "Hide courses" closes them', async () => {
+    getTeam.mockResolvedValue(answer([member(1), member(2, { assigned: 0, completed: 0, overdue: 0 })]));
+    getTeamMemberCourses.mockRejectedValueOnce(new Error('x')).mockResolvedValueOnce({ items: [{ id: 'c1', title: 'Course 1', ...progress({}) }] });
+    await open();
+    expect(page().querySelectorAll('[aria-expanded]').length).toBe(1);
+    button('Show courses').click();
+    await settle();
+    expect(text()).toContain('Could not load the courses.');
+    button('Try again').click();
+    await settle();
+    expect(getTeamMemberCourses).toHaveBeenLastCalledWith('u1');
+    expect(page().querySelector('[data-testid="team-member-courses"]')!.textContent!.replace(/\s+/g, ' ')).toContain('Course 140% done');
+    button('Hide courses').click();
+    await settle();
+    expect(page().querySelector('[data-testid="team-member-courses"]')).toBeNull();
+  });
+
+  it('TM-F10 SW58: no courses, and a failed load of the courses, each say so', async () => {
+    getTeam.mockResolvedValue(answer([member(1)]));
+    getTeamCourses.mockRejectedValueOnce(new Error('x')).mockResolvedValueOnce({ items: [] });
+    await open();
+    button('Courses').click();
+    await settle();
+    expect(text()).toContain("couldn't load the courses");
+    button('Try again').click();
+    await settle();
+    expect(text()).toContain('The people below you have no courses yet.');
   });
 });

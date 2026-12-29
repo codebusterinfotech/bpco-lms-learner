@@ -3,6 +3,30 @@ export interface TeamPost {
   designation: { id: number; name: string; dgName: string };
   place: { id: number; type: string; kind: string; name: string; nameG: string | null; path: string[] };
 }
+/** SW58: how far a person is with one course. */
+export interface TeamProgress {
+  state: 'completed' | 'in_progress' | 'not_started' | 'ended';
+  late: boolean;
+  percent: number;
+  startedAt: string | null;
+  lastSeenAt: string | null;
+  completedAt: string | null;
+  dueDate: string | null;
+}
+/** SW58: a course that people below me have. */
+export interface TeamCourse {
+  id: string;
+  title: string;
+  people: number;
+  completed: number;
+  inProgress: number;
+  notStarted: number;
+  ended: number;
+  late: number;
+  averagePercent: number;
+}
+export type TeamMemberCourse = TeamProgress & { id: string; title: string };
+export type TeamState = 'completed' | 'in_progress' | 'not_started' | 'late';
 export interface TeamMember {
   id: string;
   name: string;
@@ -10,6 +34,8 @@ export interface TeamMember {
   /** The designations inside my part, the highest first. */
   posts: TeamPost[];
   courses: { assigned: number; completed: number; overdue: number };
+  /** SW58: only when the list is asked for one course. */
+  course?: TeamProgress;
 }
 export interface TeamResponse {
   mine: TeamPost[];
@@ -22,4 +48,4 @@ export interface TeamResponse {
   /** Everybody below me. */
   total: number;
 }
-export interface TeamQuery { q?: string; designationId?: number; page?: number }
+export interface TeamQuery { q?: string; designationId?: number; courseId?: string; state?: TeamState; page?: number }

@@ -23,9 +23,26 @@ h1 { font-size: var(--text-xl); font-weight: var(--weight-extrabold); color: var
 }
 .filter--on { color: var(--color-text-inverse); background: var(--color-tenant-brand); border-color: var(--color-tenant-brand); }
 
+/* SW58: People or Courses, one course, and the courses of a person */
+.views { display: inline-flex; margin-bottom: var(--space-4); padding: 3px; background: var(--color-surface-alt); border: 1px solid var(--color-border); border-radius: var(--radius-full); }
+.view { padding: 7px 20px; font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--color-text-muted); cursor: pointer; background: transparent; border: none; border-radius: var(--radius-full); }
+.view--on { color: var(--color-text); background: var(--color-surface); box-shadow: var(--shadow-sm); }
+.link { padding: 4px 0; font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--color-tenant-brand); cursor: pointer; background: none; border: none; &:hover { text-decoration: underline; } }
+.one h2 { margin: var(--space-1) 0 var(--space-3); font-size: var(--text-lg); font-weight: var(--weight-bold); color: var(--color-text); overflow-wrap: anywhere; }
+.filters--state { margin-bottom: var(--space-3); }
+.course { display: block; width: 100%; padding: var(--space-4) var(--space-5); font: inherit; text-align: left; cursor: pointer; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); &:hover { border-color: var(--color-border-strong); } .bar { display: block; } }
+.course__top { display: flex; justify-content: space-between; gap: var(--space-3); }
+.course__pct { font-weight: var(--weight-bold); color: var(--color-text); }
+.course__counts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); margin-top: var(--space-2); font-size: var(--text-sm); color: var(--color-text-muted); .late { margin-top: 0; } }
+.when { color: var(--color-text-muted); }
+.member { flex-wrap: wrap; }
+.member__list { flex: 1 0 100%; padding-top: var(--space-3); border-top: 1px solid var(--color-border); ul { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; } li { display: flex; justify-content: space-between; gap: var(--space-4); } }
+.member__course { min-width: 0; font-size: var(--text-sm); color: var(--color-text); overflow-wrap: anywhere; }
+.member__progress { flex: 0 0 240px; }
+
 .list { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
 .member { display: flex; justify-content: space-between; gap: var(--space-5); padding: var(--space-4) var(--space-5); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
-.member__who { min-width: 0; }
+.member__who { flex: 1 1 0; min-width: 0; }
 .member__name { font-size: var(--text-base); font-weight: var(--weight-bold); color: var(--color-text); overflow-wrap: anywhere; }
 .member__no { font-size: var(--text-xs); color: var(--color-text-muted); }
 .posts { margin: var(--space-2) 0 0; padding: 0; list-style: none; display: grid; gap: 2px; }
@@ -39,7 +56,7 @@ h1 { font-size: var(--text-xl); font-weight: var(--weight-extrabold); color: var
 .count { margin-top: var(--space-4); text-align: center; font-size: var(--text-sm); color: var(--color-text-muted); }
 .btn { display: inline-block; margin-top: var(--space-3); padding: 9px 20px; font-weight: var(--weight-semibold); color: var(--color-text); cursor: pointer; background: var(--color-surface); border: 1px solid var(--color-border-strong); border-radius: var(--radius-full); }
 .btn--more { display: block; margin-inline: auto; }
-.filter, .btn { &:focus-visible { outline: 2px solid var(--color-tenant-brand); outline-offset: 2px; } }
+.filter, .btn, .view, .link, .course { &:focus-visible { outline: 2px solid var(--color-tenant-brand); outline-offset: 2px; } }
 
 @media (max-width: 640px) {
   .tm { padding: var(--space-4) var(--space-4) var(--space-10); }
@@ -47,5 +64,9 @@ h1 { font-size: var(--text-xl); font-weight: var(--weight-extrabold); color: var
   // One row that slides: ten designations would fill a phone screen.
   .filters { flex-wrap: nowrap; margin-inline: calc(-1 * var(--space-4)); padding: 3px var(--space-4); overflow-x: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
   .member { flex-direction: column; gap: var(--space-3); padding: var(--space-4); }
+  .member__who { flex: none; }
   .member__courses { flex: none; text-align: left; }
+  .member__list { flex: none; li { flex-direction: column; gap: var(--space-1); } }
+  .member__progress { flex: none; }
+  .views { display: flex; } .view { flex: 1; }
 }
