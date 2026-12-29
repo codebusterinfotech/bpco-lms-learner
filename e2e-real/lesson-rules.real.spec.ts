@@ -139,9 +139,23 @@ test.describe('Lesson completion rules (SEC40)', () => {
       ok(await admin.post(`/api/v1/admin/lessons/${id}/video`, { multipart: { file: { name: 'clip.mp4', mimeType: 'video/mp4', buffer: mp4 } } })),
     );
 
+  /**
+   * SW47: without Bunny an uploaded file plays in the browser's own player (VF-01 to VF-04). These two
+   * tests are about a player page in a frame, as with Bunny: the lesson gets the address of a silent one.
+   */
+  const withPlayerPage = async (page: Page) => {
+    await page.route('**/e2e-player*', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<p>player</p>' }));
+    await page.route('**/api/v1/learner/**', async (route) => {
+      const res = await route.fetch();
+      const body = await res.text();
+      await route.fulfill({ response: res, body: body.replace(/"playback_url":"[^"]*"/g, '"playback_url":"/e2e-player"') });
+    });
+  };
+
   // OP199 + OP204 (DEC-218 Q8, user 2026-12-04: 10 s): page time is not watching.
   const CANT = "This video can't play right now. Check your connection and press Try again.";
   test('a player that sends nothing: after 10 s a message with Try again, "Watched 0%", Mark complete stays off, nothing counts', async ({ page }) => {
+    await withPlayerPage(page);
     const l = await openLesson(page, await videoLesson());
     await markButton(page).waitFor();
     await expect(page.getByText(CANT)).toBeVisible({ timeout: 15_000 });
@@ -161,6 +175,7 @@ test.describe('Lesson completion rules (SEC40)', () => {
   });
 
   test('a working player not played yet: Mark complete stays locked, as before', async ({ page }) => {
+    await withPlayerPage(page);
     await openLesson(page, await videoLesson());
     await markButton(page).waitFor();
     // From inside the player frame, as the real player does (SEC75: other windows are ignored).
