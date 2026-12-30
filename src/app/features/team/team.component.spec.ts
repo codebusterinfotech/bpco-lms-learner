@@ -150,6 +150,19 @@ describe('SW52 My Team', () => {
     expect(page().querySelector('[data-testid="team-courses"]')).not.toBeNull();
   });
 
+  it('TM-F12 SW63: a course for a lower designation that nobody in my part has says so, on the card and inside', async () => {
+    getTeam.mockResolvedValue(answer([], { total: 0, designations: [] }));
+    getTeamCourses.mockResolvedValue({ items: [{ ...COURSE, title: 'For Ayojak', people: 0, completed: 0, inProgress: 0, notStarted: 0, late: 0, averagePercent: 0, tickedFor: ['Ayojak'] }] });
+    await open('/?view=courses');
+    const card = page().querySelector('[data-testid="team-courses"]')!.textContent!.replace(/\s+/g, ' ');
+    expect(card).toContain('For Ayojak. Nobody in your part has it yet.');
+    expect(card).not.toContain('0 people');
+    page().querySelector<HTMLButtonElement>('.course')!.click();
+    await settle();
+    expect(page().querySelector('h2')!.textContent).toBe('For Ayojak');
+    expect(text()).toContain('Nobody in your part has this course yet.');
+  });
+
   it('TM-F11 SW58: opening or reloading the address of a course, or of the list, shows that page at once', async () => {
     getTeam.mockImplementation(async () => list());
     getTeamCourses.mockResolvedValue({ items: [COURSE] });

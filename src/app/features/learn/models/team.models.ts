@@ -24,6 +24,8 @@ export interface TeamCourse {
   ended: number;
   late: number;
   averagePercent: number;
+  /** SW63: the ticked designations of the course that are lower than mine. */
+  tickedFor?: string[];
 }
 export type TeamMemberCourse = TeamProgress & { id: string; title: string };
 export type TeamState = 'completed' | 'in_progress' | 'not_started' | 'late';

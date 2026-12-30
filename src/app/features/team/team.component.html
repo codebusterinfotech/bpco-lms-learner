@@ -65,12 +65,17 @@
               <span class="course__top"><span class="member__name">{{ c.title }}</span><span class="course__pct">{{ c.averagePercent }}%</span></span>
               <span class="bar" aria-hidden="true"><span [style.width.%]="c.averagePercent"></span></span>
               <span class="course__counts">
+                @if (c.people) {
                 <span>{{ c.people }} {{ c.people === 1 ? 'person' : 'people' }}</span>
                 <span>{{ c.completed }} completed</span>
                 <span>{{ c.inProgress }} in progress</span>
                 <span>{{ c.notStarted }} not opened</span>
                 @if (c.ended) { <span>{{ c.ended }} ended</span> }
                 @if (c.late) { <span class="late">{{ c.late }} overdue</span> }
+                } @else {
+                <!-- SW63: ticked for a designation below mine, but nobody in my part has it. -->
+                <span>For {{ c.tickedFor?.join(', ') }}. Nobody in your part has it yet.</span>
+                }
               </span>
             </button>
           </li>
@@ -89,6 +94,8 @@
     <div class="state">
       @if (team()?.total) {
         <p>Nobody matches your search.</p><button type="button" class="btn" (click)="reset()">Show everyone</button>
+      } @else if (courseId()) {
+        <p>Nobody in your part has this course yet.</p>
       } @else {
         <p>There is nobody below you yet.</p>
       }
