@@ -158,6 +158,7 @@ export class MyCoursesComponent {
     const f = this.filter();
     return {
       status: f === 'active' ? ['active'] : f === 'completed' ? ['completed'] : undefined,
+      started: f === 'active' ? true : undefined, // SW69: not the ones labelled "Not started"
       is_overdue: f === 'overdue' ? true : undefined,
       search: this.search().trim() || undefined,
       page,

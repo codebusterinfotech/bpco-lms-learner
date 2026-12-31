@@ -76,4 +76,24 @@ describe('MyCoursesComponent', () => {
     expect(meta[1]).toContain('1 of 3 lessons');
     expect(meta[2]).toContain('1 of 3 required lessons');
   });
+
+  it('SW69-4 "In progress" asks only for started courses; the other filters do not', async () => {
+    const getMyCourses = vi.fn<(q?: unknown) => Promise<unknown>>(async () => ({ data: [], pagination: { page: 1, total_pages: 1, total: 0 } }));
+    await TestBed.configureTestingModule({
+      imports: [MyCoursesComponent],
+      providers: [provideRouter([]), { provide: LearnerApiClient, useValue: { getMyCourses } }],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(MyCoursesComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const press = async (label: string) => {
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find((b) => b.textContent?.trim() === label)!.click();
+      await fixture.whenStable();
+      return getMyCourses.mock.calls.at(-1)![0];
+    };
+    expect(await press('In progress')).toMatchObject({ status: ['active'], started: true });
+    expect(((await press('Overdue')) as { started?: boolean }).started).toBeUndefined();
+    expect(((await press('All')) as { started?: boolean }).started).toBeUndefined();
+  });
 });

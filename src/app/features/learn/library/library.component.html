@@ -71,7 +71,7 @@
       } @else if (allDone()) {
         <div class="all-done" data-testid="all-done">
           <span class="all-done__ico" aria-hidden="true">🏆</span>
-          <span>You have finished all {{ completedCount() }} of your courses and spent {{ timeSpentLabel() }} learning.</span>
+          <span>{{ hv.finishedText(completedCount()) }} and spent {{ timeSpentLabel() }} learning.</span>
           <!-- "Browse courses" went to a Coming soon page; certificates instead, only when of use (user 2026-11-14). -->
           @if (showCertificates()) { <a class="all-done__btn" routerLink="/profile/certificates">View certificates</a> }
         </div>

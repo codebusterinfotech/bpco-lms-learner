@@ -1379,6 +1379,7 @@ export function buildMyCourses(params: URLSearchParams): LearnerResult {
     if (statusFilter.length > 0) return statusFilter.includes(e.status);
     return e.status !== 'cancelled'; // default: all except cancelled
   });
+  if (params.get('started') === 'true') rows = rows.filter((e) => progressPercent(e) > 0 || !!e.started_at); // SW69
   if (isOverdueParam === 'true') rows = rows.filter((e) => isOverdue(e));
   if (isOverdueParam === 'false') rows = rows.filter((e) => !isOverdue(e));
   if (search) rows = rows.filter((e) => e.course.title.toLowerCase().includes(search));

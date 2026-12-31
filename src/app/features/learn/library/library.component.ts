@@ -136,7 +136,7 @@ export class LibraryComponent {
   // ---- LF49 review (user 2026-11-14): My progress ring, activity chart, course bars, quiz results ----
   /** Same answer as the sidebar (one shared call): Certificates is of use to this learner. */
   protected readonly showCertificates = signal(false);
-  protected readonly overallPct = computed(() => hv.overallPercent(this.home()?.progress));
+  protected readonly overallPct = computed(() => hv.overallPercent(this.home()?.progress, this.home()?.progress?.active_courses === 0 && hv.allFinished(this.myCourses())));
   protected readonly lessonsLine = computed(() => {
     const p = this.home()?.progress;
     return p && p.lessons_total > 0 ? `${p.lessons_done} of ${p.lessons_total} lessons done` : 'No lessons to do right now';

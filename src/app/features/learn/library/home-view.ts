@@ -141,9 +141,19 @@ export function shortWeek(weekStart: string): string {
   return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
 }
 
-/** Share of required lessons done over active courses, 0 to 100. */
-export function overallPercent(p: { lessons_done: number; lessons_total: number } | undefined): number {
-  if (!p || p.lessons_total <= 0) return 0;
+/** SW69: there are courses and every one is completed. */
+export function allFinished(courses: { status: string }[]): boolean {
+  return courses.length > 0 && courses.every((c) => c.status === 'completed');
+}
+
+/** SW69: the start of the "all done" line; one course is not "all 1 of your courses". */
+export function finishedText(completed: number): string {
+  return completed === 1 ? 'You have finished your course' : `You have finished all ${completed} of your courses`;
+}
+
+/** Share of required lessons done over active courses, 0 to 100. SW69: with none left to do, 100 when every course is finished. */
+export function overallPercent(p: { lessons_done: number; lessons_total: number } | undefined, finished = false): number {
+  if (!p || p.lessons_total <= 0) return finished ? 100 : 0;
   return Math.min(100, Math.round((p.lessons_done / p.lessons_total) * 100));
 }
 
@@ -158,10 +168,15 @@ export function dueRowButton(d: { progress_percent: number; started_at?: string 
   return d.progress_percent > 0 || d.started_at ? 'Resume' : 'Start';
 }
 
+/** SW69: a course is started once it was opened or has progress. The label below and the "In progress" filter (the API's started=true) use this rule. */
+export function isStarted(c: { progress_percent: number; started_at?: string | null }): boolean {
+  return c.progress_percent > 0 || !!c.started_at;
+}
+
 /** My Courses status of an active course. OP231: opened at 0% is "Started". */
 export function activeStatusLabel(c: { progress_percent: number; started_at?: string | null }): string {
-  if (c.progress_percent > 0) return 'In progress';
-  return c.started_at ? 'Started' : 'Not started';
+  if (!isStarted(c)) return 'Not started';
+  return c.progress_percent > 0 ? 'In progress' : 'Started';
 }
 
 /** OP248 (user 2026-12-10, a): the phone Home line with every completion (the desktop tile's count). */

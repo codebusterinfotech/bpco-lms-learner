@@ -200,6 +200,8 @@ export type MyCoursesSortBy =
 
 export interface MyCoursesQuery {
   status?: EnrolmentStatus[];
+  /** SW69: only courses that were opened or have progress. */
+  started?: boolean;
   is_overdue?: boolean;
   search?: string;
   sort_by?: MyCoursesSortBy;

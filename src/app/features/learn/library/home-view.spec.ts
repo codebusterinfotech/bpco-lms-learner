@@ -87,6 +87,31 @@ describe('Home charts helpers (LF49 review)', () => {
   });
 });
 
+describe('SW69: My progress and the started rule', () => {
+  it('SW69-1 the ring is 100% when every course is finished, 0% with no courses, and as before with lessons to do', () => {
+    const none = { lessons_done: 0, lessons_total: 0, active_courses: 0 };
+    expect(hv.overallPercent(none, true)).toBe(100);
+    expect(hv.overallPercent(none, false)).toBe(0);
+    expect(hv.overallPercent({ lessons_done: 3, lessons_total: 10 }, true)).toBe(30);
+    expect(hv.allFinished([])).toBe(false);
+    expect(hv.allFinished([{ status: 'completed' }, { status: 'completed' }])).toBe(true);
+    expect(hv.allFinished([{ status: 'completed' }, { status: 'active' }])).toBe(false);
+    expect(hv.allFinished([{ status: 'completed' }, { status: 'expired' }])).toBe(false);
+  });
+
+  it('SW69-2 "all of your courses" is not said of one course', () => {
+    expect(hv.finishedText(1)).toBe('You have finished your course');
+    expect(hv.finishedText(3)).toBe('You have finished all 3 of your courses');
+  });
+
+  it('SW69-3 the label and the In progress filter share one rule', () => {
+    expect(hv.isStarted({ progress_percent: 0, started_at: null })).toBe(false);
+    expect(hv.activeStatusLabel({ progress_percent: 0, started_at: null })).toBe('Not started');
+    expect(hv.isStarted({ progress_percent: 0, started_at: '2026-12-30T00:00:00Z' })).toBe(true);
+    expect(hv.isStarted({ progress_percent: 20 })).toBe(true);
+  });
+});
+
 describe('Completed tile (OP210)', () => {
   it('uses the API total, which still counts an earlier completion hidden after a re-enrol', () => {
     expect(hv.completedTileCount(home({ completed_total: 3 }), 2)).toBe(3);
