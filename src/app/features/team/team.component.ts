@@ -9,7 +9,7 @@ import type { TeamCourse, TeamMember, TeamMemberCourse, TeamPost, TeamResponse, 
 import { SkeletonComponent } from '../learn/shared/components/skeleton.component';
 
 /**
- * SW52 "My Team" (/team): the people below the signed-in person, by place and designation, with how
+ * SW52 "My Team", called "Karyakar" since SW70 (/team): the people below the signed-in person, by place and designation, with how
  * many of their courses are done. The API works out who is below; this page only shows it.
  * SW58: the "Courses" view shows which courses they have; one course opens the people who have it, each
  * with the progress. The address keeps the view (?view=courses&course=<id>), so Back works on a phone.
@@ -178,6 +178,17 @@ export class TeamComponent {
   /** "Rajkot-1 (Zone)", with the place it is in when many share a name. */
   protected placeText(p: TeamPost): string {
     return `${p.place.name} (${p.place.kind})`;
+  }
+
+  /** SW70: the first letters of the first and the last word of the name, for the round badge. */
+  protected initials(name: string): string {
+    const words = name.trim().split(/\s+/).filter(Boolean);
+    return [words[0], words.length > 1 ? words[words.length - 1] : ''].map((w) => Array.from(w ?? '')[0] ?? '').join('').toUpperCase() || '?';
+  }
+
+  /** A part of the people of a course, for the coloured bar. */
+  protected share(count: number, c: TeamCourse): number {
+    return c.people ? (count / c.people) * 100 : 0;
   }
 
   protected donePercent(m: TeamMember): number {

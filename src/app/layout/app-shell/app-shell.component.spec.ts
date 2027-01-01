@@ -55,11 +55,11 @@ describe('SW17 "Change Password" in the account menu (learner app)', () => {
     environment.profileNumberLabel = null;
   });
 
-  it('TM-F06 SW52: "My Team" is in both menus only for a person with somebody below', async () => {
+  it('TM-F06 SW52: "Karyakar" is in both menus only for a person with somebody below', async () => {
     const links = (page: HTMLElement) => Array.from(page.querySelectorAll('.side-nav a, .bottom-nav a')).map((a) => a.textContent!.trim());
-    expect(links(await openMenu(['learner'], true, null, true))).toEqual(expect.arrayContaining(['My Team', 'Team']));
+    expect(links(await openMenu(['learner'], true, null, true))).toEqual(expect.arrayContaining(['Karyakar']));
     TestBed.resetTestingModule();
-    expect(links(await openMenu(['learner'], true)).join()).not.toContain('Team');
+    expect(links(await openMenu(['learner'], true)).join()).not.toContain('Karyakar');
   });
 
   it('PRF-F07 SW42: with the number setting on, the menu shows the karyakar number and not the email; a person without a number has only the name', async () => {

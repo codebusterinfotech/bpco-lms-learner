@@ -303,9 +303,9 @@ export class AppShellComponent {
    * certificates on and the learner holds one or has a course that gives one.
    */
   protected readonly showCertificates = signal(false);
-  /** SW52: "My Team" only for a person who has somebody below, by designation and place (the API says so). */
+  /** SW52, SW70: "Karyakar" only for a person who has somebody below, by designation and place (the API says so). */
   protected readonly showTeam = signal(false);
-  private readonly teamItem: NavItem = { label: 'My Team', path: '/team', key: 'team' };
+  private readonly teamItem: NavItem = { label: 'Karyakar', path: '/team', key: 'team' };
   private readonly certItem: NavItem = { label: 'Certificates', path: '/profile/certificates', key: 'certificates' };
 
   protected readonly navItems = computed<NavItem[]>(() => [
@@ -335,7 +335,7 @@ export class AppShellComponent {
     { label: 'Courses', path: '/courses', key: 'courses' },
     // Search (/search) is hidden: only a "Coming soon" page (user 2026-11-14). Certificates takes its place when of use.
     // { label: 'Search', path: '/search', key: 'search' },
-    ...(this.showTeam() ? [{ ...this.teamItem, label: 'Team' }] : []),
+    ...(this.showTeam() ? [this.teamItem] : []),
     ...(this.showCertificates() ? [{ ...this.certItem, label: 'Certificates' }] : []),
     { label: 'Profile', path: '/profile', key: 'profile', notUnder: this.showCertificates() ? '/profile/certificates' : undefined },
   ]);

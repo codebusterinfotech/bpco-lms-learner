@@ -35,6 +35,14 @@ describe('SW52 My Team', () => {
   };
   const button = (name: string) => Array.from(page().querySelectorAll('button')).find((b) => b.textContent?.replace(/\s+/g, ' ').trim() === name)!;
 
+  /** SW70: the designation filter is a list to choose from. */
+  const choose = (label: string) => {
+    const select = page().querySelector<HTMLSelectElement>('select[aria-label="Designation"]')!;
+    select.value = Array.from(select.options).find((o) => o.textContent!.trim() === label)!.value;
+    select.dispatchEvent(new Event('change'));
+  };
+  const chosen = () => page().querySelector<HTMLSelectElement>('select[aria-label="Designation"]')!.selectedOptions[0].textContent!.trim();
+
   beforeEach(() => [getTeam, getTeamCourses, getTeamMemberCourses].forEach((f) => f.mockReset()));
   afterEach(() => { environment.profileNumberLabel = null; vi.useRealTimers(); });
 
@@ -52,14 +60,14 @@ describe('SW52 My Team', () => {
     expect(rows[2]).not.toContain('overdue');
   });
 
-  it('TM-F02 SW52: a designation filters the list; "All" takes the filter off', async () => {
+  it('TM-F02 SW52: a designation filters the list; "All designations" takes the filter off', async () => {
     getTeam.mockResolvedValue(answer([member(1)]));
     await open();
-    button('Nirdeshak 2').click();
+    choose('Nirdeshak (2)');
     await settle();
     expect(getTeam).toHaveBeenLastCalledWith({ q: undefined, designationId: 6, page: 1 });
-    expect(button('Nirdeshak 2').getAttribute('aria-pressed')).toBe('true');
-    button('All 3').click();
+    expect(chosen()).toBe('Nirdeshak (2)');
+    choose('All designations (3)');
     await settle();
     expect(getTeam).toHaveBeenLastCalledWith({ q: undefined, designationId: undefined, page: 1 });
   });
@@ -83,8 +91,8 @@ describe('SW52 My Team', () => {
     await open();
     let late!: (r: TeamResponse) => void;
     getTeam.mockReturnValueOnce(new Promise<TeamResponse>((r) => (late = r))).mockResolvedValueOnce(answer([member(3)]));
-    button('Sanyojak 1').click();
-    button('Nirdeshak 2').click();
+    choose('Sanyojak (1)');
+    choose('Nirdeshak (2)');
     await settle();
     late(answer([member(2)]));
     await settle();
@@ -95,7 +103,7 @@ describe('SW52 My Team', () => {
   it('TM-F05 SW52: nobody below, nobody found, and a failed load each say so', async () => {
     getTeam.mockRejectedValueOnce(new Error('x'));
     await open();
-    expect(text()).toContain("couldn't load your team");
+    expect(text()).toContain("couldn't load the karyakar list");
     getTeam.mockResolvedValueOnce(answer([], { totalItems: 0 }));
     button('Try again').click();
     await settle();
@@ -104,6 +112,24 @@ describe('SW52 My Team', () => {
     button('Show everyone').click();
     await settle();
     expect(text()).toContain('There is nobody below you yet.');
+  });
+
+  it('TM-F13 SW70: the page is called "Karyakar", with the number of people; each person has the letters of the name', async () => {
+    getTeam.mockResolvedValue(answer([{ ...member(1), name: '  ramesh  kumar patel ' }, { ...member(2), name: 'અમિત' }, { ...member(3), name: '' }]));
+    await open();
+    expect(page().querySelector('h1')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Karyakar 3 people');
+    expect(text()).not.toContain('My Team');
+    expect(Array.from(page().querySelectorAll('.avatar')).map((a) => a.textContent!.trim())).toEqual(['RP', 'અ', '?']);
+  });
+
+  it('TM-F14 SW70: "Show everyone" after a search puts the designation filter back to all', async () => {
+    getTeam.mockResolvedValueOnce(answer([member(1)])).mockResolvedValueOnce(answer([], { totalItems: 0 })).mockResolvedValueOnce(answer([member(1)]));
+    await open();
+    choose('Sanyojak (1)');
+    await settle();
+    button('Show everyone').click();
+    await settle();
+    expect(chosen()).toBe('All designations (3)');
   });
 
   // --- SW58: which course, how far, and who has opened it ---

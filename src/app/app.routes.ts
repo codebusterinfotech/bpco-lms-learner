@@ -90,7 +90,7 @@ export const routes: Routes = [
       {
         // SW52: the people below me. In the menu only for a person who has somebody below.
         path: 'team',
-        title: 'My Team · ElevityHub',
+        title: 'Karyakar · ElevityHub',
         loadComponent: () => import('./features/team/team.component').then((m) => m.TeamComponent),
       },
       {
