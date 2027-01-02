@@ -1,122 +1,143 @@
-<div class="rp">
+<div class="rp rp--wide">
   <header class="head">
-    <h1>Report</h1>
+    @if (view()) { <a class="back" routerLink="/report"><span aria-hidden="true">‹</span> Report</a> }
+    <h1>{{ view() === 'courses' ? 'Report per course' : view() === 'people' ? 'Report per karyakar' : 'Report' }}</h1>
     <p class="help">How far the people below you are with their courses. "Download" gives the whole report as a file for Excel.</p>
   </header>
 
-  <div class="tools">
-    <div class="views" role="group" aria-label="Report">
-      <button type="button" class="view" [class.view--on]="report() === 'courses'" [attr.aria-pressed]="report() === 'courses'" (click)="go('courses')">Per course</button>
-      <button type="button" class="view" [class.view--on]="report() === 'people'" [attr.aria-pressed]="report() === 'people'" (click)="go('people')">Per karyakar</button>
-    </div>
-    <button type="button" class="btn btn--main" [disabled]="!canDownload() || downloading()" (click)="download()">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
-      {{ downloading() ? 'Preparing…' : 'Download' }}
-    </button>
-  </div>
-  @if (downloadFailed()) { <p class="alert" role="alert">Could not download the report. Try again.</p> }
-
-  @if (report() === 'courses') {
-    @if (coursesFailed()) {
-      <div class="state" role="alert"><p>We couldn't load the report.</p><button type="button" class="btn" (click)="loadCourses()">Try again</button></div>
-    } @else if (!courses()) {
-      <div class="wait" aria-busy="true">@for (s of [0, 1, 2, 3, 4]; track s) { <app-skeleton height="52px" radius="12px" /> }</div>
-    } @else if (!courses()!.length) {
-      <div class="state"><p>The people below you have no courses yet.</p></div>
-    } @else {
-      <dl class="tiles" data-testid="report-sum">
-        <div class="tile"><dt>Courses</dt><dd>{{ sum().courses }}</dd></div>
-        <div class="tile"><dt>Courses given</dt><dd>{{ sum().given }}</dd></div>
-        <div class="tile tile--done"><dt>Completed</dt><dd>{{ sum().completed }}&ngsp;<small>{{ percent(sum().completed, sum().given) }}%</small></dd></div>
-        <div class="tile tile--late"><dt>Overdue</dt><dd>{{ sum().late }}</dd></div>
-      </dl>
-      <table class="table" role="table" data-testid="report-courses">
-        <caption class="sr">Report per course</caption>
-        <thead role="rowgroup"><tr role="row">
-          <th role="columnheader" scope="col">Course</th><th role="columnheader" scope="col" class="n">People</th><th role="columnheader" scope="col" class="n">Completed</th><th role="columnheader" scope="col" class="n">In progress</th><th role="columnheader" scope="col" class="n">Not opened</th><th role="columnheader" scope="col" class="n">Access ended</th><th role="columnheader" scope="col" class="n">Overdue</th><th role="columnheader" scope="col" class="wide">Average progress</th>
-        </tr></thead>
-        <tbody role="rowgroup">
-          @for (c of courses(); track c.id) {
-            <tr role="row">
-              <th role="rowheader" scope="row" class="name"><a routerLink="/team" [queryParams]="{ view: 'courses', course: c.id }" [attr.aria-label]="c.title + ': show the people'">{{ c.title }}</a></th>
-              <td role="cell" class="n" data-label="People">{{ c.people }}</td>
-              <td role="cell" class="n" data-label="Completed">{{ c.completed }}</td>
-              <td role="cell" class="n" data-label="In progress">{{ c.inProgress }}</td>
-              <td role="cell" class="n" data-label="Not opened">{{ c.notStarted }}</td>
-              <td role="cell" class="n" data-label="Access ended">{{ c.ended }}</td>
-              <td role="cell" class="n" data-label="Overdue" [class.bad]="c.late">{{ c.late }}</td>
-              <td role="cell" class="wide" data-label="Average progress">
-                @if (c.people) { <span class="pct"><span class="bar" aria-hidden="true"><span [style.width.%]="c.averagePercent"></span></span>{{ c.averagePercent }}%</span> } @else { <span class="soft">Nobody has it yet</span> }
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    }
-  } @else {
-    <div class="find">
-      <div class="search">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
-        <input type="search" placeholder="Name, number or place" aria-label="Search karyakar" [value]="search()" (input)="onSearch($any($event.target).value)" />
-      </div>
-      @if (team()?.total) {
-        <div class="choose" [class.choose--on]="designationId() !== null">
-          <select aria-label="Designation" (change)="pick(+$any($event.target).value || null)">
-            <option value="" [selected]="designationId() === null">All designations ({{ team()!.total }})</option>
-            @for (d of team()!.designations; track d.id) { <option [value]="d.id" [selected]="designationId() === d.id">{{ d.name }} ({{ d.count }})</option> }
-          </select>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
-        </div>
-      }
-    </div>
-
-    @if (loading()) {
-      <div class="wait" aria-busy="true">@for (s of [0, 1, 2, 3, 4, 5]; track s) { <app-skeleton height="52px" radius="12px" /> }</div>
-    } @else if (error()) {
-      <div class="state" role="alert"><p>We couldn't load the report.</p><button type="button" class="btn" (click)="reload()">Try again</button></div>
-    } @else if (!items().length) {
-      <div class="state">
-        @if (team()?.total) { <p>Nobody matches your search.</p><button type="button" class="btn" (click)="reset()">Show everyone</button> } @else { <p>There is nobody below you yet.</p> }
-      </div>
-    } @else {
-      <table class="table" role="table" data-testid="report-people">
-        <caption class="sr">Report per karyakar</caption>
-        <thead role="rowgroup"><tr role="row">
-          <th role="columnheader" scope="col">Karyakar</th><th role="columnheader" scope="col">Designation and place</th><th role="columnheader" scope="col" class="n">Courses</th><th role="columnheader" scope="col" class="n">Completed</th><th role="columnheader" scope="col" class="n">In progress</th><th role="columnheader" scope="col" class="n">Not opened</th><th role="columnheader" scope="col" class="n">Access ended</th><th role="columnheader" scope="col" class="n">Overdue</th><th role="columnheader" scope="col" class="wide">Completed %</th>
-        </tr></thead>
-        <tbody role="rowgroup">
-          @for (m of items(); track m.id) {
-            <tr role="row" [class.opened]="!!opened()[m.id]">
-              <th role="rowheader" scope="row" class="name">
-                @if (m.courses.assigned) {
-                  <button type="button" class="open" [attr.aria-expanded]="!!opened()[m.id]" [attr.aria-label]="(opened()[m.id] ? 'Hide the courses of ' : 'Show the courses of ') + m.name" (click)="toggle(m)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="9 6 15 12 9 18" /></svg>{{ m.name }}</button>
-                } @else { <span class="closed">{{ m.name }}</span> }
-                @if (m.employeeId) { <span class="soft no">{{ numberLabel }}: {{ m.employeeId }}</span> }
-              </th>
-              <td role="cell" class="posts">@for (p of m.posts; track p.place.id + '-' + p.designation.id) { <div><strong>{{ p.designation.name }}</strong>&ngsp;<span class="soft">{{ placeText(p) }}</span></div> }</td>
-              <td role="cell" class="n" data-label="Courses">{{ m.courses.assigned }}</td>
-              <td role="cell" class="n" data-label="Completed">{{ m.courses.completed }}</td>
-              <td role="cell" class="n" data-label="In progress">{{ m.courses.inProgress }}</td>
-              <td role="cell" class="n" data-label="Not opened">{{ m.courses.notStarted }}</td>
-              <td role="cell" class="n" data-label="Access ended">{{ m.courses.ended }}</td>
-              <td role="cell" class="n" data-label="Overdue" [class.bad]="m.courses.overdue">{{ m.courses.overdue }}</td>
-              <td role="cell" class="wide" data-label="Completed %">
-                @if (m.courses.assigned) { <span class="pct"><span class="bar" aria-hidden="true"><span [style.width.%]="percent(m.courses.completed, m.courses.assigned)"></span></span>{{ percent(m.courses.completed, m.courses.assigned) }}%</span> } @else { <span class="soft">No courses yet</span> }
-              </td>
-            </tr>
-            @if (opened()[m.id]; as rows) {
-              <tr role="row" class="inside" data-testid="report-person-courses"><td role="cell" colspan="9">
-                @if (rows === 'loading') { <app-skeleton height="40px" radius="8px" /> }
-                @else if (rows === 'failed') { <p role="alert">Could not load the courses. <button type="button" class="link" (click)="toggle(m)">Try again</button></p> }
-                @else { <ul>@for (c of rows; track c.id) { <li><span>{{ c.title }}</span><span class="how">{{ stateText(c) }}@if (c.late) { <span class="late">Overdue</span> }</span></li> }</ul> }
-              </td></tr>
-            }
-          }
-        </tbody>
-      </table>
-      <p class="count" aria-live="polite">Showing {{ items().length }} of {{ team()?.totalItems }}</p>
-      @if (moreFailed()) { <p class="count" role="alert">Could not load more. Try again.</p> }
-      @if (hasMore()) { <button type="button" class="btn btn--more" [disabled]="loadingMore()" (click)="loadMore()">{{ loadingMore() ? 'Loading…' : 'Load more' }}</button> }
-    }
+  @if (view() !== 'people' && courses()?.length && !coursesFailed()) {
+    <dl class="tiles" data-testid="report-sum">
+      <div class="tile"><dt>Courses</dt><dd>{{ sum().courses }}</dd></div>
+      <div class="tile"><dt>Courses given</dt><dd>{{ sum().given }}</dd></div>
+      <div class="tile tile--done"><dt>Completed</dt><dd>{{ sum().completed }}&ngsp;<small>{{ percent(sum().completed, sum().given) }}%</small></dd></div>
+      <div class="tile tile--late"><dt>Overdue</dt><dd>{{ sum().late }}</dd></div>
+    </dl>
   }
+
+  <div class="halves" [class.halves--two]="!view()">
+    @if (view() !== 'people') {
+      <section class="half" aria-labelledby="half-courses">
+        <div class="half__head">
+          <h2 id="half-courses">Per course</h2>
+          <button type="button" class="btn btn--main" aria-label="Download the report per course" [disabled]="!canDownload('courses') || downloading() === 'courses'" (click)="download('courses')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
+            {{ downloading() === 'courses' ? 'Preparing…' : 'Download' }}
+          </button>
+        </div>
+        @if (downloadFailed() === 'courses') { <p class="alert" role="alert">Could not download the report. Try again.</p> }
+        @if (coursesFailed()) {
+          <div class="state" role="alert"><p>We couldn't load the report.</p><button type="button" class="btn" (click)="loadCourses()">Try again</button></div>
+        } @else if (!courses()) {
+          <div class="wait" aria-busy="true">@for (s of [0, 1, 2, 3, 4]; track s) { <app-skeleton height="52px" radius="12px" /> }</div>
+        } @else if (!courses()!.length) {
+          <div class="state"><p>The people below you have no courses yet.</p></div>
+        } @else {
+          <table class="table" role="table" data-testid="report-courses">
+            <caption class="sr">Report per course</caption>
+            <thead role="rowgroup"><tr role="row">
+              <th role="columnheader" scope="col">Course</th><th role="columnheader" scope="col" class="n">People</th><th role="columnheader" scope="col" class="n">Completed</th><th role="columnheader" scope="col" class="n">In progress</th><th role="columnheader" scope="col" class="n">Not opened</th>@if (ended().courses) { <th role="columnheader" scope="col" class="n">Access ended</th> }<th role="columnheader" scope="col" class="n">Overdue</th><th role="columnheader" scope="col" class="wide">Average progress</th>
+            </tr></thead>
+            <tbody role="rowgroup">
+              @for (c of shownCourses(); track c.id) {
+                <tr role="row">
+                  <th role="rowheader" scope="row" class="name"><a [routerLink]="['/report/course', c.id]" [attr.aria-label]="c.title + ': show the people'">{{ c.title }}</a></th>
+                  <td role="cell" class="n" data-label="People">{{ c.people }}</td>
+                  <td role="cell" class="n" data-label="Completed">{{ c.completed }}</td>
+                  <td role="cell" class="n" data-label="In progress">{{ c.inProgress }}</td>
+                  <td role="cell" class="n" data-label="Not opened">{{ c.notStarted }}</td>
+                  @if (ended().courses) { <td role="cell" class="n" data-label="Access ended">{{ c.ended }}</td> }
+                  <td role="cell" class="n" data-label="Overdue" [class.bad]="c.late">{{ c.late }}</td>
+                  <td role="cell" class="wide" data-label="Average progress">
+                    @if (c.people) { <span class="pct"><span class="bar" aria-hidden="true"><span [style.width.%]="c.averagePercent"></span></span>{{ c.averagePercent }}%</span> } @else { <span class="soft">-</span> }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          @if (!view()) { <a class="btn btn--more" routerLink="/report" [queryParams]="{ by: 'course' }" aria-label="View all courses">View all ({{ courses()!.length }})</a> }
+        }
+      </section>
+    }
+
+    @if (view() !== 'courses') {
+      <section class="half" aria-labelledby="half-people">
+        <div class="half__head">
+          <h2 id="half-people">Per karyakar</h2>
+          <button type="button" class="btn btn--main" aria-label="Download the report per karyakar" [disabled]="!canDownload('people') || downloading() === 'people'" (click)="download('people')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
+            {{ downloading() === 'people' ? 'Preparing…' : 'Download' }}
+          </button>
+        </div>
+        @if (downloadFailed() === 'people') { <p class="alert" role="alert">Could not download the report. Try again.</p> }
+        @if (view()) {
+          <div class="find">
+            <div class="search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
+              <input type="search" placeholder="Name, number or place" aria-label="Search karyakar" [value]="search()" (input)="onSearch($any($event.target).value)" />
+            </div>
+            @if (team()?.total) {
+              <div class="choose" [class.choose--on]="designationId() !== null">
+                <select aria-label="Designation" (change)="pick(+$any($event.target).value || null)">
+                  <option value="" [selected]="designationId() === null">All designations ({{ team()!.total }})</option>
+                  @for (d of team()!.designations; track d.id) { <option [value]="d.id" [selected]="designationId() === d.id">{{ d.name }} ({{ d.count }})</option> }
+                </select>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
+              </div>
+            }
+          </div>
+        }
+
+        @if (loading()) {
+          <div class="wait" aria-busy="true">@for (s of [0, 1, 2, 3, 4, 5]; track s) { <app-skeleton height="52px" radius="12px" /> }</div>
+        } @else if (error()) {
+          <div class="state" role="alert"><p>We couldn't load the report.</p><button type="button" class="btn" (click)="reload()">Try again</button></div>
+        } @else if (!items().length) {
+          <div class="state">
+            @if (team()?.total) { <p>Nobody matches your search.</p><button type="button" class="btn" (click)="reset()">Show everyone</button> } @else { <p>There is nobody below you yet.</p> }
+          </div>
+        } @else {
+          <table class="table" role="table" data-testid="report-people">
+            <caption class="sr">Report per karyakar</caption>
+            <thead role="rowgroup"><tr role="row">
+              <th role="columnheader" scope="col">Karyakar</th><th role="columnheader" scope="col" class="n">Courses</th><th role="columnheader" scope="col" class="n">Completed</th><th role="columnheader" scope="col" class="n">In progress</th><th role="columnheader" scope="col" class="n">Not opened</th>@if (ended().people) { <th role="columnheader" scope="col" class="n">Access ended</th> }<th role="columnheader" scope="col" class="n">Overdue</th><th role="columnheader" scope="col" class="wide">Completed %</th>
+            </tr></thead>
+            <tbody role="rowgroup">
+              @for (m of shownItems(); track m.id) {
+                <tr role="row" [class.opened]="!!opened()[m.id]">
+                  <th role="rowheader" scope="row" class="name">
+                    @if (m.courses.assigned) {
+                      <button type="button" class="open" [attr.aria-expanded]="!!opened()[m.id]" [attr.aria-label]="(opened()[m.id] ? 'Hide the courses of ' : 'Show the courses of ') + m.name" (click)="toggle(m)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="9 6 15 12 9 18" /></svg>{{ m.name }}</button>
+                    } @else { <span class="closed">{{ m.name }}</span> }
+                    @if (m.employeeId) { <span class="soft no">{{ numberLabel }}: {{ m.employeeId }}</span> }
+                    <div class="posts">@for (p of m.posts; track p.place.id + '-' + p.designation.id) { <div><strong>{{ p.designation.name }}</strong>&ngsp;<span class="soft">{{ placeText(p) }}</span></div> }</div>
+                  </th>
+                  <td role="cell" class="n" data-label="Courses">{{ m.courses.assigned }}</td>
+                  <td role="cell" class="n" data-label="Completed">{{ m.courses.completed }}</td>
+                  <td role="cell" class="n" data-label="In progress">{{ m.courses.inProgress }}</td>
+                  <td role="cell" class="n" data-label="Not opened">{{ m.courses.notStarted }}</td>
+                  @if (ended().people) { <td role="cell" class="n" data-label="Access ended">{{ m.courses.ended }}</td> }
+                  <td role="cell" class="n" data-label="Overdue" [class.bad]="m.courses.overdue">{{ m.courses.overdue }}</td>
+                  <td role="cell" class="wide" data-label="Completed %">
+                    @if (m.courses.assigned) { <span class="pct"><span class="bar" aria-hidden="true"><span [style.width.%]="percent(m.courses.completed, m.courses.assigned)"></span></span>{{ percent(m.courses.completed, m.courses.assigned) }}%</span> } @else { <span class="soft">-</span> }
+                  </td>
+                </tr>
+                @if (opened()[m.id]; as rows) {
+                  <tr role="row" class="inside" data-testid="report-person-courses"><td role="cell" [attr.colspan]="ended().people ? 8 : 7">
+                    @if (rows === 'loading') { <app-skeleton height="40px" radius="8px" /> }
+                    @else if (rows === 'failed') { <p role="alert">Could not load the courses. <button type="button" class="link" (click)="toggle(m)">Try again</button></p> }
+                    @else { <ul>@for (c of rows; track c.id) { <li><span>{{ c.title }}</span><span class="how">{{ stateText(c) }}@if (c.late) { <span class="late">Overdue</span> }</span></li> }</ul> }
+                  </td></tr>
+                }
+              }
+            </tbody>
+          </table>
+          @if (!view()) { <a class="btn btn--more" routerLink="/report" [queryParams]="{ by: 'karyakar' }" aria-label="View all karyakar">View all ({{ team()?.totalItems }})</a> } @else {
+            <p class="count" aria-live="polite">Showing {{ items().length }} of {{ team()?.totalItems }}</p>
+            @if (moreFailed()) { <p class="count" role="alert">Could not load more. Try again.</p> }
+            @if (hasMore()) { <button type="button" class="btn btn--more" [disabled]="loadingMore()" (click)="loadMore()">{{ loadingMore() ? 'Loading…' : 'Load more' }}</button> }
+          }
+        }
+      </section>
+    }
+  </div>
 </div>

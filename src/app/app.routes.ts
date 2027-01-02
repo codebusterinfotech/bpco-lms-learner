@@ -100,6 +100,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/report/report.component').then((m) => m.ReportComponent),
       },
       {
+        // SW72: one course of the report, with the karyakar who have it.
+        path: 'report/course/:courseId',
+        title: 'Report · ElevityHub',
+        loadComponent: () => import('./features/report/report-course.component').then((m) => m.ReportCourseComponent),
+      },
+      {
         path: 'catalog',
         title: 'Catalog · ElevityHub',
         data: { title: 'Catalog' },

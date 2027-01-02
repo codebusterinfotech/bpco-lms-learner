@@ -22,6 +22,7 @@ describe('SW71 Report', () => {
   const cells = (row: Element) => Array.from(row.children).map(clean);
   const rows = (id: string) => Array.from(page().querySelectorAll(`[data-testid="${id}"] tbody tr`));
   const button = (name: string) => Array.from(page().querySelectorAll('button')).find((b) => clean(b) === name)!;
+  const download = (n: 0 | 1) => page().querySelectorAll<HTMLButtonElement>('.btn--main')[n];
   const settle = async () => { await fixture.whenStable(); fixture.detectChanges(); };
   const open = async (address = '/') => {
     TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: LearnerApiClient, useValue: api }] });
@@ -35,6 +36,8 @@ describe('SW71 Report', () => {
   beforeEach(() => {
     Object.values(api).forEach((f) => f.mockReset());
     saved.length = 0;
+    api.getTeamCourses.mockResolvedValue({ items: [course(1)] });
+    api.getTeam.mockResolvedValue(answer([member(1)]));
     globalThis.URL.createObjectURL = vi.fn(() => 'blob:report');
     globalThis.URL.revokeObjectURL = vi.fn();
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { saved.push(this.download); });
@@ -44,20 +47,20 @@ describe('SW71 Report', () => {
   it('TM-F15 SW71: per course: each course with its numbers, and all courses together', async () => {
     api.getTeamCourses.mockResolvedValue({ items: [course(1), course(2, { people: 0, completed: 0, inProgress: 0, notStarted: 0, ended: 0, late: 0, averagePercent: 0 }), course(3, { completed: 9, late: 0 })] });
     await open();
-    expect(button('Per course').getAttribute('aria-pressed')).toBe('true');
+    expect(Array.from(page().querySelectorAll('.half h2')).map(clean)).toEqual(['Per course', 'Per karyakar']);
+    expect(rows('report-people')).toHaveLength(1);
     expect(cells(rows('report-courses')[0])).toEqual(['Course 1', '10', '4', '3', '2', '1', '2', '55%']);
-    expect(cells(rows('report-courses')[1]).at(-1)).toBe('Nobody has it yet');
+    expect(cells(rows('report-courses')[1]).at(-1)).toBe('-');
     expect(Array.from(page().querySelectorAll('[data-testid="report-sum"] .tile')).map(clean)).toEqual(['Courses3', 'Courses given20', 'Completed13 65%', 'Overdue2']);
-    expect(page().querySelector('.name a')!.getAttribute('href')).toBe('/team?view=courses&course=c1');
-    expect(api.getTeam).not.toHaveBeenCalled();
+    expect(page().querySelector('.name a')!.getAttribute('href')).toBe('/report/course/c1');
   });
 
-  it('TM-F16 SW71: per karyakar: each person with number, designation, place and numbers; the address opens it', async () => {
+  it('TM-F16 SW71: per karyakar: each person with number, designation, place and numbers; "Access ended" only when somebody has it', async () => {
     environment.profileNumberLabel = 'Karyakar number';
     api.getTeam.mockResolvedValue(answer([member(1), member(2, { assigned: 0, completed: 0, notStarted: 0, overdue: 0 })]));
-    await open('/?by=karyakar');
-    expect(cells(rows('report-people')[0])).toEqual(['Person 1Karyakar number: 70001', 'Nirdeshak Place 1 (Xetra)', '3', '2', '0', '1', '0', '1', '67%']);
-    expect(cells(rows('report-people')[1]).at(-1)).toBe('No courses yet');
+    await open();
+    expect(cells(rows('report-people')[0])).toEqual(['Person 1Karyakar number: 70001Nirdeshak Place 1 (Xetra)', '3', '2', '0', '1', '1', '67%']);
+    expect(cells(rows('report-people')[1]).at(-1)).toBe('-');
     expect(page().querySelectorAll('[aria-expanded]').length).toBe(1);
   });
 
@@ -66,17 +69,16 @@ describe('SW71 Report', () => {
     api.getTeam.mockResolvedValue(answer([member(1)]));
     api.getTeamReport.mockResolvedValue(new Blob(['x']));
     await open();
-    button('Download').click();
+    download(0).click();
     await settle();
     expect(api.getTeamReport).toHaveBeenLastCalledWith('courses', undefined);
-    button('Per karyakar').click();
+    await TestBed.inject(Router).navigateByUrl('/?by=karyakar');
     await settle();
-    expect(TestBed.inject(Router).url).toBe('/?by=karyakar');
     const select = page().querySelector<HTMLSelectElement>('select')!;
     select.value = '6';
     select.dispatchEvent(new Event('change'));
     await settle();
-    button('Download').click();
+    download(0).click();
     await settle();
     expect(api.getTeamReport).toHaveBeenLastCalledWith('people', { q: undefined, designationId: 6 });
     expect(saved).toEqual([expect.stringMatching(/^course-report-\d{4}-\d\d-\d\d\.csv$/), expect.stringMatching(/^karyakar-report-\d{4}-\d\d-\d\d\.csv$/)]);
@@ -86,10 +88,10 @@ describe('SW71 Report', () => {
     api.getTeamCourses.mockResolvedValue({ items: [course(1)] });
     api.getTeamReport.mockRejectedValueOnce(new Error('x')).mockResolvedValueOnce(new Blob(['x']));
     await open();
-    button('Download').click();
+    download(0).click();
     await settle();
     expect(clean(page())).toContain('Could not download the report.');
-    button('Download').click();
+    download(0).click();
     await settle();
     expect(clean(page())).not.toContain('Could not download the report.');
     expect(saved).toHaveLength(1);
@@ -97,7 +99,7 @@ describe('SW71 Report', () => {
     api.getTeamCourses.mockResolvedValue({ items: [] });
     await open();
     expect(clean(page())).toContain('have no courses yet');
-    expect(button('Download').disabled).toBe(true);
+    expect(download(0).disabled).toBe(true);
   });
 
   it('TM-F19 SW71: a person opens to the courses; "Load more" adds people', async () => {
@@ -118,16 +120,38 @@ describe('SW71 Report', () => {
     api.getTeamCourses.mockRejectedValueOnce(new Error('x')).mockResolvedValueOnce({ items: [course(1)] });
     await open();
     expect(clean(page())).toContain("couldn't load the report");
-    expect(button('Download').disabled).toBe(true);
+    expect(download(0).disabled).toBe(true);
     button('Try again').click();
     await settle();
     expect(rows('report-courses')).toHaveLength(1);
+    TestBed.resetTestingModule();
     api.getTeam.mockResolvedValueOnce(answer([], { totalItems: 0 })).mockResolvedValueOnce(answer([], { total: 0 }));
-    button('Per karyakar').click();
-    await settle();
+    await open('/?by=karyakar');
     expect(clean(page())).toContain('Nobody matches your search.');
     button('Show everyone').click();
     await settle();
     expect(clean(page())).toContain('There is nobody below you yet.');
+  });
+
+  it('TM-F24 SW72: both reports show 5 lines; "View all" opens one with every line; back shows both without the search', async () => {
+    api.getTeamCourses.mockResolvedValue({ items: [1, 2, 3, 4, 5, 6, 7].map((n) => course(n)) });
+    api.getTeam.mockResolvedValue(answer([1, 2, 3, 4, 5, 6].map((n) => member(n)), { totalItems: 88 }));
+    await open();
+    expect([rows('report-courses').length, rows('report-people').length]).toEqual([5, 5]);
+    expect(page().querySelector('input')).toBeNull();
+    expect(Array.from(page().querySelectorAll('a.btn--more')).map((a) => [clean(a), a.getAttribute('href')])).toEqual([['View all (7)', '/report?by=course'], ['View all (88)', '/report?by=karyakar']]);
+    const go = async (address: string) => { await TestBed.inject(Router).navigateByUrl(address); await settle(); };
+    await go('/?by=course');
+    expect([rows('report-courses').length, rows('report-people').length]).toEqual([7, 0]);
+    expect(page().querySelector('.back')!.getAttribute('href')).toBe('/report');
+    await go('/?by=karyakar');
+    expect([rows('report-courses').length, rows('report-people').length]).toEqual([0, 6]);
+    const select = page().querySelector<HTMLSelectElement>('select')!;
+    select.value = '6';
+    select.dispatchEvent(new Event('change'));
+    await settle();
+    await go('/');
+    expect(api.getTeam).toHaveBeenLastCalledWith({ q: undefined, designationId: undefined, page: 1 });
+    expect([rows('report-courses').length, rows('report-people').length]).toEqual([5, 5]);
   });
 });

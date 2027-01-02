@@ -1,18 +1,21 @@
 // src/app/features/report/report.component.ts
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { LearnerApiClient } from '../learn/data/learner-api.client';
 import type { TeamCourse, TeamMember, TeamMemberCourse, TeamPost, TeamResponse } from '../learn/models/team.models';
 import { SkeletonComponent } from '../learn/shared/components/skeleton.component';
 
 type Report = 'courses' | 'people';
+/** SW72: the lines of each report when both are shown. */
+const FIRST = 5;
 
 /**
  * SW71 "Report" (/report): the numbers of the people below the signed-in person (the same people as
  * the Karyakar page, SW52), as a table for each course and a table for each karyakar. Both can be
- * downloaded as a file for Excel. The address keeps the chosen report (?by=karyakar).
+ * downloaded as a file for Excel. SW72: both are on the page together, side by side on
+ * a wide screen, each with its first 5 lines; "View all" opens one of them (?by=course, ?by=karyakar).
  */
 @Component({
   selector: 'app-report',
@@ -23,10 +26,9 @@ type Report = 'courses' | 'people';
 })
 export class ReportComponent {
   private readonly api = inject(LearnerApiClient);
-  private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
 
-  protected readonly report = signal<Report>('courses');
+  /** The report that is opened with "View all"; null = both. */
+  protected readonly view = signal<Report | null>(null);
   protected readonly numberLabel = environment.profileNumberLabel ?? 'Employee ID';
 
   /** null = not loaded yet. */
@@ -52,12 +54,14 @@ export class ReportComponent {
   /** The opened people, with their courses. */
   protected readonly opened = signal<Record<string, TeamMemberCourse[] | 'loading' | 'failed'>>({});
 
-  protected readonly downloading = signal(false);
-  protected readonly downloadFailed = signal(false);
-  /** Nothing to download while the report is loading, failed or empty. */
-  protected readonly canDownload = computed(() =>
-    this.report() === 'courses' ? !this.coursesFailed() && !!this.courses()?.length : !this.loading() && !this.error() && !!this.items().length,
-  );
+  protected readonly shownCourses = computed(() => (this.view() ? this.courses() : this.courses()?.slice(0, FIRST)) ?? []);
+  protected readonly shownItems = computed(() => (this.view() ? this.items() : this.items().slice(0, FIRST)));
+
+  /** "Access ended" is a column only when somebody has it: half a page has little room. */
+  protected readonly ended = computed(() => ({ courses: this.shownCourses().some((c) => c.ended), people: this.shownItems().some((m) => m.courses.ended) }));
+
+  protected readonly downloading = signal<Report | null>(null);
+  protected readonly downloadFailed = signal<Report | null>(null);
 
   private page = 1;
   /** Answers of an older search or filter are dropped. */
@@ -66,16 +70,21 @@ export class ReportComponent {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
-    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((q) => {
-      this.report.set(q.get('by') === 'karyakar' ? 'people' : 'courses');
-      this.downloadFailed.set(false);
-      if (this.report() === 'courses') void this.loadCourses();
-      else void this.reload();
+    void this.loadCourses();
+    void this.reload();
+    inject(ActivatedRoute).queryParamMap.pipe(takeUntilDestroyed()).subscribe((q) => {
+      const by = q.get('by');
+      this.view.set(by === 'course' ? 'courses' : by === 'karyakar' ? 'people' : null);
+      this.downloadFailed.set(null);
+      this.opened.set({});
+      // The search and the filter are only on the page of all karyakar.
+      if (!this.view() && (this.search() || this.designationId() !== null)) this.reset();
     });
   }
 
-  protected go(report: Report): void {
-    void this.router.navigate([], { relativeTo: this.route, queryParams: report === 'people' ? { by: 'karyakar' } : {} });
+  /** Nothing to download while the report is loading, failed or empty. */
+  protected canDownload(report: Report): boolean {
+    return report === 'courses' ? !this.coursesFailed() && !!this.courses()?.length : !this.loading() && !this.error() && !!this.items().length;
   }
 
   protected async loadCourses(): Promise<void> {
@@ -160,11 +169,10 @@ export class ReportComponent {
   }
 
   /** The file has every line of the report, not only the loaded ones, with the search and the filter. */
-  protected async download(): Promise<void> {
+  protected async download(report: Report): Promise<void> {
     if (this.downloading()) return;
-    const report = this.report();
-    this.downloading.set(true);
-    this.downloadFailed.set(false);
+    this.downloading.set(report);
+    this.downloadFailed.set(null);
     try {
       const blob = await this.api.getTeamReport(report, report === 'people' ? this.filter() : undefined);
       const url = URL.createObjectURL(blob);
@@ -178,9 +186,9 @@ export class ReportComponent {
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch {
-      this.downloadFailed.set(true);
+      this.downloadFailed.set(report);
     } finally {
-      this.downloading.set(false);
+      this.downloading.set(null);
     }
   }
 
