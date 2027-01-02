@@ -94,6 +94,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/team/team.component').then((m) => m.TeamComponent),
       },
       {
+        // SW71: the numbers of the people below me, per course and per karyakar. In the menu with Karyakar.
+        path: 'report',
+        title: 'Report · ElevityHub',
+        loadComponent: () => import('./features/report/report.component').then((m) => m.ReportComponent),
+      },
+      {
         path: 'catalog',
         title: 'Catalog · ElevityHub',
         data: { title: 'Catalog' },

@@ -306,6 +306,8 @@ export class AppShellComponent {
   /** SW52, SW70: "Karyakar" only for a person who has somebody below, by designation and place (the API says so). */
   protected readonly showTeam = signal(false);
   private readonly teamItem: NavItem = { label: 'Karyakar', path: '/team', key: 'team' };
+  /** SW71: the numbers of the same people. */
+  private readonly reportItem: NavItem = { label: 'Report', path: '/report', key: 'report' };
   private readonly certItem: NavItem = { label: 'Certificates', path: '/profile/certificates', key: 'certificates' };
 
   protected readonly navItems = computed<NavItem[]>(() => [
@@ -313,7 +315,7 @@ export class AppShellComponent {
     { label: 'My Courses', path: '/courses', key: 'courses', badgeKey: 'activeCourses' },
     // Browse (/catalog) is hidden: it is only a "Coming soon" page, learners cannot pick courses yet (user 2026-11-14).
     // { label: 'Browse', path: '/catalog', key: 'browse' },
-    ...(this.showTeam() ? [this.teamItem] : []),
+    ...(this.showTeam() ? [this.teamItem, this.reportItem] : []),
     ...(this.showCertificates() ? [this.certItem] : []),
     // Activity (weekly-activity chart / learning streak) is hidden until it has
     // an endpoint and an M5 route — restore the line below when the page lands.
@@ -335,7 +337,7 @@ export class AppShellComponent {
     { label: 'Courses', path: '/courses', key: 'courses' },
     // Search (/search) is hidden: only a "Coming soon" page (user 2026-11-14). Certificates takes its place when of use.
     // { label: 'Search', path: '/search', key: 'search' },
-    ...(this.showTeam() ? [this.teamItem] : []),
+    ...(this.showTeam() ? [this.teamItem, this.reportItem] : []),
     ...(this.showCertificates() ? [{ ...this.certItem, label: 'Certificates' }] : []),
     { label: 'Profile', path: '/profile', key: 'profile', notUnder: this.showCertificates() ? '/profile/certificates' : undefined },
   ]);

@@ -35,7 +35,8 @@ export interface TeamMember {
   employeeId: string | null;
   /** The designations inside my part, the highest first. */
   posts: TeamPost[];
-  courses: { assigned: number; completed: number; overdue: number };
+  /** SW71: completed, inProgress, notStarted and ended add up to assigned. */
+  courses: { assigned: number; completed: number; inProgress: number; notStarted: number; ended: number; overdue: number };
   /** SW58: only when the list is asked for one course. */
   course?: TeamProgress;
 }

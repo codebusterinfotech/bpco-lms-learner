@@ -9,8 +9,9 @@ import { TeamComponent } from './team.component';
 const post = (id: number, name: string, placeId: number, place: string, kind: string) => ({
   designation: { id, name, dgName: name }, place: { id: placeId, type: 'zone', kind, name: place, nameG: null, path: [] },
 });
-const member = (n: number, courses = { assigned: 3, completed: 2, overdue: 1 }): TeamMember => ({
-  id: `u${n}`, name: `Person ${n}`, employeeId: `7000${n}`, posts: [post(6, 'Nirdeshak', 40 + n, `Place ${n}`, 'Xetra')], courses,
+const member = (n: number, over: Partial<TeamMember['courses']> = { assigned: 3, completed: 2, inProgress: 1, overdue: 1 }): TeamMember => ({
+  id: `u${n}`, name: `Person ${n}`, employeeId: `7000${n}`, posts: [post(6, 'Nirdeshak', 40 + n, `Place ${n}`, 'Xetra')],
+  courses: { assigned: 0, completed: 0, inProgress: 0, notStarted: 0, ended: 0, overdue: 0, ...over },
 });
 const answer = (items: TeamMember[], more: Partial<TeamResponse> = {}): TeamResponse => ({
   mine: [post(2, 'Department Admin', 30, 'Zone A', 'Zone')],
