@@ -1,0 +1,1 @@
+import{b as s,h as f,j as a,k as m}from"./chunk-RUC47T3I.js";function o(e,r){let t=f(e,r?.in);return t.setHours(0,0,0,0),t}function T(e,r,t){let[l,c]=m(t?.in,e,r),n=o(l),i=o(c),p=+n-a(n),D=+i-a(i);return Math.round((p-D)/s)}export{T as a};

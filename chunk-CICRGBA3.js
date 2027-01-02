@@ -1,0 +1,1 @@
+import{f as t}from"./chunk-ZTXRJQJ2.js";import{da as n}from"./chunk-GCIHMPCR.js";var i=class r{transform(e){return t(e)}static \u0275fac=function(a){return new(a||r)};static \u0275pipe=n({name:"learnerDuration",type:r,pure:!0})};export{i as a};

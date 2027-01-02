@@ -1,0 +1,1 @@
+var o={tenant_admin:"Workspace Admin",manager:"Manager",instructor:"Instructor",learner:"Learner"};function s(r){return o[r]??r}function a(r){return r==="tenant_admin"?"admin":r==="instructor"?"instructor":"default"}var n={tenant_admin:0,manager:1,instructor:2,learner:3};function i(r){return[...r].sort((t,e)=>(n[t]??99)-(n[e]??99))}export{s as a,a as b,i as c};

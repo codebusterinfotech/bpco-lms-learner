@@ -1,0 +1,1 @@
+var e={logApiResponses:!1,production:!0,appDomain:"elevityhub.com",singleWorkspace:"bpco",brandName:"BPCO",ssoOnly:!0,profileViewOnly:!0,profileHideCertificates:!0,completionHideCertificate:!0,profileNumberLabel:"Karyakar number",ssoLoginUrl:null,apiBaseUrl:"/api/v1",enableMockApi:!1};export{e as a};
