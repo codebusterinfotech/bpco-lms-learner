@@ -41,12 +41,12 @@
               @for (c of shownCourses(); track c.id) {
                 <tr role="row">
                   <th role="rowheader" scope="row" class="name"><a [routerLink]="['/report/course', c.id]" [attr.aria-label]="c.title + ': show the people'">{{ c.title }}</a></th>
-                  <td role="cell" class="n" data-label="People">{{ c.people }}</td>
-                  <td role="cell" class="n" data-label="Completed">{{ c.completed }}</td>
-                  <td role="cell" class="n" data-label="In progress">{{ c.inProgress }}</td>
-                  <td role="cell" class="n" data-label="Not opened">{{ c.notStarted }}</td>
-                  @if (ended().courses) { <td role="cell" class="n" data-label="Access ended">{{ c.ended }}</td> }
-                  <td role="cell" class="n" data-label="Overdue" [class.bad]="c.late">{{ c.late }}</td>
+                  <td role="cell" class="n" data-label="People" [class.zero]="!c.people">{{ c.people }}</td>
+                  <td role="cell" class="n" data-label="Completed" [class.zero]="!c.completed">{{ c.completed }}</td>
+                  <td role="cell" class="n" data-label="In progress" [class.zero]="!c.inProgress">{{ c.inProgress }}</td>
+                  <td role="cell" class="n" data-label="Not opened" [class.zero]="!c.notStarted">{{ c.notStarted }}</td>
+                  @if (ended().courses) { <td role="cell" class="n" data-label="Access ended" [class.zero]="!c.ended">{{ c.ended }}</td> }
+                  <td role="cell" class="n" data-label="Overdue" [class.bad]="c.late" [class.zero]="!c.late">{{ c.late }}</td>
                   <td role="cell" class="wide" data-label="Average progress">
                     @if (c.people) { <span class="pct"><span class="bar" aria-hidden="true"><span [style.width.%]="c.averagePercent"></span></span>{{ c.averagePercent }}%</span> } @else { <span class="soft">-</span> }
                   </td>
@@ -54,7 +54,7 @@
               }
             </tbody>
           </table>
-          @if (!view()) { <a class="btn btn--more" routerLink="/report" [queryParams]="{ by: 'course' }" aria-label="View all courses">View all ({{ courses()!.length }})</a> }
+          @if (!view()) { <a class="all" routerLink="/report" [queryParams]="{ by: 'course' }" aria-label="View all courses">View all ({{ courses()!.length }})</a> }
         }
       </section>
     }
@@ -108,15 +108,14 @@
                     @if (m.courses.assigned) {
                       <button type="button" class="open" [attr.aria-expanded]="!!opened()[m.id]" [attr.aria-label]="(opened()[m.id] ? 'Hide the courses of ' : 'Show the courses of ') + m.name" (click)="toggle(m)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="9 6 15 12 9 18" /></svg>{{ m.name }}</button>
                     } @else { <span class="closed">{{ m.name }}</span> }
-                    @if (m.employeeId) { <span class="soft no">{{ numberLabel }}: {{ m.employeeId }}</span> }
-                    <div class="posts">@for (p of m.posts; track p.place.id + '-' + p.designation.id) { <div><strong>{{ p.designation.name }}</strong>&ngsp;<span class="soft">{{ placeText(p) }}</span></div> }</div>
+                    <div class="posts">@if (m.employeeId) { <span class="soft no"><span class="sr">{{ numberLabel }}: </span>{{ m.employeeId }}</span> }@for (p of m.posts; track p.place.id + '-' + p.designation.id) { <div><strong>{{ p.designation.name }}</strong>&ngsp;<span class="soft">{{ placeText(p) }}</span></div> }</div>
                   </th>
-                  <td role="cell" class="n" data-label="Courses">{{ m.courses.assigned }}</td>
-                  <td role="cell" class="n" data-label="Completed">{{ m.courses.completed }}</td>
-                  <td role="cell" class="n" data-label="In progress">{{ m.courses.inProgress }}</td>
-                  <td role="cell" class="n" data-label="Not opened">{{ m.courses.notStarted }}</td>
-                  @if (ended().people) { <td role="cell" class="n" data-label="Access ended">{{ m.courses.ended }}</td> }
-                  <td role="cell" class="n" data-label="Overdue" [class.bad]="m.courses.overdue">{{ m.courses.overdue }}</td>
+                  <td role="cell" class="n" data-label="Courses" [class.zero]="!m.courses.assigned">{{ m.courses.assigned }}</td>
+                  <td role="cell" class="n" data-label="Completed" [class.zero]="!m.courses.completed">{{ m.courses.completed }}</td>
+                  <td role="cell" class="n" data-label="In progress" [class.zero]="!m.courses.inProgress">{{ m.courses.inProgress }}</td>
+                  <td role="cell" class="n" data-label="Not opened" [class.zero]="!m.courses.notStarted">{{ m.courses.notStarted }}</td>
+                  @if (ended().people) { <td role="cell" class="n" data-label="Access ended" [class.zero]="!m.courses.ended">{{ m.courses.ended }}</td> }
+                  <td role="cell" class="n" data-label="Overdue" [class.bad]="m.courses.overdue" [class.zero]="!m.courses.overdue">{{ m.courses.overdue }}</td>
                   <td role="cell" class="wide" data-label="Completed %">
                     @if (m.courses.assigned) { <span class="pct"><span class="bar" aria-hidden="true"><span [style.width.%]="percent(m.courses.completed, m.courses.assigned)"></span></span>{{ percent(m.courses.completed, m.courses.assigned) }}%</span> } @else { <span class="soft">-</span> }
                   </td>
@@ -131,7 +130,7 @@
               }
             </tbody>
           </table>
-          @if (!view()) { <a class="btn btn--more" routerLink="/report" [queryParams]="{ by: 'karyakar' }" aria-label="View all karyakar">View all ({{ team()?.totalItems }})</a> } @else {
+          @if (!view()) { <a class="all" routerLink="/report" [queryParams]="{ by: 'karyakar' }" aria-label="View all karyakar">View all ({{ team()?.totalItems }})</a> } @else {
             <p class="count" aria-live="polite">Showing {{ items().length }} of {{ team()?.totalItems }}</p>
             @if (moreFailed()) { <p class="count" role="alert">Could not load more. Try again.</p> }
             @if (hasMore()) { <button type="button" class="btn btn--more" [disabled]="loadingMore()" (click)="loadMore()">{{ loadingMore() ? 'Loading…' : 'Load more' }}</button> }

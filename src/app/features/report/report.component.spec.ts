@@ -139,7 +139,7 @@ describe('SW71 Report', () => {
     await open();
     expect([rows('report-courses').length, rows('report-people').length]).toEqual([5, 5]);
     expect(page().querySelector('input')).toBeNull();
-    expect(Array.from(page().querySelectorAll('a.btn--more')).map((a) => [clean(a), a.getAttribute('href')])).toEqual([['View all (7)', '/report?by=course'], ['View all (88)', '/report?by=karyakar']]);
+    expect(Array.from(page().querySelectorAll('a.all')).map((a) => [clean(a), a.getAttribute('href')])).toEqual([['View all (7)', '/report?by=course'], ['View all (88)', '/report?by=karyakar']]);
     const go = async (address: string) => { await TestBed.inject(Router).navigateByUrl(address); await settle(); };
     await go('/?by=course');
     expect([rows('report-courses').length, rows('report-people').length]).toEqual([7, 0]);
