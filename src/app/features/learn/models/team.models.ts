@@ -28,7 +28,7 @@ export interface TeamCourse {
   tickedFor?: string[];
 }
 export type TeamMemberCourse = TeamProgress & { id: string; title: string };
-export type TeamState = 'completed' | 'in_progress' | 'not_started' | 'late';
+export type TeamState = 'completed' | 'in_progress' | 'not_started' | 'late' | 'pending';
 export interface TeamMember {
   id: string;
   name: string;

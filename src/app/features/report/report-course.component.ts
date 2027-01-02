@@ -1,21 +1,20 @@
 // src/app/features/report/report-course.component.ts
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { LearnerApiClient } from '../learn/data/learner-api.client';
-import type { TeamCourse, TeamMember, TeamPost, TeamProgress, TeamResponse, TeamState } from '../learn/models/team.models';
+import type { TeamCourse, TeamMember, TeamPost, TeamResponse, TeamState } from '../learn/models/team.models';
 import { SkeletonComponent } from '../learn/shared/components/skeleton.component';
 
 /**
  * SW72 (/report/course/:courseId): one course of the Report page. The title and the numbers of the
- * course on top, and below them the karyakar who have it, each with the progress.
+ * course on top, and below them the karyakar who have it, each completed or pending (SW74).
  */
 @Component({
   selector: 'app-report-course',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, RouterLink, SkeletonComponent],
+  imports: [RouterLink, SkeletonComponent],
   templateUrl: './report-course.component.html',
   styleUrls: ['./report.component.scss', './report-course.component.scss'],
 })
@@ -29,11 +28,9 @@ export class ReportCourseComponent {
   protected readonly tiles = computed<{ key: TeamState | null; label: string; count: number }[]>(() => {
     const c = this.course();
     return !c ? [] : [
-      { key: null, label: 'People', count: c.people },
+      { key: null, label: 'Participants', count: c.people },
       { key: 'completed', label: 'Completed', count: c.completed },
-      { key: 'in_progress', label: 'In progress', count: c.inProgress },
-      { key: 'not_started', label: 'Not opened', count: c.notStarted },
-      { key: 'late', label: 'Overdue', count: c.late },
+      { key: 'pending', label: 'Pending', count: c.people - c.completed },
     ];
   });
 
@@ -135,10 +132,6 @@ export class ReportCourseComponent {
 
   protected placeText(p: TeamPost): string {
     return `${p.place.name} (${p.place.kind})`;
-  }
-
-  protected stateText(p: TeamProgress): string {
-    return { completed: 'Completed', in_progress: 'In progress', not_started: 'Not opened', ended: 'Access ended' }[p.state];
   }
 
   private query(page: number) {

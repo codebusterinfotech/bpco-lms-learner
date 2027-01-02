@@ -3,7 +3,7 @@
     <a class="back" routerLink="/report"><span aria-hidden="true">‹</span> Report</a>
     @if (course(); as c) {
       <h1>{{ c.title }}</h1>
-      <p class="help">The karyakar below you who have this course, and how far they are. Press a number to see only those people.</p>
+      <p class="help">The karyakar below you who have this course. Press a number to see only those people.</p>
     } @else if (course() === undefined && !error()) {
       <app-skeleton height="32px" width="280px" radius="8px" />
     } @else { <h1>Report</h1> }
@@ -12,10 +12,9 @@
   @if (course()?.people) {
     <div class="tiles" role="group" aria-label="Show only">
       @for (t of tiles(); track t.key) {
-        <button type="button" class="tile" [class.tile--done]="t.key === 'completed'" [class.tile--late]="t.key === 'late'" [class.tile--on]="state() === t.key" [attr.aria-pressed]="state() === t.key" (click)="pickState(t.key)"><span class="tile__label">{{ t.label }}</span>&ngsp;<span class="tile__num">{{ t.count }}</span></button>
+        <button type="button" class="tile" [class.tile--done]="t.key === 'completed'" [class.tile--wait]="t.key === 'pending'" [class.tile--on]="state() === t.key" [attr.aria-pressed]="state() === t.key" (click)="pickState(t.key)"><span class="tile__label">{{ t.label }}</span>&ngsp;<span class="tile__num">{{ t.count }}</span></button>
       }
     </div>
-    @if (course()!.ended) { <p class="ended">Access ended for {{ course()!.ended }} of the {{ course()!.people }} people.</p> }
     <div class="find">
       <div class="search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
@@ -47,19 +46,14 @@
     <table class="table" role="table" data-testid="report-course-people">
       <caption class="sr">Karyakar with the course {{ course()!.title }}</caption>
       <thead role="rowgroup"><tr role="row">
-        <th role="columnheader" scope="col">Karyakar</th><th role="columnheader" scope="col">Designation and place</th><th role="columnheader" scope="col">Status</th><th role="columnheader" scope="col">Last opened</th><th role="columnheader" scope="col">Completed on</th><th role="columnheader" scope="col" class="wide">Progress</th>
+        <th role="columnheader" scope="col">Karyakar</th><th role="columnheader" scope="col">Designation and place</th><th role="columnheader" scope="col">Status</th>
       </tr></thead>
       <tbody role="rowgroup">
         @for (m of items(); track m.id) {
           <tr role="row">
             <th role="rowheader" scope="row" class="name">{{ m.name }}@if (m.employeeId) { <span class="soft no">{{ numberLabel }}: {{ m.employeeId }}</span> }</th>
             <td role="cell" class="posts">@for (p of m.posts; track p.place.id + '-' + p.designation.id) { <div><strong>{{ p.designation.name }}</strong>&ngsp;<span class="soft">{{ placeText(p) }}</span></div> }</td>
-            @if (m.course; as p) {
-              <td role="cell" class="fact" data-label="Status"><span class="mark" [class]="'mark--' + p.state">{{ stateText(p) }}</span>@if (p.late) { &ngsp;<span class="mark mark--late">Overdue</span> }</td>
-              <td role="cell" class="fact" data-label="Last opened">{{ (p.lastSeenAt | date: 'd MMM y') ?? '-' }}</td>
-              <td role="cell" class="fact" data-label="Completed on">{{ (p.completedAt | date: 'd MMM y') ?? '-' }}</td>
-              <td role="cell" class="wide" data-label="Progress"><span class="pct"><span class="bar" aria-hidden="true"><span [style.width.%]="p.percent"></span></span>{{ p.percent }}%</span></td>
-            }
+            <td role="cell" class="fact"><span class="mark" [class.mark--completed]="m.course?.state === 'completed'">{{ m.course?.state === 'completed' ? 'Completed' : 'Pending' }}</span></td>
           </tr>
         }
       </tbody>

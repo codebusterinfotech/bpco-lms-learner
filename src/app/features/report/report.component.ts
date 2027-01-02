@@ -13,9 +13,9 @@ const FIRST = 5;
 
 /**
  * SW71 "Report" (/report): the numbers of the people below the signed-in person (the same people as
- * the Karyakar page, SW52), as a table for each course and a table for each karyakar. Both can be
- * downloaded as a file for Excel. SW72: both are on the page together, side by side on
- * a wide screen, each with its first 5 lines; "View all" opens one of them (?by=course, ?by=karyakar).
+ * the Karyakar page, SW52), as a table for each course and a table for each karyakar.
+ * SW72: both are on the page together, side by side on a wide screen, each with its first 5 lines;
+ * "View all" opens one of them (?by=course, ?by=karyakar). SW74: only completed and pending (= not completed).
  */
 @Component({
   selector: 'app-report',
@@ -38,7 +38,7 @@ export class ReportComponent {
   protected readonly sum = computed(() => {
     const list = this.courses() ?? [];
     const add = (pick: (c: TeamCourse) => number) => list.reduce((n, c) => n + pick(c), 0);
-    return { courses: list.length, given: add((c) => c.people), completed: add((c) => c.completed), late: add((c) => c.late) };
+    return { given: add((c) => c.people), completed: add((c) => c.completed) };
   });
 
   protected readonly search = signal('');
@@ -57,12 +57,6 @@ export class ReportComponent {
   protected readonly shownCourses = computed(() => (this.view() ? this.courses() : this.courses()?.slice(0, FIRST)) ?? []);
   protected readonly shownItems = computed(() => (this.view() ? this.items() : this.items().slice(0, FIRST)));
 
-  /** "Access ended" is a column only when somebody has it: half a page has little room. */
-  protected readonly ended = computed(() => ({ courses: this.shownCourses().some((c) => c.ended), people: this.shownItems().some((m) => m.courses.ended) }));
-
-  protected readonly downloading = signal<Report | null>(null);
-  protected readonly downloadFailed = signal<Report | null>(null);
-
   private page = 1;
   /** Answers of an older search or filter are dropped. */
   private asked = 0;
@@ -75,16 +69,10 @@ export class ReportComponent {
     inject(ActivatedRoute).queryParamMap.pipe(takeUntilDestroyed()).subscribe((q) => {
       const by = q.get('by');
       this.view.set(by === 'course' ? 'courses' : by === 'karyakar' ? 'people' : null);
-      this.downloadFailed.set(null);
       this.opened.set({});
       // The search and the filter are only on the page of all karyakar.
       if (!this.view() && (this.search() || this.designationId() !== null)) this.reset();
     });
-  }
-
-  /** Nothing to download while the report is loading, failed or empty. */
-  protected canDownload(report: Report): boolean {
-    return report === 'courses' ? !this.coursesFailed() && !!this.courses()?.length : !this.loading() && !this.error() && !!this.items().length;
   }
 
   protected async loadCourses(): Promise<void> {
@@ -168,42 +156,8 @@ export class ReportComponent {
     }
   }
 
-  /** The file has every line of the report, not only the loaded ones, with the search and the filter. */
-  protected async download(report: Report): Promise<void> {
-    if (this.downloading()) return;
-    this.downloading.set(report);
-    this.downloadFailed.set(null);
-    try {
-      const blob = await this.api.getTeamReport(report, report === 'people' ? this.filter() : undefined);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      const d = new Date();
-      const day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
-      a.download = `${report === 'people' ? 'karyakar' : 'course'}-report-${day}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    } catch {
-      this.downloadFailed.set(report);
-    } finally {
-      this.downloading.set(null);
-    }
-  }
-
-  protected percent(part: number, all: number): number {
-    return all ? Math.round((part / all) * 100) : 0;
-  }
-
   protected placeText(p: TeamPost): string {
     return `${p.place.name} (${p.place.kind})`;
-  }
-
-  protected stateText(c: TeamMemberCourse): string {
-    if (c.state === 'completed') return 'Completed';
-    if (c.state === 'not_started') return 'Not opened';
-    return c.state === 'ended' ? `${c.percent}% done, access ended` : `${c.percent}% done`;
   }
 
   private filter() {

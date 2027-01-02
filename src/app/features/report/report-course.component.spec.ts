@@ -37,12 +37,11 @@ describe('SW72 Report of one course', () => {
     await open();
     expect(clean(page().querySelector('h1'))).toBe('Course One');
     expect(page().querySelector('.back')!.getAttribute('href')).toBe('/report');
-    expect(Array.from(page().querySelectorAll('.tile')).map(clean)).toEqual(['People 10', 'Completed 4', 'In progress 3', 'Not opened 2', 'Overdue 2']);
-    expect(clean(page())).toContain('Access ended for 1 of the 10 people.');
+    expect(Array.from(page().querySelectorAll('.tile')).map(clean)).toEqual(['Participants 10', 'Completed 4', 'Pending 6']);
     expect(rows().map((r) => r.slice(1))).toEqual([
-      ['Nirdeshak Place 1 (Xetra)', 'In progress Overdue', '2 Jan 2027', '-', '40%'],
-      ['Nirdeshak Place 2 (Xetra)', 'Completed', '2 Jan 2027', '1 Jan 2027', '100%'],
-      ['Nirdeshak Place 3 (Xetra)', 'Not opened', '-', '-', '0%'],
+      ['Nirdeshak Place 1 (Xetra)', 'Pending'],
+      ['Nirdeshak Place 2 (Xetra)', 'Completed'],
+      ['Nirdeshak Place 3 (Xetra)', 'Pending'],
     ]);
     expect(rows()[0][0]).toContain('70001');
     expect(api.getTeam).toHaveBeenCalledExactlyOnceWith({ courseId: 'c1', q: undefined, designationId: undefined, state: undefined, page: 1 });
@@ -52,9 +51,9 @@ describe('SW72 Report of one course', () => {
     api.getTeamCourses.mockResolvedValue({ items: [course()] });
     api.getTeam.mockResolvedValue(answer([member(1)], { totalItems: 2 }));
     await open();
-    button('Not opened 2').click();
+    button('Pending 6').click();
     await settle();
-    expect(button('Not opened 2').getAttribute('aria-pressed')).toBe('true');
+    expect(button('Pending 6').getAttribute('aria-pressed')).toBe('true');
     const select = page().querySelector<HTMLSelectElement>('select')!;
     select.value = '6';
     select.dispatchEvent(new Event('change'));
@@ -62,7 +61,7 @@ describe('SW72 Report of one course', () => {
     api.getTeam.mockResolvedValue(answer([member(2)], { totalItems: 2, page: 2 }));
     button('Load more').click();
     await settle();
-    expect(api.getTeam).toHaveBeenLastCalledWith({ courseId: 'c1', q: undefined, designationId: 6, state: 'not_started', page: 2 });
+    expect(api.getTeam).toHaveBeenLastCalledWith({ courseId: 'c1', q: undefined, designationId: 6, state: 'pending', page: 2 });
     expect(rows()).toHaveLength(2);
     expect(clean(page())).toContain('Showing 2 of 2');
     expect(api.getTeamCourses).toHaveBeenCalledTimes(1);

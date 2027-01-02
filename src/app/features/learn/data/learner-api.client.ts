@@ -178,11 +178,6 @@ export class LearnerApiClient {
     return firstValueFrom(this.http.get<{ items: TeamMemberCourse[] }>(`${this.base}/learner/team/${userId}/courses`));
   }
 
-  /** SW71: the report per course or per karyakar as a CSV file. */
-  getTeamReport(report: 'courses' | 'people', query?: TeamQuery): Promise<Blob> {
-    return firstValueFrom(this.http.get(`${this.base}/learner/team/report/${report}.csv`, { params: this.toParams(query), responseType: 'blob' }));
-  }
-
   getHome(limits?: HomeLimits): Promise<LearnerHomeResponse> {
     return firstValueFrom(
       this.http.get<LearnerHomeResponse>(`${this.base}/learner/home`, {

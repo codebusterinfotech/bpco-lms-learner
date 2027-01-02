@@ -2,15 +2,14 @@
   <header class="head">
     @if (view()) { <a class="back" routerLink="/report"><span aria-hidden="true">‹</span> Report</a> }
     <h1>{{ view() === 'courses' ? 'Report per course' : view() === 'people' ? 'Report per karyakar' : 'Report' }}</h1>
-    <p class="help">How far the people below you are with their courses. "Download" gives the whole report as a file for Excel.</p>
+    <p class="help">Who of the people below you has completed the courses. Pending = not completed yet.</p>
   </header>
 
   @if (view() !== 'people' && courses()?.length && !coursesFailed()) {
     <dl class="tiles" data-testid="report-sum">
-      <div class="tile"><dt>Courses</dt><dd>{{ sum().courses }}</dd></div>
-      <div class="tile"><dt>Courses given</dt><dd>{{ sum().given }}</dd></div>
-      <div class="tile tile--done"><dt>Completed</dt><dd>{{ sum().completed }}&ngsp;<small>{{ percent(sum().completed, sum().given) }}%</small></dd></div>
-      <div class="tile tile--late"><dt>Overdue</dt><dd>{{ sum().late }}</dd></div>
+      <div class="tile"><dt>Participants</dt><dd>{{ sum().given }}</dd></div>
+      <div class="tile tile--done"><dt>Completed</dt><dd>{{ sum().completed }}</dd></div>
+      <div class="tile tile--wait"><dt>Pending</dt><dd>{{ sum().given - sum().completed }}</dd></div>
     </dl>
   }
 
@@ -19,12 +18,7 @@
       <section class="half" aria-labelledby="half-courses">
         <div class="half__head">
           <h2 id="half-courses">Per course</h2>
-          <button type="button" class="btn btn--main" aria-label="Download the report per course" [disabled]="!canDownload('courses') || downloading() === 'courses'" (click)="download('courses')">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
-            {{ downloading() === 'courses' ? 'Preparing…' : 'Download' }}
-          </button>
         </div>
-        @if (downloadFailed() === 'courses') { <p class="alert" role="alert">Could not download the report. Try again.</p> }
         @if (coursesFailed()) {
           <div class="state" role="alert"><p>We couldn't load the report.</p><button type="button" class="btn" (click)="loadCourses()">Try again</button></div>
         } @else if (!courses()) {
@@ -35,21 +29,15 @@
           <table class="table" role="table" data-testid="report-courses">
             <caption class="sr">Report per course</caption>
             <thead role="rowgroup"><tr role="row">
-              <th role="columnheader" scope="col">Course</th><th role="columnheader" scope="col" class="n">People</th><th role="columnheader" scope="col" class="n">Completed</th><th role="columnheader" scope="col" class="n">In progress</th><th role="columnheader" scope="col" class="n">Not opened</th>@if (ended().courses) { <th role="columnheader" scope="col" class="n">Access ended</th> }<th role="columnheader" scope="col" class="n">Overdue</th><th role="columnheader" scope="col" class="wide">Average progress</th>
+              <th role="columnheader" scope="col">Course</th><th role="columnheader" scope="col" class="n">Participants</th><th role="columnheader" scope="col" class="n">Completed</th><th role="columnheader" scope="col" class="n">Pending</th>
             </tr></thead>
             <tbody role="rowgroup">
               @for (c of shownCourses(); track c.id) {
                 <tr role="row">
                   <th role="rowheader" scope="row" class="name"><a [routerLink]="['/report/course', c.id]" [attr.aria-label]="c.title + ': show the people'">{{ c.title }}</a></th>
-                  <td role="cell" class="n" data-label="People" [class.zero]="!c.people">{{ c.people }}</td>
+                  <td role="cell" class="n" data-label="Participants" [class.zero]="!c.people">{{ c.people }}</td>
                   <td role="cell" class="n" data-label="Completed" [class.zero]="!c.completed">{{ c.completed }}</td>
-                  <td role="cell" class="n" data-label="In progress" [class.zero]="!c.inProgress">{{ c.inProgress }}</td>
-                  <td role="cell" class="n" data-label="Not opened" [class.zero]="!c.notStarted">{{ c.notStarted }}</td>
-                  @if (ended().courses) { <td role="cell" class="n" data-label="Access ended" [class.zero]="!c.ended">{{ c.ended }}</td> }
-                  <td role="cell" class="n" data-label="Overdue" [class.bad]="c.late" [class.zero]="!c.late">{{ c.late }}</td>
-                  <td role="cell" class="wide" data-label="Average progress">
-                    @if (c.people) { <span class="pct"><span class="bar" aria-hidden="true"><span [style.width.%]="c.averagePercent"></span></span>{{ c.averagePercent }}%</span> } @else { <span class="soft">-</span> }
-                  </td>
+                  <td role="cell" class="n" data-label="Pending" [class.zero]="c.people === c.completed">{{ c.people - c.completed }}</td>
                 </tr>
               }
             </tbody>
@@ -63,12 +51,7 @@
       <section class="half" aria-labelledby="half-people">
         <div class="half__head">
           <h2 id="half-people">Per karyakar</h2>
-          <button type="button" class="btn btn--main" aria-label="Download the report per karyakar" [disabled]="!canDownload('people') || downloading() === 'people'" (click)="download('people')">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
-            {{ downloading() === 'people' ? 'Preparing…' : 'Download' }}
-          </button>
         </div>
-        @if (downloadFailed() === 'people') { <p class="alert" role="alert">Could not download the report. Try again.</p> }
         @if (view()) {
           <div class="find">
             <div class="search">
@@ -99,7 +82,7 @@
           <table class="table" role="table" data-testid="report-people">
             <caption class="sr">Report per karyakar</caption>
             <thead role="rowgroup"><tr role="row">
-              <th role="columnheader" scope="col">Karyakar</th><th role="columnheader" scope="col" class="n">Courses</th><th role="columnheader" scope="col" class="n">Completed</th><th role="columnheader" scope="col" class="n">In progress</th><th role="columnheader" scope="col" class="n">Not opened</th>@if (ended().people) { <th role="columnheader" scope="col" class="n">Access ended</th> }<th role="columnheader" scope="col" class="n">Overdue</th><th role="columnheader" scope="col" class="wide">Completed %</th>
+              <th role="columnheader" scope="col">Karyakar</th><th role="columnheader" scope="col" class="n">Courses</th><th role="columnheader" scope="col" class="n">Completed</th><th role="columnheader" scope="col" class="n">Pending</th>
             </tr></thead>
             <tbody role="rowgroup">
               @for (m of shownItems(); track m.id) {
@@ -112,19 +95,13 @@
                   </th>
                   <td role="cell" class="n" data-label="Courses" [class.zero]="!m.courses.assigned">{{ m.courses.assigned }}</td>
                   <td role="cell" class="n" data-label="Completed" [class.zero]="!m.courses.completed">{{ m.courses.completed }}</td>
-                  <td role="cell" class="n" data-label="In progress" [class.zero]="!m.courses.inProgress">{{ m.courses.inProgress }}</td>
-                  <td role="cell" class="n" data-label="Not opened" [class.zero]="!m.courses.notStarted">{{ m.courses.notStarted }}</td>
-                  @if (ended().people) { <td role="cell" class="n" data-label="Access ended" [class.zero]="!m.courses.ended">{{ m.courses.ended }}</td> }
-                  <td role="cell" class="n" data-label="Overdue" [class.bad]="m.courses.overdue" [class.zero]="!m.courses.overdue">{{ m.courses.overdue }}</td>
-                  <td role="cell" class="wide" data-label="Completed %">
-                    @if (m.courses.assigned) { <span class="pct"><span class="bar" aria-hidden="true"><span [style.width.%]="percent(m.courses.completed, m.courses.assigned)"></span></span>{{ percent(m.courses.completed, m.courses.assigned) }}%</span> } @else { <span class="soft">-</span> }
-                  </td>
+                  <td role="cell" class="n" data-label="Pending" [class.zero]="m.courses.assigned === m.courses.completed">{{ m.courses.assigned - m.courses.completed }}</td>
                 </tr>
                 @if (opened()[m.id]; as rows) {
-                  <tr role="row" class="inside" data-testid="report-person-courses"><td role="cell" [attr.colspan]="ended().people ? 8 : 7">
+                  <tr role="row" class="inside" data-testid="report-person-courses"><td role="cell" colspan="4">
                     @if (rows === 'loading') { <app-skeleton height="40px" radius="8px" /> }
                     @else if (rows === 'failed') { <p role="alert">Could not load the courses. <button type="button" class="link" (click)="toggle(m)">Try again</button></p> }
-                    @else { <ul>@for (c of rows; track c.id) { <li><span>{{ c.title }}</span><span class="how">{{ stateText(c) }}@if (c.late) { <span class="late">Overdue</span> }</span></li> }</ul> }
+                    @else { <ul>@for (c of rows; track c.id) { <li><span>{{ c.title }}</span><span class="mark" [class.mark--completed]="c.state === 'completed'">{{ c.state === 'completed' ? 'Completed' : 'Pending' }}</span></li> }</ul> }
                   </td></tr>
                 }
               }
