@@ -34,12 +34,8 @@ export class ReportComponent {
   /** null = not loaded yet. */
   protected readonly courses = signal<TeamCourse[] | null>(null);
   protected readonly coursesFailed = signal(false);
-  /** All courses together. A person with two courses is counted for both. */
-  protected readonly sum = computed(() => {
-    const list = this.courses() ?? [];
-    const add = (pick: (c: TeamCourse) => number) => list.reduce((n, c) => n + pick(c), 0);
-    return { given: add((c) => c.people), completed: add((c) => c.completed) };
-  });
+  /** All courses together: each person once (SW75). */
+  protected readonly people = signal({ all: 0, completed: 0 });
 
   protected readonly search = signal('');
   /** null = every designation. */
@@ -78,7 +74,9 @@ export class ReportComponent {
   protected async loadCourses(): Promise<void> {
     this.coursesFailed.set(false);
     try {
-      this.courses.set((await this.api.getTeamCourses()).items);
+      const { items, people } = await this.api.getTeamCourses();
+      this.people.set(people);
+      this.courses.set(items);
     } catch {
       this.coursesFailed.set(true);
     }

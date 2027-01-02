@@ -33,20 +33,20 @@ describe('SW71 Report', () => {
 
   beforeEach(() => {
     Object.values(api).forEach((f) => f.mockReset());
-    api.getTeamCourses.mockResolvedValue({ items: [course(1)] });
+    api.getTeamCourses.mockResolvedValue({ people: { all: 12, completed: 5 }, items: [course(1)] });
     api.getTeam.mockResolvedValue(answer([member(1)]));
   });
   afterEach(() => { environment.profileNumberLabel = null; });
 
-  it('TM-F15 SW71: per course: each course with its numbers, and all courses together', async () => {
-    api.getTeamCourses.mockResolvedValue({ items: [course(1), course(2, { people: 0, completed: 0, inProgress: 0, notStarted: 0, ended: 0, late: 0, averagePercent: 0 }), course(3, { completed: 9, late: 0 })] });
+  it('TM-F15 SW71: per course: each course with its numbers, and all courses together with each person once (SW75)', async () => {
+    api.getTeamCourses.mockResolvedValue({ people: { all: 12, completed: 5 }, items: [course(1), course(2, { people: 0, completed: 0, inProgress: 0, notStarted: 0, ended: 0, late: 0, averagePercent: 0 }), course(3, { completed: 9, late: 0 })] });
     await open();
     expect(Array.from(page().querySelectorAll('.half h2')).map(clean)).toEqual(['Per course', 'Per karyakar']);
     expect(rows('report-people')).toHaveLength(1);
     expect(cells(rows('report-courses')[0])).toEqual(['Course 1', '10', '4', '6']);
     expect(cells(rows('report-courses')[1])).toEqual(['Course 2', '0', '0', '0']);
     expect(Array.from(page().querySelectorAll('[data-testid="report-courses"] thead th')).map(clean)).toEqual(['Course', 'Participants', 'Completed', 'Pending']);
-    expect(Array.from(page().querySelectorAll('[data-testid="report-sum"] .tile')).map(clean)).toEqual(['Participants20', 'Completed13', 'Pending7']);
+    expect(Array.from(page().querySelectorAll('[data-testid="report-sum"] .tile')).map(clean)).toEqual(['Participants12', 'Completed5', 'Pending7']);
     expect(page().querySelector('.name a')!.getAttribute('href')).toBe('/report/course/c1');
   });
 
@@ -60,7 +60,7 @@ describe('SW71 Report', () => {
   });
 
   it('TM-F17 SW74: the report has no download; without courses it says so', async () => {
-    api.getTeamCourses.mockResolvedValue({ items: [] });
+    api.getTeamCourses.mockResolvedValue({ people: { all: 12, completed: 5 }, items: [] });
     await open();
     expect(clean(page())).toContain('have no courses yet');
     expect(clean(page())).not.toContain('Download');
@@ -81,7 +81,7 @@ describe('SW71 Report', () => {
   });
 
   it('TM-F20 SW71: a failed load, nobody found and nobody below each say so', async () => {
-    api.getTeamCourses.mockRejectedValueOnce(new Error('x')).mockResolvedValueOnce({ items: [course(1)] });
+    api.getTeamCourses.mockRejectedValueOnce(new Error('x')).mockResolvedValueOnce({ people: { all: 1, completed: 0 }, items: [course(1)] });
     await open();
     expect(clean(page())).toContain("couldn't load the report");
     button('Try again').click();
@@ -97,7 +97,7 @@ describe('SW71 Report', () => {
   });
 
   it('TM-F24 SW72: both reports show 5 lines; "View all" opens one with every line; back shows both without the search', async () => {
-    api.getTeamCourses.mockResolvedValue({ items: [1, 2, 3, 4, 5, 6, 7].map((n) => course(n)) });
+    api.getTeamCourses.mockResolvedValue({ people: { all: 12, completed: 5 }, items: [1, 2, 3, 4, 5, 6, 7].map((n) => course(n)) });
     api.getTeam.mockResolvedValue(answer([1, 2, 3, 4, 5, 6].map((n) => member(n)), { totalItems: 88 }));
     await open();
     expect([rows('report-courses').length, rows('report-people').length]).toEqual([5, 5]);

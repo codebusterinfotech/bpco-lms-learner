@@ -7,10 +7,11 @@
 
   @if (view() !== 'people' && courses()?.length && !coursesFailed()) {
     <dl class="tiles" data-testid="report-sum">
-      <div class="tile"><dt>Participants</dt><dd>{{ sum().given }}</dd></div>
-      <div class="tile tile--done"><dt>Completed</dt><dd>{{ sum().completed }}</dd></div>
-      <div class="tile tile--wait"><dt>Pending</dt><dd>{{ sum().given - sum().completed }}</dd></div>
+      <div class="tile"><dt>Participants</dt><dd>{{ people().all }}</dd></div>
+      <div class="tile tile--done"><dt>Completed</dt><dd>{{ people().completed }}</dd></div>
+      <div class="tile tile--wait"><dt>Pending</dt><dd>{{ people().all - people().completed }}</dd></div>
     </dl>
+    <p class="note">In these boxes each person counts once. Completed = all their courses are completed.</p>
   }
 
   <div class="halves" [class.halves--two]="!view()">

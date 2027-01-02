@@ -27,6 +27,8 @@ export interface TeamCourse {
   /** SW63: the ticked designations of the course that are lower than mine. */
   tickedFor?: string[];
 }
+/** SW75: `people` = the people below me who have a course, each counted once; completed = all their courses. */
+export interface TeamCoursesResponse { items: TeamCourse[]; people: { all: number; completed: number } }
 export type TeamMemberCourse = TeamProgress & { id: string; title: string };
 export type TeamState = 'completed' | 'in_progress' | 'not_started' | 'late' | 'pending';
 export interface TeamMember {

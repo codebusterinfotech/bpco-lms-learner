@@ -33,7 +33,7 @@ import type {
   SaveAnswersBody,
   SubmitResponse,
 } from '../models/learner.models';
-import type { TeamCourse, TeamMemberCourse, TeamQuery, TeamResponse } from '../models/team.models';
+import type { TeamCoursesResponse, TeamMemberCourse, TeamQuery, TeamResponse } from '../models/team.models';
 
 export interface HomeLimits {
   continue_limit?: number;
@@ -171,8 +171,8 @@ export class LearnerApiClient {
   }
 
   /** SW58: the courses of the people below, and those of one of them. */
-  getTeamCourses(): Promise<{ items: TeamCourse[] }> {
-    return firstValueFrom(this.http.get<{ items: TeamCourse[] }>(`${this.base}/learner/team/courses`));
+  getTeamCourses(): Promise<TeamCoursesResponse> {
+    return firstValueFrom(this.http.get<TeamCoursesResponse>(`${this.base}/learner/team/courses`));
   }
   getTeamMemberCourses(userId: string): Promise<{ items: TeamMemberCourse[] }> {
     return firstValueFrom(this.http.get<{ items: TeamMemberCourse[] }>(`${this.base}/learner/team/${userId}/courses`));
